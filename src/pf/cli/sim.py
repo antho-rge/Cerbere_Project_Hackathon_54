@@ -21,7 +21,12 @@ LATE_TOLERANCE_S = 0.5  # events more than this late (t0 in the past) are skippe
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pf-sim", description="Simulateur de messages rsa/radar (contrat UDP).")
     p.add_argument("--scenario", default="demo", choices=sorted(SCENARIOS), help="scénario (défaut : demo)")
-    p.add_argument("--host", default="127.0.0.1", help="hôte destinataire")
+    p.add_argument("--host", default="127.0.0.1", help="hôte destinataire du contrat")
+    p.add_argument(
+        "--telemetry-host",
+        default="127.0.0.1",
+        help="hôte du canal annexe (vérité) ; pf-fusion ne l'écoute que sur 127.0.0.1",
+    )
     p.add_argument("--port", type=int, default=PORT_CONTRACT, help="port UDP du contrat")
     p.add_argument("--telemetry-port", type=int, default=PORT_TELEMETRY, help="port UDP annexe (vérité)")
     p.add_argument("--only", choices=("rsa", "radar"), default=None, help="n'émettre qu'une chaîne")
@@ -94,7 +99,7 @@ def run(
     if sink is None:
         contract = UdpSender(args.host, args.port)
         if not args.no_truth:
-            telemetry = UdpSender(args.host, args.telemetry_port)
+            telemetry = UdpSender(args.telemetry_host, args.telemetry_port)
 
     def emit(kind: str, payload) -> None:
         if sink is not None:

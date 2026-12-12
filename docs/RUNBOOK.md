@@ -79,6 +79,10 @@ uv run pf-detect --source rsa --baseline 30 --save-ref runs/reference.npz --reco
 uv run pf-detect --source rsa --ref runs/reference.npz --record runs/spectra-$(date +%H%M).npz
 ```
 
+`pf-detect` (et `pf-sim`) envoient le contrat vers `--host` (défaut `127.0.0.1`), mais le canal annexe (spectre, vérité, port 5006) part toujours vers `127.0.0.1`, la seule adresse où `pf-fusion` l'écoute : `--host <IP_DU_PC>` ne fait donc pas perdre le spectre. `--telemetry-host` ne sert que si on écoute l'annexe ailleurs.
+
+Arrêt : Ctrl-C ou `kill` (SIGTERM/SIGHUP) ferment proprement le récepteur et écrivent l'enregistrement `--record`. Les scripts envoient SIGTERM, attendent au plus 5 s, puis `kill -9` les processus restés bloqués, et rendent le code d'erreur du processus qui a échoué (0 après Ctrl-C).
+
 Laisser tourner 5 minutes sans drone : il ne doit y avoir aucune alerte. Sinon, dans l'ordre : reprendre la référence, monter `--margin` de 5 à 8, exclure le 2,4 GHz (`--ignore 2400:2480`).
 
 Régler les seuils à froid sur un enregistrement de spectres :

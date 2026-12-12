@@ -83,7 +83,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--baseline", type=float, default=20.0, help="durée d'apprentissage de la référence (s)")
     p.add_argument("--cal", type=Path, default=Path("runs/calibration.json"), help="fichier de calibration")
-    p.add_argument("--host", default="127.0.0.1", help="hôte destinataire")
+    p.add_argument("--host", default="127.0.0.1", help="hôte destinataire du contrat")
+    p.add_argument(
+        "--telemetry-host",
+        default="127.0.0.1",
+        help="hôte du canal annexe (spectre) ; pf-fusion ne l'écoute que sur 127.0.0.1",
+    )
     p.add_argument("--port", type=int, default=PORT_CONTRACT, help="port UDP du contrat")
     p.add_argument("--telemetry-port", type=int, default=PORT_TELEMETRY, help="port UDP annexe (spectre)")
     p.add_argument("--bands", type=parse_bands, default=BANDS_HZ, help="bandes écoutées en MHz (a:b,c:d)")
@@ -533,7 +538,7 @@ def run(
     if telemetry_sink is not None:
         emit_tel = telemetry_sink.append
     elif sink is None:
-        telemetry = UdpSender(args.host, args.telemetry_port)
+        telemetry = UdpSender(args.telemetry_host, args.telemetry_port)
         emit_tel = telemetry.send_raw
     else:
         emit_tel = None

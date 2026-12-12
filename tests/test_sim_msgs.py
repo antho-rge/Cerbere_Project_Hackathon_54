@@ -264,3 +264,22 @@ def test_cli_main_sends_real_udp():
             assert abs(m.t - t_start) < 5.0
     assert n_ok == len(datagrams)
     assert truths and json.loads(truths[0])["src"] == "truth"
+
+
+def test_cli_telemetry_goes_to_localhost_even_with_lan_host():
+    """Review #22: pf-fusion only listens to the side channel on 127.0.0.1, so --host must not move it."""
+    from pf.contract import UdpReceiver
+
+    tel = UdpReceiver(port=0)
+    try:
+        args = sim_cli.build_parser().parse_args(
+            ["--scenario", "approach", "--speed", "50", "--max-seconds", "0.5", "--host", "127.0.0.2",
+             "--port", "9", "--telemetry-port", str(tel.port)])  # fmt: skip
+        assert args.telemetry_host == "127.0.0.1"
+        assert sim_cli.run(args) == 0
+        got = tel.recv(1.0)
+        assert got is not None and json.loads(got[0])["src"] == "truth"
+    finally:
+        tel.close()
+    args = sim_cli.build_parser().parse_args(["--telemetry-host", "10.0.0.5"])
+    assert args.telemetry_host == "10.0.0.5"

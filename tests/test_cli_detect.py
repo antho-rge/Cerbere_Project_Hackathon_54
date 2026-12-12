@@ -446,3 +446,18 @@ def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
     assert "Spectres enregistrés" in rest
     with np.load(record) as z:
         assert z["power_dbm"].shape[0] >= 2
+
+
+def test_telemetry_goes_to_localhost_even_with_lan_host():
+    """Review #22: the side channel defaults to 127.0.0.1 whatever --host is (pf-fusion binds it there)."""
+    tel = UdpReceiver(port=0)
+    try:
+        args = _args("--baseline", "1", "--max-seconds", "1", "--host", "127.0.0.2", "--port", "9",
+                     "--telemetry-port", str(tel.port))  # fmt: skip
+        assert args.telemetry_host == "127.0.0.1"
+        assert run(args, log=lambda _s: None) == 0
+        got = tel.recv(1.0)
+        assert got is not None and json.loads(got[0])["src"] == "rsa_spectrum"
+    finally:
+        tel.close()
+    assert build_parser().parse_args(["--telemetry-host", "10.0.0.5"]).telemetry_host == "10.0.0.5"
