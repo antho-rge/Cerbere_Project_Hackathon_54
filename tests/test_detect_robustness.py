@@ -6,6 +6,7 @@ Each test reproduces one finding of `review-final.md` (number in the test name o
 from __future__ import annotations
 
 import sys
+import time
 import types
 import warnings
 
@@ -13,7 +14,7 @@ import numpy as np
 from test_detector import NOISE_DBM, T0, FrameGen, make_grid  # tests/ is on sys.path (rootdir conftest)
 from test_detector import Emitter as Src
 
-from pf.cli.detect import build_parser, run
+from pf.cli.detect import Pipeline, build_parser, run
 from pf.contract import RsaMsg
 from pf.detect.detector import Detector, DetectorConfig, Reference
 
@@ -143,3 +144,66 @@ def test_04_any_exception_of_the_wrapper_constructor_is_fatal(tmp_path, monkeypa
     rc, sleeps, logs = _run_rsa_lib(_libdir(tmp_path))
     assert rc == 2 and sleeps == []
     assert logs[-1].startswith("ÉCHEC") and "cyusb_open" in logs[-1] and "ldd" in logs[-1]
+
+
+# ------------------------------------------------------------------ #5 slow sweep rate
+
+
+def _every(gen: FrameGen, step: int):
+    """Frames of `gen` keeping one in `step` (8 Hz / step sweeps per second)."""
+    while True:
+        fr = gen.next()
+        if (gen.k - 1) % step == 0:
+            yield fr
+
+
+def test_05_two_sweeps_per_second_still_learns_and_detects():
+    """2 sweeps/s with the default 1 s window: 2 frames per window. The window is stretched to
+    3 frames (bounded to 3 windows): learning finishes and the drone is detected."""
+    drone = {"f_center_hz": 5.800e9, "bw_hz": 10e6, "bin_dbm": NOISE_DBM + 10.0}
+    det = Detector(DetectorConfig(baseline_s=20.0))
+    progress, out = [], []
+    for fr in _every(FrameGen(seed=6, emitters=[Src(**drone, t_on=30.0)]), 4):
+        if fr.t - T0 > 38.0:
+            break
+        d = det.push(fr)
+        if det.state == "baseline":
+            progress.append(det.baseline_progress)
+        if d is not None:
+            out.append(d)
+    assert progress and max(progress) < 1.0  # never 100 % before the reference is armed
+    assert det.state == "armed"
+    assert det.window_span_s >= 1.0  # stretched window (normally < window_s)
+    assert not any(d.detected for d in out if d.t - T0 < 30.0)
+    late = [d for d in out if d.t - T0 > 33.0]
+    assert late and all(d.detected and abs(d.f_center_hz - 5.8e9) < 1e6 for d in late)
+
+
+def test_05_too_slow_says_so_and_progress_stays_below_100():
+    """0.5 sweep/s: even 3 windows hold fewer than 3 frames. Explicit message on the log with
+    the measured rate and the advice; the progress never reads 100 %."""
+    args = build_parser().parse_args(["--source", "sim", "--baseline", "5", "--cal", "/nonexistent/c.json"])
+    logs: list[str] = []
+    tel: list[dict] = []
+    pipe = Pipeline(args, lambda _m: None, tel.append, logs.append, time.time)
+    for fr in _every(FrameGen(seed=7), 16):
+        if fr.t - T0 > 30.0:
+            break
+        pipe.push(fr)
+    assert pipe.detector.state == "baseline"
+    warn = [s for s in logs if "aucune évaluation" in s]
+    assert warn, logs
+    assert "0,5 balayage" in warn[0] and "--window 2" in warn[0] and "--bands" in warn[0]
+    assert len(warn) <= 2  # not repeated at every frame
+    assert tel and all(x["baseline_progress"] < 1.0 for x in tel)
+    assert not any("Référence : 5/5 s" in s for s in logs)
+    # 2 sweeps/s: evaluated on a stretched window, said once.
+    logs.clear()
+    pipe = Pipeline(args, lambda _m: None, None, logs.append, time.time)
+    for fr in _every(FrameGen(seed=8), 4):
+        if fr.t - T0 > 8.0:
+            break
+        pipe.push(fr)
+    stretched = [s for s in logs if "fenêtre du détecteur élargie" in s]
+    assert len(stretched) == 1 and "2,0 balayage" in stretched[0], logs
+    assert pipe.detector.state == "armed" and not any("aucune évaluation" in s for s in logs)

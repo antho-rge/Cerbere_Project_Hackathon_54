@@ -31,6 +31,8 @@ _SPREAD_PCT_GAIN = 1.33  # noise-only median / p20 of the per-bin spread (expone
 _SPREAD_MIN_DB = 3.0
 _SPREAD_MAX_DB = 9.0
 _MAX_TRACKS = 32  # bound on the emitter tracks kept by the multi-emitter list (bonus B6)
+_MAX_STRETCH = 3.0  # slow sweeps: the window may stretch to 3 frames, up to this many windows
+_PROGRESS_MAX = 0.99  # baseline_progress cap before the first learning evaluation
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +179,7 @@ class Detector:
         self._t_start: float | None = None  # first frame time (start of learning)
         self._next_eval: float | None = None
         self._n_baseline_evals = 0
+        self.window_span_s = 0.0  # time span of the window at the last evaluation
         self._last_frame: SpectrumFrame | None = None
 
         self._detected = False
@@ -278,20 +281,27 @@ class Detector:
             self._t_start = t
 
         win = self._window
-        while win and t - win[0][0] >= self.cfg.window_s - _EPS_T:
+        # Slow sweeps (review-final #5): the window keeps at least 3 frames (the minimum of an
+        # evaluation) as long as they span less than _MAX_STRETCH windows; otherwise a source
+        # under 3 sweeps per window would never be evaluated (stuck learning, or silent "RAS").
+        w = self.cfg.window_s
+        while win and t - win[0][0] >= w - _EPS_T and (len(win) >= 3 or t - win[0][0] >= _MAX_STRETCH * w - _EPS_T):
             win.popleft()
         win.append((t, power))
 
         if self.state == "baseline":
             elapsed = t - self._t_start
             progress = elapsed / self.cfg.baseline_s if self.cfg.baseline_s > 0 else 1.0
-            self.baseline_progress = min(1.0, max(0.0, progress))
+            # Never 100 % before the first learning evaluation (#5: sweeps too slow to evaluate).
+            top = 1.0 if self._n_baseline_evals > 0 else _PROGRESS_MAX
+            self.baseline_progress = min(top, max(0.0, progress))
 
         if self._next_eval is not None and t < self._next_eval - _EPS_T:
             return None
         if len(win) < 3:
             return None
         self._next_eval = t + self.cfg.period_s
+        self.window_span_s = t - win[0][0]  # > window_s: stretched to 3 frames (slow sweeps)
         return self._evaluate(t)
 
     # ------------------------------------------------------------ evaluation

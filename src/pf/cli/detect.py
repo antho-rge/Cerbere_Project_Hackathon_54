@@ -18,6 +18,7 @@ import math
 import os
 import sys
 import time
+from collections import deque
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ MAX_EMITTERS = 8  # entries of the `emitters` telemetry list (bonus B6)
 RECONNECT_ATTEMPTS = 5
 RECONNECT_WAIT_S = 2.0
 LATE_TOLERANCE_S = 0.5  # sim realtime with a past --t0: frames older than this are not sent
+SLOW_REPEAT_S = 30.0  # "sweeps too slow" warning repeated at most this often (frame time)
 _EPS_T = 1e-6
 _JUMP_FACTOR = 1.5
 
@@ -312,6 +314,10 @@ class Pipeline:
         self.n_frames = 0
         self.n_msgs = 0
         self._display: np.ndarray | None = None  # last known value per bin (spectrum display)
+        self._recent: deque[float] = deque(maxlen=10)  # last frame times (measured sweep rate)
+        self._eval_t: float | None = None  # frame time of the last detector evaluation
+        self._slow_warn_t: float | None = None
+        self._stretch_logged = False
 
     # -------------------------------------------------------------- source info
 
@@ -392,6 +398,7 @@ class Pipeline:
         det = self.detector.push(frame)
         if det is not None:
             self.last_det = det
+        self._check_rate(t, det is not None)
         self.overrange |= bool(frame.overrange)
         if was_baseline and self.detector.state == "armed":
             self._on_armed()
@@ -410,6 +417,43 @@ class Pipeline:
                 self.emit_tel(self._telemetry(t, frame, measured))
         self.overrange = False
         self._status_line(msg)
+
+    def _check_rate(self, t: float, evaluated: bool) -> None:
+        """Say it loudly when the sweeps are too slow for the detector (review-final #5).
+
+        After at least 3 frames, no evaluation for more than max(2 s, 2 windows) means fewer than
+        3 sweeps per (stretched) window: the detector would stay silent forever (learning stuck,
+        or "RAS" with a green "Passif" light). Repeated every SLOW_REPEAT_S while it lasts.
+        """
+        self._recent.append(t)
+        w = float(self.args.window)
+        if evaluated and not self._stretch_logged and self.detector.window_span_s >= w - 1e-3:
+            self._stretch_logged = True
+            self.log(
+                f"Attention : cadence lente ({_fr(self._rate())} balayage(s)/s) : fenêtre du détecteur "
+                f"élargie à 3 balayages ({_fr(self.detector.window_span_s)} s au lieu de {_fr(w)} s). "
+                "Préférer --window 2, ou moins de bandes (ex. --bands 5725:5885)."
+            )
+        if evaluated or self._eval_t is None:
+            self._eval_t = t
+            self._slow_warn_t = None
+            return
+        if self.n_frames < 3 or t - self._eval_t <= max(2.0, 2.0 * w):
+            return
+        if self._slow_warn_t is not None and t - self._slow_warn_t < SLOW_REPEAT_S:
+            return
+        self._slow_warn_t = t
+        self.log(
+            f"Attention : aucune évaluation du détecteur depuis {_fr(t - self._eval_t, 0)} s : cadence "
+            f"mesurée {_fr(self._rate())} balayage(s)/s, trop lente pour --window {_fr(w)} s (il faut au moins "
+            f"3 balayages en {_fr(3.0 * w)} s). Relancer avec --window 2 (ou plus), ou avec moins de "
+            "bandes (ex. --bands 5725:5885)."
+        )
+
+    def _rate(self) -> float:
+        """Sweeps per second over the last frames (0 if unknown)."""
+        span = self._recent[-1] - self._recent[0] if self._recent else 0.0
+        return (len(self._recent) - 1) / span if span > 0 else 0.0
 
     def _on_armed(self) -> None:
         ref = self.detector.reference
