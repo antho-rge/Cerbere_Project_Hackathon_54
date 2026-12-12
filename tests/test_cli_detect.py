@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import signal
 import subprocess
@@ -355,6 +356,43 @@ def test_restrict_cache_follows_grid_content_not_identity():
     r2 = detect._restrict(frame, bands, cache)
     np.testing.assert_array_equal(r2.freqs_hz, f)
     assert r2.power_dbm.size == 20
+
+
+def test_decimate_max_more_bands_than_points_terminates():
+    """Review #13: more separate bands than max_points must not loop forever."""
+    import threading
+
+    f = 2.4e9 + np.arange(40) * 10e6  # 40 single-bin bands (10 MHz gaps, 1 MHz bins)
+    p = np.arange(40, dtype=np.float64)
+    result: list = []
+    th = threading.Thread(target=lambda: result.append(decimate_max(f, [p], 1e6, max_points=8)), daemon=True)
+    th.start()
+    th.join(5)
+    assert not th.is_alive(), "decimate_max loops forever"
+    fo, (po,) = result[0]
+    assert 0 < len(fo) <= 8 and len(po) == len(fo)
+    assert po.max() == 39.0
+
+
+def test_telemetry_non_finite_fields_become_null():
+    """Review #13: no NaN/Inf may reach send_raw(allow_nan=False); every number is finite or null."""
+    from pf.detect.detector import Detection
+    from pf.spectrum.base import SpectrumFrame
+
+    args = _args("--baseline", "2")
+    pipe = detect.Pipeline(args, lambda _m: None, None, lambda _s: None, lambda: 0.0)
+    pipe.detector.baseline_progress = math.nan
+    f = 5.73e9 + np.arange(8) * 1e6
+    f[3] = math.nan
+    frame = SpectrumFrame(t=1.0, freqs_hz=f, power_dbm=np.full(8, -80.0), bin_hz=1e6, rbw_hz=1e6,
+                          calibrated=True)  # fmt: skip
+    det = Detection(t=1.0, detected=True, f_center_hz=math.inf, bw_hz=math.nan, p_dbm=-50.0,
+                    kind="continuous", excess_db=math.nan)  # fmt: skip
+    tel = pipe._telemetry(math.inf, frame, det)
+    text = json.dumps(tel, allow_nan=False)  # raises on NaN/Inf
+    back = json.loads(text)
+    assert back["t"] is None and back["excess_db"] is None and back["band_hz"] is None
+    assert None in back["f_hz"]
 
 
 def test_no_realtime_never_sleeps(monkeypatch):

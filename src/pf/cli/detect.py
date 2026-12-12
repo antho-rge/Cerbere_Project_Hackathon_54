@@ -115,11 +115,18 @@ def _fr(x: float, decimals: int = 1) -> str:
     return s.replace("-", "−")
 
 
-def _round_list(values: np.ndarray, decimals: int) -> list:
-    out: list = []
-    for v in np.asarray(values, dtype=np.float64).tolist():
-        out.append(round(v, decimals) if math.isfinite(v) else None)
-    return out
+def _finite_round(v: float | None, decimals: int | None) -> float | int | None:
+    """Rounded value, or None if missing or not finite (telemetry JSON has allow_nan=False)."""
+    if v is None:
+        return None
+    v = float(v)
+    if not math.isfinite(v):
+        return None
+    return round(v) if decimals is None else round(v, decimals)
+
+
+def _round_list(values: np.ndarray, decimals: int | None) -> list:
+    return [_finite_round(v, decimals) for v in np.asarray(values, dtype=np.float64).tolist()]
 
 
 def _segments(freqs: np.ndarray, bin_hz: float) -> list[tuple[int, int]]:
@@ -143,9 +150,14 @@ def decimate_max(
     n = freqs.size
     if n <= max_points:
         return freqs, [np.asarray(r, dtype=np.float64) for r in rows]
+    max_points = max(1, int(max_points))
     segs = _segments(freqs, bin_hz)
+    if len(segs) > max_points:
+        segs = [(0, n)]  # more bands than points: packets have to straddle the gaps
     k = max(1, math.ceil(n / max_points))
-    while sum(math.ceil((b - a) / k) for a, b in segs) > max_points:
+    # Terminates: with k = the longest band, every band is one packet and len(segs) <= max_points.
+    k_max = max(b - a for a, b in segs)
+    while k < k_max and sum(math.ceil((b - a) / k) for a, b in segs) > max_points:
         k += 1
     f_out: list[np.ndarray] = []
     r_out: list[list[np.ndarray]] = [[] for _ in rows]
@@ -393,26 +405,24 @@ class Pipeline:
         f_out, r_out = decimate_max(freqs, rows, bin_hz)
         band = None
         if measured is not None and measured.f_center_hz is not None and measured.bw_hz is not None:
-            band = [
-                round(measured.f_center_hz - measured.bw_hz / 2),
-                round(measured.f_center_hz + measured.bw_hz / 2),
-            ]
+            lo = _finite_round(measured.f_center_hz - measured.bw_hz / 2, None)
+            hi = _finite_round(measured.f_center_hz + measured.bw_hz / 2, None)
+            band = None if lo is None or hi is None else [lo, hi]
+        # Every number goes through _finite_round: one NaN/Inf must never kill pf-detect.
         return {
             "src": "rsa_spectrum",
-            "t": round(t, 3),
+            "t": _finite_round(t, 3),
             "backend": self.backend,
             "state": self.detector.state,
-            "baseline_progress": round(float(self.detector.baseline_progress), 3),
+            "baseline_progress": _finite_round(self.detector.baseline_progress, 3),
             "calibrated": bool(frame.calibrated),
             "overrange": bool(self.overrange),
-            "f_hz": [round(float(f)) for f in f_out],
+            "f_hz": _round_list(f_out, None),
             "p_dbm": _round_list(r_out[0], 1),
             "ref_dbm": _round_list(r_out[1], 1) if has_ref else None,
             "band_hz": band,
             "kind": None if measured is None else measured.kind,
-            "excess_db": None
-            if measured is None or measured.excess_db is None
-            else round(float(measured.excess_db), 1),
+            "excess_db": None if measured is None else _finite_round(measured.excess_db, 1),
         }
 
     def _status_line(self, msg: RsaMsg) -> None:
