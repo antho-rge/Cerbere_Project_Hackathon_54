@@ -270,3 +270,32 @@ def test_throughput_realtime(sig2s):
         ch.process(sig2s[i : i + 240_000])
     dt = time.perf_counter() - t0
     assert dt < 2.0 / 5.0, f"{dt:.3f} s pour 2 s de signal"
+
+
+def _pure_tones(cfg, n, shift_hz, amp=AMP, seed=0):
+    t = np.arange(n) / FS
+    x = sum(amp * np.exp(2j * np.pi * (o + shift_hz) * t) for o in cfg.rx_offsets_hz)
+    rng = np.random.default_rng(seed)
+    x = x + NOISE_LSB / 127.5 * (rng.standard_normal(n) + 1j * rng.standard_normal(n))
+    return x.astype(np.complex64)
+
+
+def test_acquisition_interpolation_bounded_at_band_edge():
+    # carrier just beyond the ±40 kHz search band: the acquisition must not extrapolate
+    # outside the band (it reached 40 006.8 Hz for a tone at 40 010 Hz before the fix)
+    from radar.channelizer import ACQ_NFFT, ACQ_SEARCH_HZ, _ToneTracker
+
+    cfg = cfg_wide()
+    tr = _ToneTracker(100e3, 1e3, 24, float(FS), 100, 100)
+    df = 100e3 / ACQ_NFFT
+    for shift in (40_003.0, 40_010.0, -40_010.0, 40_050.0, 45_000.0):
+        n = tr.block1
+        t = np.arange(n) / 100e3
+        y = (AMP * np.exp(2j * np.pi * shift * t)).astype(np.complex64)
+        f, _ = tr._acquire(y)
+        assert abs(f) <= ACQ_SEARCH_HZ + 0.5 * df, (shift, f)
+    # inside the band the interpolation still refines to a fraction of a bin
+    t = np.arange(tr.block1) / 100e3
+    f, ok = tr._acquire((AMP * np.exp(2j * np.pi * 12_345.6 * t)).astype(np.complex64))
+    assert ok and abs(f - 12_345.6) < 0.2 * df
+    del cfg

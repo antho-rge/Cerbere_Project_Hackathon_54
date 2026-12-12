@@ -109,11 +109,13 @@ class _ToneTracker:
         peak = float(P[k])
         f = float(self._acq_freqs[k])
         df = self.fs1 / ACQ_NFFT
-        if 0 < k < ACQ_NFFT - 1 and P[k - 1] > 0 and P[k + 1] > 0 and peak > 0:
+        # parabolic interpolation only with both neighbours inside the search band, offset
+        # bounded to half a bin (a peak on the band edge is a tone outside it: no extrapolation)
+        if 0 < i < idx.size - 1 and P[k - 1] > 0 and P[k + 1] > 0 and peak > 0:
             a, b, c = math.log(P[k - 1]), math.log(peak), math.log(P[k + 1])
             den = a - 2.0 * b + c
             if den < 0:
-                f += 0.5 * (a - c) / den * df
+                f += min(0.5, max(-0.5, 0.5 * (a - c) / den)) * df
         med = float(np.median(Pm))
         ok = peak > 0 and peak >= 10 ** (ACQ_MIN_PEAK_DB / 10) * med
         return f, ok
