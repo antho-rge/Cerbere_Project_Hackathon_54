@@ -136,8 +136,13 @@ class Detector:
         self._ignore = ignore
 
     def _on_grid(self, frame: SpectrumFrame) -> np.ndarray:
-        """Frame power in dB on the working grid (interpolated if the grid differs)."""
-        power = np.asarray(frame.power_dbm, dtype=np.float64)
+        """Frame power in dB on the working grid (interpolated if the grid differs).
+
+        Non-finite values (corrupted trace, ``log10(0)``) become NaN: missing samples that the
+        statistics skip, instead of poisoning them.
+        """
+        power = np.array(frame.power_dbm, dtype=np.float64)  # own copy: modified below
+        power[~np.isfinite(power)] = np.nan
         freqs = np.asarray(frame.freqs_hz, dtype=np.float64)
         if self._freqs is None:
             self._set_grid(freqs.copy(), float(frame.bin_hz))
@@ -183,20 +188,25 @@ class Detector:
     # ------------------------------------------------------------ evaluation
 
     def _evaluate(self, t: float) -> Detection:
-        frames_db = np.stack([p for _, p in self._window])  # (W, N)
-        stats = np.empty((2, frames_db.shape[1]), dtype=np.float64)
-        stats[0] = np.median(frames_db, axis=0)
-        stats[1] = np.percentile(frames_db, 95.0, axis=0)
+        frames_db = np.stack([p for _, p in self._window])  # (W, N), NaN = missing sample
+        finite = not np.isnan(frames_db).any()
+        stats = _window_stats(frames_db, finite)
         self._stats = stats
 
         if self.state == "baseline":
-            self._levels = stats.copy() if self._levels is None else np.maximum(self._levels, stats)
+            # fmax: a bin missing in this window keeps its previous level
+            self._levels = stats.copy() if self._levels is None else np.fmax(self._levels, stats)
             self._n_baseline_evals += 1
             if t - self._t_start >= self.cfg.baseline_s - _EPS_T:
                 self._finish_baseline(t)
             return Detection(t, False, None, None, None, None, None)
 
-        mean_lin = np.mean(10.0 ** (frames_db / 10.0), axis=0)
+        lin = 10.0 ** (frames_db / 10.0)
+        if finite:
+            mean_lin = np.mean(lin, axis=0)
+        else:
+            n = np.sum(~np.isnan(lin), axis=0)
+            mean_lin = np.nansum(lin, axis=0) / np.maximum(n, 1)  # 0 where no sample at all
         group = self._best_group(stats, mean_lin)
         self._hysteresis(group is not None)
         if self._detected and group is not None:
@@ -236,7 +246,7 @@ class Detector:
         during learning (Wi-Fi) must not trigger as "continuous" the moment its duty cycle exceeds
         50 % over one window, which a 20 s max-learning almost never sees.
         """
-        levels = np.asarray(levels, dtype=np.float64)
+        levels = _fill_non_finite(np.asarray(levels, dtype=np.float64), ~self._ignore)
         use = ~self._ignore
         diff = levels[1] - levels[0]
         spread = float(np.median(diff[use] if np.any(use) else diff))
@@ -297,7 +307,7 @@ class Detector:
             f_center_hz=float(np.sum(f * w) / total),
             bw_hz=float(f[-1] - f[0] + self._bin_hz),
             p_dbm=float(10.0 * np.log10(total * self._bin_hz / rbw)),
-            excess_db=float(np.max(excess[lo : hi + 1])),
+            excess_db=float(np.nanmax(excess[lo : hi + 1])),
         )
 
     def _rbw_hz(self) -> float:
@@ -313,3 +323,42 @@ class Detector:
         if self._stats is None or self._freqs is None:
             return None
         return self._freqs, self._stats[0].copy()
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _window_stats(frames_db: np.ndarray, finite: bool) -> np.ndarray:
+    """(2, N) statistics of a (W, N) window: row 0 "continuous" (median), row 1 "bursty" (p95).
+
+    ``finite=False``: the window holds NaN (missing samples), which are skipped; a bin without
+    any sample gets NaN, which never exceeds a threshold.
+    """
+    stats = np.empty((2, frames_db.shape[1]), dtype=np.float64)
+    if finite:  # fast path: nan-aware reductions are much slower
+        stats[0] = np.median(frames_db, axis=0)
+        stats[1] = np.percentile(frames_db, 95.0, axis=0)
+        return stats
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # "All-NaN slice encountered"
+        stats[0] = np.nanmedian(frames_db, axis=0)
+        stats[1] = np.nanpercentile(frames_db, 95.0, axis=0)
+    return stats
+
+
+def _fill_non_finite(levels: np.ndarray, use: np.ndarray) -> np.ndarray:
+    """Replace non-finite reference levels by the median of the finite ones of the same row.
+
+    A bin never seen during learning (or a corrupted reference file) then behaves like a typical
+    bin instead of blinding the detector (NaN) or disabling the bin (+inf).
+    """
+    bad = ~np.isfinite(levels)
+    if not bad.any():
+        return levels
+    out = levels.copy()
+    for row in range(out.shape[0]):
+        ok = ~bad[row] & use if np.any(~bad[row] & use) else ~bad[row]
+        if not ok.any():
+            raise ValueError("reference has no finite level: cannot arm the detector")
+        out[row, bad[row]] = float(np.median(out[row, ok]))
+    return out

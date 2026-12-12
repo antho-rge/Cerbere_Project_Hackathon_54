@@ -314,3 +314,82 @@ def test_other_grid_is_interpolated_with_single_warning():
     assert not any(d.detected for d in dets if rel(d) < 12.0)
     settled = [d for d in dets if rel(d) >= 15.0]
     assert settled and all(d.detected and abs(d.f_center_hz - 5.8e9) < 0.5e6 for d in settled)
+
+
+# ------------------------------------------------------- non-finite values (review #4)
+
+
+class _Corrupt:
+    """Wraps a FrameGen and corrupts chosen bins of chosen frames with a non-finite value."""
+
+    def __init__(self, gen: FrameGen, bad: dict[int, tuple[np.ndarray, float]]) -> None:
+        self.gen = gen
+        self.bad = bad  # frame index -> (bin mask, value)
+
+    def run(self, det: Detector, until_s: float) -> list[Detection]:
+        out = []
+        while self.gen.t_start + self.gen.k / RATE_HZ < until_s:
+            k = self.gen.k
+            frame = self.gen.next()
+            if k in self.bad:
+                mask, value = self.bad[k]
+                power = frame.power_dbm.copy()
+                power[mask] = value
+                frame = SpectrumFrame(frame.t, frame.freqs_hz, power, frame.bin_hz, frame.rbw_hz, True)
+            d = det.push(frame)
+            if d is not None:
+                out.append(d)
+        return out
+
+
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
+def test_non_finite_bin_while_learning_does_not_blind_the_detector(value):
+    t_on = 25.0
+    drone = Emitter(**DRONE, t_on=t_on)
+    gen = FrameGen(seed=15, emitters=[drone])
+    one_bin = np.zeros(gen.freqs.size, dtype=bool)
+    one_bin[np.argmin(np.abs(gen.freqs - 2.45e9))] = True
+    det = Detector(DetectorConfig())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "All-NaN slice" / "invalid value" warnings either
+        dets = _Corrupt(gen, {40: (one_bin, value)}).run(det, t_on + 10.0)
+    assert det.state == "armed"
+    assert np.all(np.isfinite(det._thr))
+    assert not any(d.detected for d in dets if rel(d) < t_on)
+    settled = [d for d in dets if rel(d) >= t_on + 3.0]
+    assert settled and all(d.detected and d.kind == "continuous" for d in settled)
+    assert all(abs(d.f_center_hz - 5.8e9) <= 0.5e6 and np.isfinite(d.p_dbm) for d in settled)
+
+
+def test_non_finite_bins_while_armed_give_finite_measurements():
+    t_on = 25.0
+    drone = Emitter(**DRONE, t_on=t_on)
+    gen = FrameGen(seed=16, emitters=[drone])
+    in_band = drone.mask(gen.freqs)
+    some = in_band & (np.cumsum(in_band) % 3 == 0)  # a third of the emitter bins
+    k0, k1 = int(t_on * RATE_HZ), int((t_on + 10) * RATE_HZ)
+    bad = {k: (some, np.nan if k % 4 else np.inf) for k in range(k0, k1, 2)}  # one frame in two
+    det = Detector(DetectorConfig())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        dets = _Corrupt(gen, bad).run(det, t_on + 10.0)
+    settled = [d for d in dets if rel(d) >= t_on + 3.0]
+    assert settled and all(d.detected for d in settled)
+    for d in settled:
+        assert np.isfinite([d.f_center_hz, d.bw_hz, d.p_dbm, d.excess_db]).all()
+        assert abs(d.f_center_hz - 5.8e9) <= 0.5e6
+
+
+def test_reference_with_non_finite_levels_is_usable():
+    det = Detector(DetectorConfig(baseline_s=5.0))
+    FrameGen(seed=17).run(det, 6.0)
+    ref = det.reference
+    levels = ref.levels_db.copy()
+    levels[:, 10] = np.nan
+    levels[0, 20] = np.inf
+    levels[1, 30] = -np.inf
+    det2 = Detector(DetectorConfig(), Reference(ref.freqs_hz, levels, ref.bin_hz, ref.meta))
+    assert np.all(np.isfinite(det2._thr))
+    dets = FrameGen(seed=18, emitters=[Emitter(**DRONE, t_on=2.0)]).run(det2, 8.0)
+    assert any(d.detected for d in dets)
+    assert not any(d.detected for d in dets if rel(d) < 2.0)
