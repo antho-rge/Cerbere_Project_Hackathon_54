@@ -103,8 +103,74 @@ def test_gain_scan_rtl_fake(fake_rtl, monkeypatch, capsys):
     monkeypatch.setattr(diag, "RTL_GAINS_DB", (0.0, 20.7, 49.6))
     assert diag.main_gain_scan(["--source", "rtl"]) == 0
     out = capsys.readouterr().out
-    # the fake binary ignores -g: same clean signal at every gain -> the highest is recommended
-    assert "Gain recommandé : 49.6 dB" in out
+    # the fake honours -g: 49.6 dB clips, 0 dB is manual (sent as -g 0.1, not the AGC of -g 0)
+    assert "Gain recommandé : 20.7 dB" in out
+    rows = {float(r.split("|")[0]): [float(v) for v in r.split("|")[1:]]
+            for r in out.splitlines() if r.count("|") == 3 and "gain" not in r}
+    assert rows[0.0][2] == 0.0 and rows[0.0][0] < rows[20.7][0] / 5
+    assert rows[49.6][2] > 1.0
+
+
+def test_fake_rtl_g0_is_agc(fake_rtl):
+    r = subprocess.run([fake_rtl, "-f", "869450000", "-s", "2400000", "-g", "0", "-n", "240000", "-"],
+                       capture_output=True, timeout=60)
+    assert r.returncode == 0
+    assert b"automatic" in r.stderr and b"AGC" in r.stderr
+    b = np.frombuffer(r.stdout, np.uint8)
+    assert np.mean((b == 0) | (b == 255)) > 0.01  # AGC pumped up: the direct path clips
+
+
+def test_gain_scan_refuses_zero_gain(monkeypatch, capsys, in_tmp):
+    """Only 0 dB qualifies: not recommended nor saved (0 = AGC for rtl_sdr -g 0)."""
+    monkeypatch.setattr(diag, "RTL_GAINS_DB", (0.0, 49.6))
+    assert diag.main_gain_scan(["--source", "sim", "--save"]) == 1
+    out = capsys.readouterr().out
+    assert "Gain recommandé" not in out and "AGC" in out
+    assert not (in_tmp / "radar_calib.json").exists()
+    assert diag.recommend_gain([diag.GainMeasure(0.0, 1.0, -30.0, 0.0)]) is None
+
+
+def test_gain_scan_ctrl_c(monkeypatch, capsys, in_tmp):
+    def boom(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(diag, "scan_gains", boom)
+    assert diag.main_gain_scan(["--source", "sim", "--save"]) == 1
+    assert "interrompu" in capsys.readouterr().err
+    assert not (in_tmp / "radar_calib.json").exists()
+
+
+@pytest.mark.parametrize("cmd", ["gain-scan", "check"])
+def test_missing_config_file(cmd, capsys, in_tmp):
+    fn = diag.main_gain_scan if cmd == "gain-scan" else diag.main_check
+    assert fn(["--source", "sim", "--config", str(in_tmp / "absent.json")]) == 2
+    err = capsys.readouterr().err
+    assert "absent.json" in err and "Traceback" not in err
+
+
+def test_check_floor_needs_whole_frame_locked(capsys):
+    """frame_len > slow_rate: the floor window spans the previous second, which must be locked too."""
+    import io
+    cfg = RadarConfig.from_profile("wide", frame_len=1024, nfft=2048)
+    cfg.validate()
+
+    class Src:
+        def __init__(self):
+            self.sim = SimSource(cfg, "hover")
+            self.i = 0
+            self.rng = np.random.default_rng(1)
+
+        def read(self, n):
+            x = self.sim.read(n)
+            self.i += 1
+            if self.i == 20:  # last block of second 2: tones lost
+                return (0.003 * (self.rng.standard_normal(n) + 1j * self.rng.standard_normal(n))).astype(np.complex64)
+            return x
+
+    out = io.StringIO()
+    diag.run_check(cfg, Src(), 4, out=out)
+    lines = {ln[:7]: ln for ln in out.getvalue().splitlines() if ln.startswith("[")}
+    assert "plancher" not in lines["[  3 s]"]
+    assert "plancher" in lines["[  4 s]"]
 
 
 def test_gain_scan_rtl_missing_device(fake_rtl, monkeypatch, capsys):

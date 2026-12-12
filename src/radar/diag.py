@@ -13,7 +13,7 @@ from radar.channelizer import Channelizer
 from radar.config import CALIB_FILENAME, RadarConfig, add_common_args, config_from_args
 from radar.doppler import DopplerProcessor
 from radar.link import detection_range_m
-from radar.sources import RtlSdrSource, SimSource, add_source_args, make_source
+from radar.sources import RTL_MIN_MANUAL_GAIN, RtlSdrSource, SimSource, add_source_args, make_source
 
 # RTL-SDR Blog V4 (R828D) gain table, dB
 RTL_GAINS_DB = (
@@ -119,9 +119,14 @@ def scan_gains(cfg: RadarConfig, kind: str, scenario_name: str = "approach", see
     return res
 
 
+def _clean(m: GainMeasure) -> bool:
+    return m.clip_fraction < MAX_CLIP_FRACTION and m.peak_dbfs < MAX_PEAK_DBFS
+
+
 def recommend_gain(measures: list[GainMeasure]) -> GainMeasure | None:
-    """Highest gain with clip fraction < 1e-4 and peak < -1 dBFS (None if none qualifies)."""
-    ok = [m for m in measures if m.clip_fraction < MAX_CLIP_FRACTION and m.peak_dbfs < MAX_PEAK_DBFS]
+    """Highest gain > 0 dB with clip fraction < 1e-4 and peak < -1 dBFS (None if none qualifies).
+    0 dB is never recommended: `rtl_sdr -g 0` (and any tool given rx_gain_db = 0) means AGC."""
+    ok = [m for m in measures if _clean(m) and m.gain_db >= RTL_MIN_MANUAL_GAIN]
     return max(ok, key=lambda m: m.gain_db) if ok else None
 
 
@@ -148,6 +153,9 @@ def main_gain_scan(argv: list[str] | None = None) -> int:
     except ValueError as e:
         print(f"radar gain-scan : {e}", file=sys.stderr)
         return 2
+    except OSError as e:
+        print(f"radar gain-scan : fichier de configuration illisible : {_os_error(e)}", file=sys.stderr)
+        return 2
 
     print(f"Balayage du gain ({args.source}), {SCAN_SECONDS:g} s par valeur")
     print(f"{'gain (dB)':>9} | {'efficace (pas)':>14} | {'crête dBFS':>10} | {'écrêté (%)':>10}")
@@ -157,9 +165,17 @@ def main_gain_scan(argv: list[str] | None = None) -> int:
     except RuntimeError as e:
         print(f"radar gain-scan : {e}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("\nradar gain-scan : interrompu, rien n'est écrit", file=sys.stderr)
+        return 1
 
     best = recommend_gain(measures)
     print()
+    if best is None and any(_clean(m) for m in measures):
+        print("Seul le gain 0 dB n'écrête pas : il n'est ni recommandé ni enregistré, car pour rtl_sdr "
+              "« -g 0 » signifie gain automatique (AGC), qui fausse la mesure. Le couplage direct est trop "
+              "fort : éloigner ou désaccoupler les antennes, baisser la puissance d'émission (-x), puis recommencer.")
+        return 1
     if best is None:
         print("Aucun gain sans écrêtage : même à 0 dB le signal sature. Éloigner ou désaccoupler les antennes, "
               "baisser la puissance d'émission (-x), puis recommencer.")
@@ -216,6 +232,12 @@ class FloorEstimator:
         return tuple(float(10.0 * math.log10(v)) if v > 0 else -200.0 for v in lin)
 
 
+def _os_error(e: OSError) -> str:
+    name = getattr(e, "filename", None)
+    reason = e.strerror or str(e)
+    return f"{name} : {reason}" if name else reason
+
+
 def _tone_label(cfg: RadarConfig, k: int) -> str:
     return f"{cfg.tones_hz[k] / 1e6:.3f} MHz"
 
@@ -231,6 +253,7 @@ def run_check(cfg: RadarConfig, source, seconds: float, out=None) -> int:
     per_sec = cfg.rx_sample_rate // chunk
     n_sec = max(1, int(math.ceil(seconds)))
     zbuf = np.zeros((K, 0), dtype=np.complex64)
+    lbuf = np.zeros((K, 0), dtype=bool)  # lock state of each sample of zbuf
     floors: list[tuple[float, ...]] = []
     clips: list[float] = []
     last_locked = np.zeros(K, dtype=bool)
@@ -255,6 +278,7 @@ def run_check(cfg: RadarConfig, source, seconds: float, out=None) -> int:
         z = np.concatenate(zs, axis=1)
         locked = np.concatenate(ls, axis=1)
         zbuf = np.concatenate([zbuf, z], axis=1)[:, -cfg.frame_len:]
+        lbuf = np.concatenate([lbuf, locked], axis=1)[:, -cfg.frame_len:]
         mean_abs = np.mean(np.abs(z), axis=1)
         last_level = tuple(20.0 * math.log10(v) if v > 0 else -200.0 for v in mean_abs)
         last_locked = locked.all(axis=1)
@@ -265,7 +289,7 @@ def run_check(cfg: RadarConfig, source, seconds: float, out=None) -> int:
             state = "accroché" if last_locked[k] else ("partiel" if locked[k].any() else "NON accroché")
             parts.append(f"ton {_tone_label(cfg, k)} : {last_level[k]:6.1f} dBFS, écart {offs[k]:+8.1f} Hz, {state}")
         line = f"[{s + 1:>3} s] " + " | ".join(parts) + f" | écrêtage {100.0 * clip:.2f} %"
-        if zbuf.shape[1] >= cfg.frame_len and locked.all():
+        if zbuf.shape[1] >= cfg.frame_len and lbuf.all():
             f = fe.floor_dbc(zbuf)
             floors.append(f)
             line += " | plancher " + " / ".join(f"{v:.1f}" for v in f) + " dBc"
@@ -331,6 +355,9 @@ def main_check(argv: list[str] | None = None) -> int:
         source = make_source(cfg, args)
     except ValueError as e:
         print(f"radar check : {e}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"radar check : fichier de configuration illisible : {_os_error(e)}", file=sys.stderr)
         return 2
     except RuntimeError as e:
         print(f"radar check : {e}", file=sys.stderr)
