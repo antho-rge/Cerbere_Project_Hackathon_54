@@ -1,0 +1,16 @@
+{
+	grace_period 2s
+}
+
+__DOMAINE__ {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:__PORT__
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	log {
+		output file /var/log/caddy/app-tactique.log
+	}
+}

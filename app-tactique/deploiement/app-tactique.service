@@ -1,0 +1,21 @@
+[Unit]
+Description=Serveur tactique (reperage de drones)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tactique
+Group=tactique
+WorkingDirectory=/opt/app-tactique/app-tactique
+EnvironmentFile=/etc/app-tactique/app-tactique.env
+ExecStart=/usr/local/bin/bun run src/server/main.ts $ARGUMENTS
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
