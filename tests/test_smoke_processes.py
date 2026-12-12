@@ -238,7 +238,8 @@ def _check_demo_sim_isolated_calibration(tmp_path: Path) -> None:
     env = {**_env(), "PF_PORT": str(udp), "PF_TELEMETRY_PORT": str(tel), "PF_HTTP_PORT": str(http),
            "TMPDIR": str(tmp_path)}  # fmt: skip
     proc = subprocess.Popen(["bash", str(SCRIPTS_DIR / "demo_sim.sh")], stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, env=env, stdin=subprocess.DEVNULL)  # fmt: skip
+                            stderr=subprocess.STDOUT, text=True, env=env, stdin=subprocess.DEVNULL,
+                            start_new_session=True)  # fmt: skip
     try:
         data = None
         deadline = time.monotonic() + 20
@@ -255,8 +256,8 @@ def _check_demo_sim_isolated_calibration(tmp_path: Path) -> None:
         out, _ = proc.communicate(timeout=15)
     finally:
         if proc.poll() is None:
-            proc.kill()
-            proc.communicate()
+            os.killpg(proc.pid, signal.SIGKILL)  # the script and all its children
+            proc.communicate(timeout=10)
     assert proc.returncode == 0, out
     assert not path.parent.exists()
 
