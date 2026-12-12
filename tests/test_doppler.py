@@ -494,3 +494,56 @@ def test_notch_covering_whole_band_rejected():
     f_mid = sum(cfg.doppler_band_hz) / 2.0
     with pytest.raises(ValueError, match="notch"):
         DopplerProcessor(cfg.replace(notch_hz=(f_mid,)))
+
+
+# ---------------------------------------------------------------------------- bonus B4: 3 tones
+
+
+def _pair_sigma(proc, det):
+    s = [10.0 ** (v / 10.0) for v in det.tone_snr_db]
+    return proc.range_scale * math.sqrt(0.5 / s[proc.i_lo] + 0.5 / s[proc.i_hi])
+
+
+@pytest.mark.parametrize("v_mps,r_m", [(-5.0, 25.0), (5.0, 25.0), (-5.0, 60.0), (5.0, 8.0)])
+def test_three_tones_statistics(v_mps, r_m):
+    cfg = RadarConfig.from_profile("wide3")
+    wide = RadarConfig.from_profile("wide")
+    dets = run_frames(cfg, n_frames=40, r_m=r_m, v_mps=v_mps)
+    ref = run_frames(wide, n_frames=40, r_m=r_m, v_mps=v_mps)
+    assert all(d.detected and d.range_m is not None and d.sign_source == "mt" for d in dets)
+    assert all(len(d.tone_snr_db) == 3 for d in dets)
+    assert all(np.sign(d.doppler_hz) == np.sign(-v_mps) for d in dets)
+    err = np.array([d.range_m - r_m for d in dets])
+    assert abs(float(np.median(err))) <= 0.7
+    assert float(np.sqrt(np.mean(err**2))) <= 2.0
+    # the third tone tightens the published sigma (≈ −9 % at equal SNR for wide3)
+    s3 = float(np.median([d.range_sigma_m for d in dets]))
+    s2 = float(np.median([d.range_sigma_m for d in ref]))
+    assert 0.8 * s2 <= s3 < 0.97 * s2
+
+
+def test_three_tones_weak_middle_tone_ignored():
+    cfg = RadarConfig.from_profile("wide3")
+    proc = DopplerProcessor(cfg)
+    z = make_frame(cfg, r_m=25.0, v_mps=-5.0, snr_db=(25.0, 3.0, 25.0), seed=2)
+    det = proc.process_frame(z, t=0.0)
+    assert det.detected and det.range_m == pytest.approx(25.0, abs=4.0)
+    assert det.tone_snr_db[1] < cfg.range_min_snr_db
+    assert det.range_sigma_m == pytest.approx(max(0.5, _pair_sigma(proc, det)), rel=1e-9)
+
+
+def test_three_tones_inconsistent_middle_tone_ignored():
+    """Middle tone whose echo phase says 'another range': its pairs disagree with
+    (lo, hi) beyond 2σ, so it is left out and (lo, hi) alone gives the range."""
+    cfg = RadarConfig.from_profile("wide3")
+    z = make_frame(cfg, r_m=25.0, v_mps=-5.0, seed=3)
+    # same frame (same seed: same phase noise and noise draws) with the middle tone's echo
+    # phase rotated by π, i.e. ~83 m off for the (lo, mid) pair
+    z_bad = z.copy()
+    z_bad[1] = make_frame(cfg, r_m=25.0 + C / (4.0 * cfg.tones_hz[1]), v_mps=-5.0, seed=3)[1]
+    proc = DopplerProcessor(cfg)
+    det = proc.process_frame(z_bad, t=0.0)
+    assert det.detected and det.range_m == pytest.approx(25.0, abs=4.0)
+    assert det.range_sigma_m == pytest.approx(max(0.5, _pair_sigma(proc, det)), rel=1e-9)
+    good = DopplerProcessor(cfg).process_frame(z, t=0.0)
+    assert good.range_sigma_m < det.range_sigma_m

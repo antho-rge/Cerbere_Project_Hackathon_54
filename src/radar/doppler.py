@@ -95,6 +95,9 @@ class DopplerProcessor:
             if max_r is None:
                 max_r = cfg.max_range_m if cfg.max_range_m is not None else cfg.unambiguous_range_m / 2.0
             self.max_range = float(max_r)
+            # bonus B4 (K >= 3): phase slope abscissae x_k = 4π (f_k − f_lo) / c, rad per metre
+            self.x_tones = 4.0 * math.pi * (tones - tones[self.i_lo]) / C
+            self.i_mid = tuple(i for i in range(self.n_tones) if i not in (self.i_lo, self.i_hi))
         else:
             self.r_u = float("inf")
             self.range_scale = 0.0
@@ -113,6 +116,50 @@ class DopplerProcessor:
         a = a - a.mean(axis=-1, keepdims=True)
         slope = (a @ self.tc) / self.tc_norm
         return a - slope[..., None] * self.tc
+
+    def _multi_tone_range(
+        self, xb: np.ndarray, snr_k: np.ndarray, s_mt: int, r_pair: float, min_snr: float
+    ) -> tuple[float, float]:
+        """Bonus B4: range from all K >= 3 tones (before baseline/offset), and its sigma.
+
+        Under the multi-tone sign s, the phase θ_k = −s·arg X_k[b] of each tone at the
+        Doppler peak follows θ_k ≡ c + x_k·R (mod 2π), x_k = 4π (f_k − f_lo)/c, with a
+        variance 0.5/SNR_k. The (lo, hi) pair gives R_pair (its 2π ambiguity is removed by
+        max_range ≤ r_u/2, as for K = 2): it defines the line θ_lo + x·R_pair through the
+        two extreme tones. Each middle tone is unwrapped onto that line; it is kept only if
+        SNR_k ≥ range_min_snr and its residual is within 2σ (σ² = σ_k² + α²σ_hi² +
+        (1−α)²σ_lo², α = x_k/x_hi), i.e. iff its pairs (lo, k) and (k, hi) agree with
+        (lo, hi) at 2σ. R is then the weighted least-squares slope (weights 2·SNR_k) of the
+        unwrapped phases, σ_R = 1/sqrt(Σ w (x − x̄)²). This is the inverse-variance mean of
+        the pair estimates (lo, mid), (mid, hi), (lo, hi) with their correlations taken into
+        account (the three pair phases are not independent: θ_lh = θ_lm + θ_mh). With only
+        lo and hi kept it reduces exactly to R_pair and the K = 2 sigma.
+        """
+        theta = -s_mt * np.angle(xb.astype(np.complex128))
+        x = self.x_tones
+        var = 0.5 / np.maximum(snr_k.astype(float), _EPS)
+        i_lo, i_hi = self.i_lo, self.i_hi
+        idx = [i_lo, i_hi]
+        u = {i_lo: 0.0, i_hi: float(x[i_hi]) * r_pair}
+        for k in self.i_mid:
+            if not float(snr_k[k]) >= min_snr:
+                continue
+            alpha = float(x[k] / x[i_hi])
+            pred = float(x[k]) * r_pair
+            e = (float(theta[k] - theta[i_lo]) - pred + math.pi) % (2.0 * math.pi) - math.pi
+            sd = math.sqrt(var[k] + alpha**2 * var[i_hi] + (1.0 - alpha) ** 2 * var[i_lo])
+            if abs(e) <= 2.0 * sd:
+                idx.append(k)
+                u[k] = pred + e
+        if len(idx) == 2:
+            return r_pair, self.range_scale * math.sqrt(var[i_lo] + var[i_hi])
+        w = np.array([1.0 / var[i] for i in idx])
+        xs = np.array([float(x[i]) for i in idx])
+        us = np.array([u[i] for i in idx])
+        dx = xs - float(w @ xs) / float(w.sum())
+        sxx = float(w @ (dx * dx))
+        r = float(w @ (dx * (us - float(w @ us) / float(w.sum())))) / sxx
+        return r, 1.0 / math.sqrt(sxx)
 
     def _iq_sign(self, z: np.ndarray, b: int) -> int:
         """Sign from the asymmetry of the complex spectrum (0 if undecided)."""
@@ -241,12 +288,16 @@ class DopplerProcessor:
             sigma = self.range_scale * math.sqrt(0.5 / max(s_lo, _EPS) + 0.5 / max(s_hi, _EPS))
             sigma = max(_MIN_RANGE_SIGMA_M, _finite(sigma, float("inf")))
             min_snr = 10.0 ** (cfg.range_min_snr_db / 10.0)
+            sigma_pair = sigma  # the sign test below is about the (lo, hi) pair's wrap
+            if self.i_mid and s_lo >= min_snr and s_hi >= min_snr:
+                r_est, sigma = self._multi_tone_range(X[:, b], snr_k, s_mt, r_est, min_snr)
+                sigma = max(_MIN_RANGE_SIGMA_M, _finite(sigma, float("inf")))
             # gate on the published range (after baseline/2 + calibration offset): never < 0
             r_pub = r_est + cfg.baseline_m / 2.0 + cfg.range_offset_m
             if s_lo >= min_snr and s_hi >= min_snr and 0.0 < r_pub <= self.max_range and math.isfinite(sigma):
                 range_m = r_pub
                 range_sigma_m = sigma
-                if 2.0 * sigma < rho < self.r_u - 2.0 * sigma:
+                if 2.0 * sigma_pair < rho < self.r_u - 2.0 * sigma_pair:
                     sign, sign_source = s_mt, "mt"
 
         if not sign:

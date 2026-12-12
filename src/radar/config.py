@@ -26,10 +26,11 @@ PROFILES: dict[str, dict[str, Any]] = {
         tx_center_hz=869.850e6,
         rx_center_hz=869.850e6,
     ),
-    # bonus B4: three tones, the middle one 100 kHz below the RX centre (the ±50 kHz
-    # DC zone of the RTL-SDR forbids 869.450 MHz). Spacings 400 / 600 / 1000 kHz.
+    # bonus B4: `wide` plus a third tone at 869.850 MHz (rx +400 kHz, tx +175 kHz). The RX
+    # centre itself is forbidden (DC zone), and a tone near the centre barely improves the
+    # phase-slope fit; near an edge it gives ~17 % less range variance at equal SNR.
     "wide3": dict(
-        tones_hz=(868.950e6, 869.350e6, 869.950e6),
+        tones_hz=(868.950e6, 869.850e6, 869.950e6),
         tx_center_hz=869.675e6,
         rx_center_hz=869.450e6,
     ),
