@@ -116,6 +116,7 @@ def test_telemetry_emitters_key():
         "age_s": 3.2,
         "stale": False,
         "primary": True,
+        "signature": None,
     }
     assert out[1]["p_dbm"] == -61.0 and not out[1]["primary"]
     # non-finite values become null (allow_nan=False above)
@@ -132,7 +133,8 @@ def test_close_emitters_stay_separate_and_primary_follows_the_contract(band_lock
     first = Src(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 12.0, t_on=T_ON)
     late = Src(f_center_hz=5.815e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 20.0, t_on=T_ON + 6.0)
     gen = FrameGen(seed=5, emitters=[first, late])
-    det = Detector(DetectorConfig(baseline_s=20.0, band_lock=band_lock))
+    # dji_video off: two ideal flat plateaus would make the stronger one a video (it outranks).
+    det = Detector(DetectorConfig(baseline_s=20.0, band_lock=band_lock, dji_video=False))
     dets = gen.run(det, T_ON + 5.0)
     assert dets[-1].detected and abs(dets[-1].f_center_hz - 5.800e9) < 1e6
     assert len(det.last_emitters) == 1
@@ -145,16 +147,4 @@ def test_close_emitters_stay_separate_and_primary_follows_the_contract(band_lock
     assert abs(ems[1].f_center_hz - other) < 1e6 and not ems[1].primary
 
 
-def test_dashboard_lists_other_emitters_under_the_spectrum():
-    from pf.ui.server import STATIC_DIR
-
-    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
-    css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
-    body = js[js.index("function drawEmitters") :]
-    body = body[: body.index("\n  }\n")]
-    assert 'get(spec, "emitters")' in body and '!get(e, "primary")' in body
-    assert "Autres émetteurs" in body and ".slice(0, 8)" in body
-    assert "innerHTML" not in body  # network values only through textContent
-    assert "drawEmitters(spec)" in js[js.index("function drawSpectrum") :]
-    assert '".spectrum-box .spec-foot"' in js
-    assert ".spec-emitters" in css
+# Dashboard side (other emitters list): tests/test_dashboard.py

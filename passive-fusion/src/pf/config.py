@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-BANDS_HZ: tuple[tuple[float, float], ...] = ((2.400e9, 2.480e9), (5.725e9, 5.885e9))
+BANDS_HZ: tuple[tuple[float, float], ...] = ((2.400e9, 2.480e9), (5.725e9, 5.885e9))  # ISM (sim, tests)
+# Default listening bands of pf-detect: 2.4 GHz ISM and its edges (some RC/video links go up to
+# 2.5 GHz); 5.8 GHz from 5645 MHz (FPV band E) up to 6.2 GHz, the top of the RSA306B (a HackRF
+# source is cut at 6 GHz).
+SCAN_BANDS_HZ: tuple[tuple[float, float], ...] = ((2.400e9, 2.500e9), (5.645e9, 6.200e9))
 PORT_CONTRACT = 5005
 PORT_TELEMETRY = 5006
 PORT_HTTP = 8000

@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from pf.contract import ContractError, Msg, RsaMsg, decode
+from pf.ui.fft_api import channel_snapshot, make_fft_router
 
 log = logging.getLogger("pf.server")
 
@@ -106,10 +107,13 @@ class _Hub:
         self.last_state: dict | None = None
         self.spectrum: dict | None = None
         self.truth: dict | None = None
+        self.channel: dict[str, Any] = {"listen_hz": None, "channel_id": None}
+        self.roi: dict[str, Any] | None = None
         self.engine_errors = 0
         self.invalid_lines = 0
         self.datagrams = 0
         self.subscribers: set[asyncio.Queue] = set()
+        self.fft_subscribers: set[asyncio.Queue] = set()
         self.log_file: TextIO | None = None
         self.log_path: Path | None = None
 
@@ -137,7 +141,7 @@ class _Hub:
 
     def close_subscribers(self) -> None:
         """Wake every WebSocket handler with the None sentinel, even if its queue is full (review #3)."""
-        for q in list(self.subscribers):
+        for q in (*list(self.subscribers), *list(self.fft_subscribers)):
             while True:
                 try:
                     q.put_nowait(None)
@@ -196,6 +200,7 @@ class _Hub:
             obj["t_rx"] = t_rx
             if obj.get("src") == "rsa_spectrum":
                 self.spectrum = obj
+                self.broadcast_fft()
             elif obj.get("src") == "truth":
                 self.truth = obj
             else:
@@ -260,12 +265,34 @@ class _Hub:
             q.put_nowait(payload)
         return payload
 
+    def fft_payload(self, now: float | None = None) -> dict:
+        """Payload for /ws/fft (extensible live-decoding / data-exfiltration stream)."""
+        return {
+            "type": "fft",
+            "t": time.time() if now is None else now,
+            "spectrum": self.spectrum,
+            "channel": channel_snapshot(self),
+            "roi": self.roi,
+        }
+
+    def broadcast_fft(self) -> None:
+        if not self.fft_subscribers:
+            return
+        item = self.fft_payload()
+        for q in list(self.fft_subscribers):
+            if q.full():
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    q.get_nowait()
+            q.put_nowait(item)
+
     def payload(self, now: float) -> dict:
         return {
             "type": "state",
             "state": self.last_state,
             "spectrum": self.spectrum,
             "truth": self.truth,
+            "channel": channel_snapshot(self),
+            "roi": self.roi,
             "server": {
                 "t": now,
                 "datagrams": self.datagrams,
@@ -349,7 +376,9 @@ def create_app(
             hub.close_subscribers()
             t1.close()
             t2.close()
-            hub.close_log()
+            # A run that received nothing (HTTP port already taken, stopped before any sender) leaves no empty
+            # journal behind: runs/ then only holds real sessions.
+            hub.close_log(remove_if_empty=True)
 
     app = FastAPI(title="pf-fusion", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.engine = engine
@@ -406,6 +435,26 @@ def create_app(
             with contextlib.suppress(Exception):
                 await websocket.close()
 
+    @app.websocket("/ws/fft")
+    async def ws_fft(websocket: WebSocket) -> None:
+        """Dedicated live FFT + channel + ROI WebSocket stream for decoders & exfiltration tools."""
+        await websocket.accept()
+        q: asyncio.Queue = asyncio.Queue(maxsize=_QUEUE_MAX)
+        hub.fft_subscribers.add(q)
+        try:
+            await websocket.send_json(hub.fft_payload())
+            while True:
+                item = await q.get()
+                if item is None:
+                    break
+                await websocket.send_json(item)
+        except (WebSocketDisconnect, RuntimeError, OSError):
+            pass
+        finally:
+            hub.fft_subscribers.discard(q)
+            with contextlib.suppress(Exception):
+                await websocket.close()
+
     @app.middleware("http")
     async def no_cache(request: Request, call_next):  # the page must pick up new static files on reload
         response = await call_next(request)
@@ -415,6 +464,7 @@ def create_app(
 
     for router in extra_routers:
         app.include_router(router)
+    app.include_router(make_fft_router())
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app

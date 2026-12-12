@@ -154,7 +154,7 @@ def _run_fake(*extra: str):
         return devs[-1]
 
     args = build_parser().parse_args([
-        "--source", "rsa", "--baseline", "5", "--max-seconds", str(T_END),
+        "--source", "rsa", "--baseline", "5", "--max-seconds", str(T_END), "--bands", "2400:2480,5725:5885",
         "--cal", "/nonexistent/calibration.json", *extra,
     ])  # fmt: skip
     msgs: list[RsaMsg] = []

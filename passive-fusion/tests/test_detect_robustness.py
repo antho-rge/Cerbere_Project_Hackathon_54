@@ -99,7 +99,8 @@ def test_02_pf_detect_warns_when_reference_and_bands_differ(tmp_path):
     logs.clear()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        assert run(build_parser().parse_args([*common, "--max-seconds", "1"]), [], None, log=logs.append) == 0
+        args = build_parser().parse_args([*common, "--max-seconds", "1", "--bands", "2400:2480,5725:5885"])
+        assert run(args, [], None, log=logs.append) == 0
     assert any("NON SURVEILLÉ" in s and "2400–2480 MHz" in s for s in logs), logs
     assert not any("hors de --bands" in s for s in logs)
 
@@ -239,7 +240,9 @@ def test_07_core_widens_only_on_groups_overlapping_it():
     drone = Src(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 15.0, t_on=21.0)
     # 5806.5-5826.5 MHz: 1.5 MHz hole after the drone (separate group), overlaps the margin.
     other = Src(f_center_hz=5.8165e9, bw_hz=20e6, bin_dbm=NOISE_DBM + 30.0, t_on=27.0)
-    _det, late = _locked_run([drone, other], 32.0)
+    # Both are ideal flat plateaus (DJI video shape): the signature would rightly hand the lock to
+    # the stronger one. This test is about the lock geometry alone.
+    _det, late = _locked_run([drone, other], 32.0, dji_video=False)
     after = [d for d in late if d.t - T0 > 29.0]
     true_p = drone.total_dbm(make_grid())
     assert after and all(d.detected for d in after)

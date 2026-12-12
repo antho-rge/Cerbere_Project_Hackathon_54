@@ -3,117 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Détection drone — fusion</title>
-<link rel="stylesheet" href="/static/style.css">
+<meta name="color-scheme" content="dark">
+<title>PF // Détection drone</title>
+  <script type="module" crossorigin src="/static/assets/app.js"></script>
+  <link rel="stylesheet" crossorigin href="/static/assets/app.css">
 </head>
 <body>
-<header id="banner" class="banner v-unknown">
-  <div id="verdict" class="verdict">Connexion…</div>
-  <div class="pills">
-    <span id="pill-rsa" class="pill off">Passif</span>
-    <span id="pill-radar" class="pill off">Radar</span>
-    <button id="alert-toggle" class="alert-toggle on" type="button" aria-pressed="true">Alerte : activée</button>
-    <span id="alert-hint" class="alert-hint hidden">cliquer pour activer le son</span>
-  </div>
-</header>
-
-<div id="alert-overlay" class="alert-overlay hidden" role="alert" aria-live="assertive">
-  <div class="alert-overlay-text">DRONE CONFIRMÉ</div>
-  <div class="alert-overlay-sub">passif + radar — cliquer pour fermer</div>
-</div>
-
-<main>
-  <section class="range-box">
-    <div id="range" class="range">— m</div>
-    <div id="motion" class="motion"></div>
-    <div id="coast" class="coast hidden">estimation sans mesure récente</div>
-    <div id="detail" class="detail"></div>
-    <div class="range-actions">
-      <button id="reset" class="reset" type="button">Réinitialiser la piste</button>
-      <button id="cal-toggle" class="reset" type="button" aria-expanded="false" aria-controls="cal-panel">Calibration ▸</button>
-    </div>
-  </section>
-
-  <section class="chart-box">
-    <div class="box-title">Distance (m) — 120 dernières secondes</div>
-    <div class="cv"><canvas id="chart"></canvas></div>
-    <div class="legend">
-      <span><i class="sw sw-fused"></i>estimation ± 1σ</span>
-      <span><i class="sw sw-passive"></i>passif</span>
-      <span><i class="sw sw-radar"></i>radar</span>
-      <span><i class="sw sw-truth"></i>vérité simulée</span>
-    </div>
-  </section>
-
-  <section class="spectrum-box">
-    <div class="box-title">Spectre (MHz, dBm) <span id="spec-info" class="muted"></span></div>
-    <div id="baseline" class="baseline hidden">
-      <div class="baseline-label">Référence en cours… <span id="baseline-pct">0 %</span></div>
-      <div class="bar"><div id="baseline-bar" class="bar-fill"></div></div>
-    </div>
-    <div class="cv"><canvas id="spectrum"></canvas></div>
-    <div class="cv cv-wf"><canvas id="waterfall" role="img" aria-label="Chute d'eau du spectre, environ 2 dernières minutes, plus récent en haut"></canvas></div>
-    <div class="spec-foot">
-      <div id="spec-band" class="spec-band"></div>
-      <div class="wf-legend">
-        <span><span id="wf-lo">−110</span> <i class="wf-ramp"></i> <span id="wf-hi">−50 dBm</span></span>
-        <span><i class="sw sw-gap"></i>pas de mesure</span>
-        <span><i class="sw sw-band"></i>bande détectée</span>
-      </div>
-    </div>
-  </section>
-
-  <section id="cal-panel" class="cal-panel hidden" aria-label="Calibration">
-    <div class="cal-head">
-      <div class="cal-title">Calibration en vol</div>
-      <button id="cal-close" class="reset" type="button" aria-label="Fermer le panneau de calibration">Fermer ✕</button>
-    </div>
-    <p class="cal-help muted">Drone en stationnaire, antenne fixe. Paliers conseillés : 20, 50 puis 100 m au sol, altitude 10 m.</p>
-    <form id="cal-form" class="cal-form" autocomplete="off">
-      <label>Distance au sol (m)
-        <input id="cal-ground" type="number" min="0" max="5000" step="0.5" value="20" required>
-      </label>
-      <label>Altitude (m)
-        <input id="cal-alt" type="number" min="0" max="1000" step="0.5" value="10" required>
-      </label>
-      <div class="cal-presets" role="group" aria-label="Paliers au sol">
-        <button type="button" class="chip" data-ground="20">20 m</button>
-        <button type="button" class="chip" data-ground="50">50 m</button>
-        <button type="button" class="chip" data-ground="100">100 m</button>
-      </div>
-      <div class="cal-slant muted">Distance oblique : <span id="cal-slant">—</span></div>
-      <button id="cal-measure" class="cal-measure" type="submit">Mesurer 15 s</button>
-    </form>
-    <div id="cal-msg" class="cal-msg" role="status" aria-live="polite"></div>
-
-    <div id="cal-tabs" class="cal-tabs" role="tablist" aria-label="Bandes"></div>
-    <div id="cal-model" class="cal-model"></div>
-    <div class="cal-table-wrap">
-      <table class="cal-table">
-        <thead>
-          <tr><th>#</th><th>Oblique</th><th>Puissance</th><th>Écart-type</th><th>Messages</th><th>Résidu</th></tr>
-        </thead>
-        <tbody id="cal-points"></tbody>
-      </table>
-    </div>
-    <div class="cal-reset">
-      <button id="cal-reset" class="reset danger" type="button">Réinitialiser la bande</button>
-      <div id="cal-confirm" class="cal-confirm hidden">
-        <span id="cal-confirm-text"></span>
-        <button id="cal-confirm-yes" class="danger-solid" type="button">Oui, effacer</button>
-        <button id="cal-confirm-no" class="reset" type="button">Annuler</button>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer id="footer" class="footer">
-  <div id="foot-p0"></div>
-  <div id="foot-models"></div>
-  <div id="foot-sources"></div>
-  <div id="foot-misc"></div>
-</footer>
-
-<script src="/static/app.js"></script>
+<div id="root"></div>
+<!-- Plugin registry for live FFT decoders / exfiltration sinks (window.PF_FFT), loaded before the app. -->
+<script src="/static/fft_plugins.js"></script>
 </body>
 </html>

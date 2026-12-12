@@ -37,12 +37,13 @@ Chaîne réelle : `bash scripts/run_live.sh` (voir `docs/RUNBOOK.md`). Rejeu d'u
 - `pf-detect` : récepteur (`--source rsa | hackrf | sim | replay`) → détecteur (nouvel émetteur large absent du spectre de référence) → modèle puissance → distance → message `{"src":"rsa",…}` toutes les 0,5 s sur UDP 5005, spectre sur UDP 5006.
 - Radar (autre équipe) ou `pf-sim --only radar` : messages `{"src":"radar",…}` sur UDP 5005 (contrat gelé : `src/pf/contract.py`).
 - `pf-fusion` : Kalman 2 états (distance, vitesse radiale) sur l'heure d'arrivée, recaleur P0 quand le radar voit la cible, verdict `none / passive / radar_only / confirmed`, journal `runs/msgs-*.jsonl`.
-- Tableau de bord : `http://localhost:8000` (HTML + canvas, sans ressource externe), API `/api/state`, WebSocket ; une ligne d'état par seconde sur la console en secours.
+- Tableau de bord : `http://localhost:8000` (React, compilé dans `src/pf/ui/static/`, aucune ressource externe ; sources et `npm run build` dans `web/`, voir `web/README.md`), API `/api/state`, WebSocket ; une ligne d'état par seconde sur la console en secours.
 - Outils : `pf-calibrate` (points de calibration en vol), `pf-rsa-check` (diagnostic du RSA), `pf-replay` (rejeu d'un journal), `pf-sim` (messages simulés).
 
 ## Limites connues
 
 - **« Drone » = nouvel émetteur large absent de la référence.** Un nouveau point d'accès Wi-Fi, un téléphone en partage de connexion ou tout émetteur large allumé après la référence déclenche comme un drone. Parades : référence prise sur place, `--margin`, `--ignore 2400:2480`.
+- **« Vidéo DJI » = une forme, pas un décodage.** Le détecteur reconnaît le plateau OFDM plat d'une liaison vidéo DJI (canaux 10/20/40/60 MHz, émission continue) et l'annonce en priorité, à sa vraie largeur. Un émetteur OFDM de 20 ou 40 MHz qui émet presque sans arrêt (Wi-Fi saturé, autre vidéo numérique) a la même forme et reçoit la même étiquette ; un Wi-Fi ordinaire (par salves) ne la reçoit jamais. Une vidéo faible (< 12 dB au-dessus de la référence), coupée par un bord de bande ou en train de démarrer reste un émetteur ordinaire. Désactivable : `DetectorConfig(dji_video=False)`.
 - **Le radar Doppler est aveugle à une cible immobile** (sous ~2 m/s) : un drone en stationnaire n'est vu qu'en passif (verdict « passif », jamais « confirmé »).
 - **P0 (puissance d'émission du drone) est inconnue avant calibration** : la distance passive est grossière (facteur ~2, incertitude affichée large) tant qu'on n'a ni calibré en vol (`pf-calibrate`) ni eu de recalage par le radar.
 - Une seule cible suivie (la plus forte). Spectre de référence statique (un drone allumé pendant la référence devient invisible).

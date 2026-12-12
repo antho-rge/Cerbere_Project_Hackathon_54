@@ -14,8 +14,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import dataclasses
+import json
 import math
 import os
+import socket
 import sys
 import time
 from collections import deque
@@ -26,7 +28,7 @@ from typing import Any
 import numpy as np
 
 from pf import calibration
-from pf.config import BANDS_HZ, MSG_PERIOD_S, PORT_CONTRACT, PORT_TELEMETRY, band_key
+from pf.config import BANDS_HZ, MSG_PERIOD_S, PORT_CONTRACT, PORT_TELEMETRY, SCAN_BANDS_HZ, band_key
 from pf.contract import RsaMsg, UdpSender
 from pf.detect.detector import Detection, Detector, DetectorConfig, Emitter, Reference
 from pf.model import LogDistanceModel
@@ -94,7 +96,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--port", type=int, default=PORT_CONTRACT, help="port UDP du contrat")
     p.add_argument("--telemetry-port", type=int, default=PORT_TELEMETRY, help="port UDP annexe (spectre)")
-    p.add_argument("--bands", type=parse_bands, default=BANDS_HZ, help="bandes écoutées en MHz (a:b,c:d)")
+    p.add_argument(
+        "--control-port",
+        type=int,
+        default=0,
+        help="port UDP local de contrôle de bande (0 = automatique, −1 = désactivé)",
+    )
+    p.add_argument(
+        "--bands", type=parse_bands, default=SCAN_BANDS_HZ, help="bandes écoutées en MHz (a:b,c:d ; défaut 2400:2500,5645:6200)"
+    )
     p.add_argument("--margin", type=float, default=5.0, help="dépassement requis (dB)")
     p.add_argument("--min-bw", type=float, default=3e6, help="largeur minimale d'une détection (Hz)")
     p.add_argument("--window", type=float, default=1.0, help="fenêtre glissante (s)")
@@ -150,6 +160,7 @@ def _emitter_json(e: Emitter) -> dict:
         "age_s": _finite_round(e.age_s, 1),
         "stale": bool(e.stale),
         "primary": bool(e.primary),
+        "signature": e.signature,
     }
 
 
@@ -272,6 +283,52 @@ def _restrict(frame: SpectrumFrame, bands: Bands, cache: dict) -> SpectrumFrame:
 # --------------------------------------------------------------------------- the pipeline
 
 
+def _grid_bands(freqs: np.ndarray, bin_hz: float) -> list[list[int]]:
+    """Contiguous [lo_hz, hi_hz] spans of `freqs`, rounded to integer Hz."""
+    half = bin_hz / 2.0
+    out: list[list[int]] = []
+    for a, b in _segments(freqs, bin_hz):
+        lo = _finite_round(float(freqs[a]) - half, None)
+        hi = _finite_round(float(freqs[b - 1]) + half, None)
+        if lo is not None and hi is not None and hi > lo:
+            out.append([int(lo), int(hi)])
+    return out
+
+
+class _ControlReceiver:
+    """Non-blocking local UDP socket accepting live channel/band commands from pf-fusion."""
+
+    def __init__(self, port: int = 0) -> None:
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._sock.bind(("127.0.0.1", port))
+        self._sock.setblocking(False)
+        self.port: int = int(self._sock.getsockname()[1])
+
+    def poll(self) -> list[dict]:
+        cmds: list[dict] = []
+        while True:
+            try:
+                data = self._sock.recv(65535)
+            except (BlockingIOError, InterruptedError):
+                break
+            except OSError:
+                break
+            for raw in data.split(b"\n"):
+                if not raw.strip():
+                    continue
+                try:
+                    obj = json.loads(raw)
+                except (ValueError, RecursionError):
+                    continue
+                if isinstance(obj, dict):
+                    cmds.append(obj)
+        return cmds
+
+    def close(self) -> None:
+        with contextlib.suppress(OSError):
+            self._sock.close()
+
+
 class Pipeline:
     """Frames in; rsa messages, telemetry and state lines out. Holds the detector across reconnects."""
 
@@ -282,6 +339,8 @@ class Pipeline:
         emit_tel: Callable[[dict], None] | None,
         log: Callable[[str], None],
         clock: Callable[[], float],
+        *,
+        control_port: int | None = None,
     ) -> None:
         self.args = args
         self.emit_msg = emit_msg
@@ -315,6 +374,7 @@ class Pipeline:
         self.overrange = False
         self.status: Any = None
         self.ref_saved = False
+        self.relearned = False  # a relearn was asked: the new reference replaces the --ref file
         self.recorder: Any = None
         self.n_frames = 0
         self.n_msgs = 0
@@ -324,6 +384,8 @@ class Pipeline:
         self._slow_warn_t: float | None = None
         self._stretch_logged = False
         self._last_t: float | None = None  # time of the previous frame (clock steps back)
+        self.control_port = control_port
+        self._grid_bounds: Bands = tuple(args.bands)
 
     # -------------------------------------------------------------- source info
 
@@ -478,14 +540,15 @@ class Pipeline:
         extra = {"backend": self.backend, **{k: v for k, v in self.source_meta.items() if k != "backend"}}
         ref = dataclasses.replace(ref, meta={**ref.meta, **extra})
         self.detector.reference = ref
-        if self.args.save_ref is not None and not self.ref_saved:
+        target = self._ref_target()
+        if target is not None and not self.ref_saved:
             try:
-                self.args.save_ref.parent.mkdir(parents=True, exist_ok=True)
-                ref.save(self.args.save_ref)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                ref.save(target)
                 self.ref_saved = True
-                self.log(f"Référence enregistrée : {self.args.save_ref}")
+                self.log(f"Référence enregistrée : {target}")
             except OSError as exc:
-                self.log(f"Attention : impossible d'écrire la référence {self.args.save_ref} : {exc}")
+                self.log(f"Attention : impossible d'écrire la référence {target} : {exc}")
 
     def _message(self, t: float) -> tuple[RsaMsg, Detection | None]:
         det = self.last_det
@@ -525,12 +588,33 @@ class Pipeline:
                 ref_row = np.interp(freqs, ref_freqs, ref_row)
             rows.append(ref_row)
         bin_hz = float(ref.bin_hz) if ref is not None else float(frame.bin_hz)
-        f_out, r_out = decimate_max(freqs, rows, bin_hz)
+        grid_bands = _grid_bands(freqs, bin_hz)
+        if grid_bands:
+            self._grid_bounds = tuple((float(lo), float(hi)) for lo, hi in grid_bands)
+        listen = self.detector.listen_hz
+        f_view, rows_view = freqs, rows
+        if listen is not None and freqs.size >= 2:
+            half = bin_hz / 2.0
+            mask = np.zeros(freqs.shape, dtype=bool)
+            for lo, hi in listen:
+                mask |= (freqs + half >= lo) & (freqs - half <= hi)
+            if int(np.count_nonzero(mask)) >= 2:
+                f_view = freqs[mask]
+                rows_view = [r[mask] for r in rows]
+        f_out, r_out = decimate_max(f_view, rows_view, bin_hz)
         band = None
         if measured is not None and measured.f_center_hz is not None and measured.bw_hz is not None:
             lo = _finite_round(measured.f_center_hz - measured.bw_hz / 2, None)
             hi = _finite_round(measured.f_center_hz + measured.bw_hz / 2, None)
             band = None if lo is None or hi is None else [lo, hi]
+        locked = self.detector.locked_band_hz
+        locked_json = None
+        if locked is not None:
+            la, lb = _finite_round(locked[0], None), _finite_round(locked[1], None)
+            locked_json = None if la is None or lb is None else [la, lb]
+        listen_json = None
+        if listen is not None:
+            listen_json = [[_finite_round(lo, None), _finite_round(hi, None)] for lo, hi in listen]
         # Every number goes through _finite_round: one NaN/Inf must never kill pf-detect.
         return {
             "src": "rsa_spectrum",
@@ -546,7 +630,15 @@ class Pipeline:
             "band_hz": band,
             "kind": None if measured is None else measured.kind,
             "excess_db": None if measured is None else _finite_round(measured.excess_db, 1),
+            "signature": None if measured is None else measured.signature,  # "dji_video" or None
             "emitters": [_emitter_json(e) for e in self.detector.last_emitters[:MAX_EMITTERS]],
+            "bin_hz": _finite_round(bin_hz, None),
+            "rbw_hz": _finite_round(frame.rbw_hz, None),
+            "sweep_hz": _finite_round(self._rate(), 2),
+            "grid_bands_hz": grid_bands,
+            "listen_hz": listen_json,
+            "locked_band_hz": locked_json,
+            "control_port": self.control_port,
         }
 
     def _fill_display(self, power: np.ndarray) -> np.ndarray:
@@ -560,6 +652,82 @@ class Pipeline:
     def focus_band(self) -> tuple[float, float] | None:
         """Band the receiver should focus on (detector band lock), None for a full sweep."""
         return self.detector.locked_band_hz
+
+    def listen_bands(self) -> Bands | None:
+        """User-selected listening bands (None: every band of the grid)."""
+        return self.detector.listen_hz
+
+    def set_listen(self, bands_hz: Bands | None) -> None:
+        """Apply a bounded listening selection to the detector (None = all bands)."""
+        if bands_hz is None:
+            bounded: Bands | None = None
+        else:
+            clamped: list[tuple[float, float]] = []
+            for lo, hi in bands_hz:
+                lo_f, hi_f = float(lo), float(hi)
+                if not (math.isfinite(lo_f) and math.isfinite(hi_f)) or hi_f <= lo_f:
+                    return
+                for b_lo, b_hi in self._grid_bounds:
+                    c_lo, c_hi = max(lo_f, b_lo), min(hi_f, b_hi)
+                    if c_hi > c_lo:
+                        clamped.append((c_lo, c_hi))
+            if not clamped:
+                return
+            bounded = tuple(sorted(clamped))
+        if bounded == self.detector.listen_hz:
+            return
+        self.detector.set_listen(bounded)
+        self.last_det = None
+        if bounded is None:
+            self.log("Écoute : toutes les bandes")
+        else:
+            desc = ", ".join(f"{_fr(lo / 1e6, 1)}–{_fr(hi / 1e6, 1)} MHz" for lo, hi in bounded)
+            self.log(f"Écoute restreinte : {desc}")
+
+    def relearn(self) -> None:
+        """Forget the reference and learn a new one (--baseline s, no drone on).
+
+        The new reference is written to --save-ref, else over the --ref file it replaces, so the
+        next start loads it (run_live.sh starts with --ref once a reference exists).
+        """
+        self.detector.relearn()
+        self.relearned = True
+        self.loaded_ref = False
+        self.ref_saved = False
+        self.last_det = None
+        self.log(f"Nouvel apprentissage de la référence ({_fr(self.args.baseline, 0)} s) : drone éteint")
+
+    def _ref_target(self) -> Any:
+        """File the learned reference goes to: --save-ref, else the --ref it replaced (relearn)."""
+        if self.args.save_ref is not None:
+            return self.args.save_ref
+        return self.args.ref if self.relearned else None
+
+    def handle_control(self, cmd: dict) -> None:
+        """Process one local UDP control command from pf-fusion."""
+        if cmd.get("cmd") == "relearn":
+            self.relearn()
+            return
+        if cmd.get("cmd") != "set_listen":
+            return
+        raw = cmd.get("bands_hz")
+        if raw is None:
+            self.set_listen(None)
+            return
+        if not isinstance(raw, list):
+            return
+        pairs: list[tuple[float, float]] = []
+        for item in raw:
+            if not isinstance(item, list) or len(item) != 2:
+                return
+            try:
+                lo, hi = float(item[0]), float(item[1])
+            except (TypeError, ValueError):
+                return
+            if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+                return
+            pairs.append((lo, hi))
+        self.set_listen(tuple(pairs) if pairs else None)
 
     def _status_line(self, msg: RsaMsg) -> None:
         if self.detector.state == "baseline":
@@ -677,12 +845,20 @@ def run(
     else:
         emit_tel = None
 
+    ctrl: _ControlReceiver | None = None
+    ctrl_port_req = getattr(args, "control_port", 0)
+    if sink is None and ctrl_port_req >= 0:
+        try:
+            ctrl = _ControlReceiver(ctrl_port_req)
+        except OSError as exc:
+            log(f"Attention : port de contrôle {ctrl_port_req} indisponible ({exc}) : sélection de bande désactivée")
+
     pipe: Pipeline | None = None
     try:
-        pipe = Pipeline(args, emit_msg, emit_tel, log, clock)
+        pipe = Pipeline(args, emit_msg, emit_tel, log, clock, control_port=None if ctrl is None else ctrl.port)
         if args.source == "rsa":
-            return _run_rsa(args, pipe, sleep, device_factory, log)
-        return _run_simple(args, pipe, clock, sleep)
+            return _run_rsa(args, pipe, sleep, device_factory, log, ctrl=ctrl)
+        return _run_simple(args, pipe, clock, sleep, ctrl=ctrl)
     except SourceError as exc:
         log(f"ÉCHEC : {exc}")
         return 2
@@ -691,15 +867,29 @@ def run(
     finally:
         if pipe is not None:
             pipe.close()
-        for s in (contract, telemetry):
+        for s in (contract, telemetry, ctrl):
             if s is not None:
                 s.close()
 
 
-def _feed(pipe: Pipeline, frames: Iterator[tuple[SpectrumFrame, bool]], bands: Bands) -> bool:
+def _poll_control(ctrl: _ControlReceiver | None, pipe: Pipeline) -> None:
+    if ctrl is None:
+        return
+    for cmd in ctrl.poll():
+        pipe.handle_control(cmd)
+
+
+def _feed(
+    pipe: Pipeline,
+    frames: Iterator[tuple[SpectrumFrame, bool]],
+    bands: Bands,
+    *,
+    ctrl: _ControlReceiver | None = None,
+) -> bool:
     """Push frames until exhausted or --max-seconds. Returns True if stopped by --max-seconds."""
     cache: dict = {}
     for frame, send in frames:
+        _poll_control(ctrl, pipe)
         if bands != BANDS_HZ and pipe.backend in ("sim", "replay"):
             frame = _restrict(frame, bands, cache)
         if pipe.expired(float(frame.t)):
@@ -713,11 +903,13 @@ def _run_simple(
     pipe: Pipeline,
     clock: Callable[[], float],
     sleep: Callable[[float], None],
+    *,
+    ctrl: _ControlReceiver | None = None,
 ) -> int:
     bands: Bands = tuple(args.bands)
     if args.source == "sim":
         pipe.set_source("sim", {"scenario": args.scenario, "seed": args.seed})
-        _feed(pipe, _sim_frames(args, clock, sleep), bands)
+        _feed(pipe, _sim_frames(args, clock, sleep), bands, ctrl=ctrl)
         return 0
 
     if args.source == "replay":
@@ -733,7 +925,7 @@ def _run_simple(
         meta["recorded_backend"] = meta.pop("backend", "unknown")
         pipe.set_source("replay", meta)
         try:
-            _feed(pipe, ((f, True) for f in src.frames()), bands)
+            _feed(pipe, ((f, True) for f in src.frames()), bands, ctrl=ctrl)
         finally:
             src.close()
         return 0
@@ -744,7 +936,7 @@ def _run_simple(
     src = HackrfSweepSource(bands_hz=bands)
     pipe.set_source("hackrf", src.meta)
     try:
-        _feed(pipe, ((f, True) for f in src.frames()), bands)
+        _feed(pipe, ((f, True) for f in src.frames()), bands, ctrl=ctrl)
     except HackrfError as exc:
         raise SourceError(str(exc)) from exc
     finally:
@@ -758,6 +950,8 @@ def _run_rsa(
     sleep: Callable[[float], None],
     device_factory: Callable[[], Any] | None,
     log: Callable[[str], None],
+    *,
+    ctrl: _ControlReceiver | None = None,
 ) -> int:
     from pf.spectrum.rsa import RsaError, RsaFatalError, RsaSource
 
@@ -772,9 +966,12 @@ def _run_rsa(
             info = ", ".join(f"{k}={v}" for k, v in source.info.items())
             log(f"RSA connecté : {info}")
             pipe.set_source("rsa", {"ref_level_dbm": args.ref_level, "fake": bool(args.fake_rsa)})
+            listen: Bands | None = _apply_listen(source, pipe.listen_bands(), None, log)
             focus: tuple[float, float] | None = None
             for frame in source.frames():
                 failures = 0
+                _poll_control(ctrl, pipe)
+                listen = _apply_listen(source, pipe.listen_bands(), listen, log)
                 if pipe.expired(float(frame.t)):
                     return 0
                 pipe.push(frame)
@@ -798,6 +995,26 @@ def _run_rsa(
             if source is not None:
                 with contextlib.suppress(Exception):
                     source.close()
+
+
+def _apply_listen(
+    source: Any,
+    bands: Bands | None,
+    current: Bands | None,
+    log: Callable[[str], None],
+) -> Bands | None:
+    """Pass the user's listening selection to the source if it changed (and the source supports it)."""
+    set_listen = getattr(source, "set_listen", None)
+    if bands == current or set_listen is None:
+        return bands
+    set_listen(bands)
+    segs = getattr(source, "listen_segments", None)
+    n_plan = len(getattr(source, "plan", ()))
+    if segs is None:
+        log("Balayage récepteur : complet")
+    else:
+        log(f"Balayage récepteur : {len(segs)} segment(s) sur {n_plan}")
+    return bands
 
 
 def _apply_focus(

@@ -167,13 +167,14 @@ def test_post_point_collects_messages_arriving_during_the_request(tmp_path):
         fill(app, [-30.0] * 10, t=time.time() - 1.0)  # before the request, lookback 0: ignored
 
         def feed():
+            time.sleep(0.1)  # the request must have started (its window opens on arrival)
             for _ in range(8):
                 time.sleep(0.02)
                 app.state.recent_rsa.append((time.time(), rsa(-65.0)))
 
         th = threading.Thread(target=feed)
         th.start()
-        r = client.post("/api/calibration/point", json={"ground_m": 50, "alt_m": 10, "seconds": 0.4})
+        r = client.post("/api/calibration/point", json={"ground_m": 50, "alt_m": 10, "seconds": 0.6})
         th.join()
     assert r.status_code == 200, r.text
     assert r.json()["point"]["n_samples"] == 8

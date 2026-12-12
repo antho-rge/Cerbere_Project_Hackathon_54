@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import math
 import os
 import tempfile
 import warnings
@@ -18,6 +19,7 @@ from typing import Literal
 
 import numpy as np
 
+from pf.detect.signature import DJI_VIDEO, SignatureConfig, find_plateaus
 from pf.spectrum.base import SpectrumFrame
 
 Kind = Literal["continuous", "bursty"]
@@ -33,6 +35,12 @@ _SPREAD_MAX_DB = 9.0
 _MAX_TRACKS = 32  # bound on the emitter tracks kept by the multi-emitter list (bonus B6)
 _MAX_STRETCH = 3.0  # slow sweeps: the window may stretch to 3 frames, up to this many windows
 _PROGRESS_MAX = 0.99  # baseline_progress cap before the first learning evaluation
+_SIG_CFG = SignatureConfig()
+# Regrowth shoulders owned by a DJI video plateau (see _video_groups). 2026-12-12 recording: a
+# -55 dBm 54 MHz plateau has shoulders 30-40 dB down that reach the noise ~25 MHz from its walls.
+_SHOULDER_NEAR_HZ = 3e6  # always owned, whatever their level
+_SHOULDER_MAX_HZ = 60e6  # farthest reach (also bounded by the plateau width)
+_SHOULDER_DROP_DB = 20.0  # farther bins are owned only this far below the plateau level
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +66,11 @@ class DetectorConfig:
     # RSA, swept once in five) take their statistics over this longer window (review-final #6).
     slow_window_s: float = 5.0
     slow_extra_margin_db: float = 3.0  # extra excess required from those bins
+    # DJI video-link signature (pf.detect.signature): the flat plateaus of a "continuous" group
+    # are reported as their own emitters at their true width, ahead of every other group, and
+    # take over a band lock held by another emitter. Their regrowth shoulders (weak bins up to
+    # one plateau width from the walls) belong to them and are not other emitters.
+    dji_video: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +126,7 @@ class Detection:
     p_dbm: float | None
     kind: Kind | None
     excess_db: float | None  # maximal excess inside the band
+    signature: str | None = None  # "dji_video": DJI video-link plateau (pf.detect.signature)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +146,7 @@ class Emitter:
     n_seen: int  # evaluations in which it was measured
     stale: bool  # inside its release delay: last measurement kept, not seen this evaluation
     primary: bool  # the emitter reported in the contract (Detection)
+    signature: str | None = None  # "dji_video": DJI video-link plateau
 
 
 @dataclass(slots=True)
@@ -153,6 +168,7 @@ class _Group:
     bw_hz: float
     p_dbm: float
     excess_db: float
+    signature: str | None = None
 
 
 class Detector:
@@ -170,7 +186,9 @@ class Detector:
         self._freqs: np.ndarray | None = None
         self._bin_hz: float = 0.0
         self._segment: np.ndarray | None = None  # band index of each bin
-        self._ignore: np.ndarray | None = None  # bool mask of ignored bins
+        self._ignore: np.ndarray | None = None  # bool mask of ignored bins (ignore_hz + not listened)
+        self._base_ignore: np.ndarray | None = None  # bool mask of ignore_hz only (reference learning)
+        self._listen_hz: tuple[tuple[float, float], ...] | None = None  # None: every band is listened
         if reference is not None:
             self._set_grid(np.asarray(reference.freqs_hz, dtype=np.float64), float(reference.bin_hz))
         self._levels: np.ndarray | None = None  # (2, N) running max while learning
@@ -198,6 +216,7 @@ class Detector:
         self._core: tuple[int, int] | None = None
         self._lock: tuple[int, int] | None = None
         self._lock_kind: Kind | None = None
+        self._lock_sig: str | None = None
         self._n_measured = 0  # consecutive evaluations with detected=True and a measured group
         self._lock_miss = 0  # consecutive evaluations without excess inside the frozen band
 
@@ -205,6 +224,17 @@ class Detector:
         self._tracks: list[_Track] = []
         self._primary_track: _Track | None = None
         self.last_emitters: tuple[Emitter, ...] = ()
+
+    def relearn(self) -> None:
+        """Drop the reference and learn a new one from the next frame (``baseline_s`` again).
+
+        Everything but the config and the listening selection starts over, the working grid
+        included: the new reference is learned on the grid of the frames actually received
+        (a loaded reference may have been on another grid).
+        """
+        listen = self._listen_hz
+        self.__init__(self.cfg)  # type: ignore[misc]  # one place for the whole state
+        self._listen_hz = listen  # applied by _set_grid on the first frame
 
     @property
     def locked_band_hz(self) -> tuple[float, float] | None:
@@ -227,7 +257,51 @@ class Detector:
         ignore = np.zeros(freqs.shape, dtype=bool)
         for lo, hi in self.cfg.ignore_hz:
             ignore |= (freqs >= min(lo, hi)) & (freqs <= max(lo, hi))
-        self._ignore = ignore
+        self._base_ignore = ignore
+        self._ignore = ignore | self._unlistened(freqs)
+
+    def _unlistened(self, freqs: np.ndarray) -> np.ndarray:
+        """Bins outside the listening bands (`set_listen`); all False when every band is listened."""
+        if self._listen_hz is None:
+            return np.zeros(freqs.shape, dtype=bool)
+        inside = np.zeros(freqs.shape, dtype=bool)
+        for lo, hi in self._listen_hz:
+            inside |= (freqs >= lo) & (freqs <= hi)
+        return ~inside
+
+    @property
+    def listen_hz(self) -> tuple[tuple[float, float], ...] | None:
+        """Listening bands (Hz), None when every band of the grid is listened."""
+        return self._listen_hz
+
+    def set_listen(self, bands_hz: tuple[tuple[float, float], ...] | None) -> None:
+        """Detect only inside `bands_hz` (None: everywhere); bins outside behave like `ignore_hz`.
+
+        The reference keeps being learned (and kept) on every band, so a band can be listened
+        to again later without a new reference. The detection state starts over (hysteresis,
+        band lock, emitter list): an emitter in a band no longer listened to is dropped at once.
+        """
+        bands: tuple[tuple[float, float], ...] | None = None
+        if bands_hz is not None:
+            cleaned: list[tuple[float, float]] = []
+            for lo, hi in bands_hz:
+                lo_f, hi_f = float(lo), float(hi)
+                if not (math.isfinite(lo_f) and math.isfinite(hi_f)) or hi_f <= lo_f:
+                    raise ValueError(f"bande d'écoute invalide : {(lo, hi)!r}")
+                cleaned.append((lo_f, hi_f))
+            bands = tuple(sorted(cleaned)) if cleaned else None
+        if bands == self._listen_hz:
+            return
+        self._listen_hz = bands
+        if self._freqs is not None:
+            self._ignore = self._base_ignore | self._unlistened(self._freqs)
+        self._detected = False
+        self._pos = self._neg = 0
+        self._unlock()
+        self._n_measured = 0
+        self._tracks = []
+        self._primary_track = None
+        self.last_emitters = ()
 
     def _on_grid(self, frame: SpectrumFrame) -> np.ndarray:
         """Frame power in dB on the working grid (interpolated if the grid differs).
@@ -302,7 +376,11 @@ class Detector:
         # evaluation) as long as they span less than _MAX_STRETCH windows; otherwise a source
         # under 3 sweeps per window would never be evaluated (stuck learning, or silent "RAS").
         w = self.cfg.window_s
-        while win and t - win[0][0] >= w - _EPS_T and (len(win) >= 3 or t - win[0][0] >= _MAX_STRETCH * w - _EPS_T):
+        while (
+            win
+            and t - win[0][0] >= w - _EPS_T
+            and (len(win) >= 3 or t - win[0][0] >= _MAX_STRETCH * w - _EPS_T)
+        ):
             win.popleft()
         win.append((t, power))
         slow = self._slow
@@ -380,7 +458,14 @@ class Detector:
         self._update_tracks(t, groups, group if self._detected else None)
         if self._detected and group is not None:
             return Detection(
-                t, True, group.f_center_hz, group.bw_hz, group.p_dbm, group.kind, group.excess_db
+                t,
+                True,
+                group.f_center_hz,
+                group.bw_hz,
+                group.p_dbm,
+                group.kind,
+                group.excess_db,
+                group.signature,
             )
         return Detection(t, self._detected, None, None, None, None, None)
 
@@ -458,6 +543,7 @@ class Detector:
                     n_seen=tr.n_seen,
                     stale=tr.neg > 0,
                     primary=tr is primary,
+                    signature=g.signature,
                 )
             )
         out.sort(key=lambda e: (not e.primary, -e.p_dbm))
@@ -488,10 +574,21 @@ class Detector:
             self._unlock()
             self._n_measured = 0
             return best
+        if (
+            self._lock is not None
+            and best is not None
+            and best.signature == DJI_VIDEO
+            and self._lock_sig != DJI_VIDEO
+            and not (best.lo <= self._core[1] and best.hi >= self._core[0])
+        ):
+            # A DJI video plateau outranks the emitter the band was locked on (often a bursty
+            # 2.4 GHz link locked first): drop that lock and count towards one on the video.
+            self._unlock()
+            self._n_measured = 0
         if self._lock is None:
             self._n_measured = self._n_measured + 1 if best is not None else 0
             if best is not None and self._n_measured >= max(1, self.cfg.lock_after):
-                self._set_lock(best.lo, best.hi, best.kind)
+                self._set_lock(best.lo, best.hi, best.kind, best.signature)
             return best
         lo, hi = self._lock
         over = [g for g in groups if g.lo <= hi and g.hi >= lo]
@@ -510,6 +607,7 @@ class Detector:
         if (
             ref in on_core
             and (ref.kind == self._lock_kind or ref.kind == "continuous")
+            and (ref.signature == DJI_VIDEO or self._lock_sig != DJI_VIDEO)
             and self._freqs[n_hi] - self._freqs[n_lo] + self._bin_hz <= self.cfg.lock_max_bw_hz + 1e-3
         ):
             # The band only widens: a group partly hidden in the noise at lock time (far
@@ -518,7 +616,7 @@ class Detector:
             # emitter while its statistics settle), never the reverse (Wi-Fi next door).
             # Only a group overlapping the emitter itself (the core, not just the margin)
             # widens it, and never beyond lock_max_bw_hz (review-final #7).
-            self._set_lock(n_lo, n_hi, ref.kind)
+            self._set_lock(n_lo, n_hi, ref.kind, ref.signature or self._lock_sig)
             lo, hi = self._lock
         # Bins of other emitters that only touch the margin are not the locked emitter's power.
         others = np.zeros(self._freqs.shape, dtype=bool)
@@ -529,9 +627,12 @@ class Detector:
         m = self._measure(ref.kind, lo, hi, excess[row], mean_lin, exclude=others)
         c_lo, c_hi = self._core
         bw = float(self._freqs[c_hi] - self._freqs[c_lo] + self._bin_hz)
-        return _Group(ref.kind, lo, hi, m.f_center_hz, bw, m.p_dbm, ref.excess_db)
+        # A video lock keeps its signature while a group overlaps its core: the plateau test can
+        # miss one evaluation (sweep caught mid-change) without the label flickering.
+        sig = ref.signature or (self._lock_sig if ref in on_core else None)
+        return _Group(ref.kind, lo, hi, m.f_center_hz, bw, m.p_dbm, ref.excess_db, sig)
 
-    def _set_lock(self, lo: int, hi: int, kind: Kind) -> None:
+    def _set_lock(self, lo: int, hi: int, kind: Kind, signature: str | None = None) -> None:
         """Lock on bins [lo, hi] widened by `lock_margin_hz`, never across a jump between bands
         nor into an ignored band (``ignore_hz``, review-final #7)."""
         f, seg = self._freqs, self._segment
@@ -545,11 +646,13 @@ class Detector:
         self._core = (lo, hi)
         self._lock = (int(a), int(b))
         self._lock_kind = kind
+        self._lock_sig = signature
         self._lock_miss = 0
 
     def _unlock(self) -> None:
         self._core = self._lock = None
         self._lock_kind = None
+        self._lock_sig = None
         self._lock_miss = 0
 
     def _finish_baseline(self, t: float) -> None:
@@ -567,7 +670,7 @@ class Detector:
         }
         # Saved finite (review-final #10): the bins never seen while learning get the value
         # they are armed with (median of their row), not NaN in the file and on the display.
-        self._levels = _fill_non_finite(np.asarray(self._levels, dtype=np.float64), ~self._ignore)
+        self._levels = _fill_non_finite(np.asarray(self._levels, dtype=np.float64), ~self._base_ignore)
         self.reference = Reference(
             freqs_hz=self._freqs.copy(),
             levels_db=self._levels.astype(np.float32),
@@ -586,8 +689,8 @@ class Detector:
         during learning (Wi-Fi) must not trigger as "continuous" the moment its duty cycle exceeds
         50 % over one window, which a 20 s max-learning almost never sees.
         """
-        levels = _fill_non_finite(np.asarray(levels, dtype=np.float64), ~self._ignore)
-        use = ~self._ignore
+        levels = _fill_non_finite(np.asarray(levels, dtype=np.float64), ~self._base_ignore)
+        use = ~self._base_ignore
         diff = levels[1] - levels[0]
         spread = _spread_db(diff[use] if np.any(use) else diff)
         thr = levels.copy()
@@ -607,11 +710,60 @@ class Detector:
                 self._detected = False
 
     def _all_groups(self, excess: np.ndarray, mean_lin: np.ndarray) -> list[_Group]:
-        """Every group of both kinds ("continuous" first), measured over its own extent."""
+        """Every group of both kinds ("continuous" first), measured over its own extent.
+
+        With ``dji_video``, the DJI video plateaus of the "continuous" groups come first, each a
+        group of its own (plateau extent, signature set); the plateau and its regrowth shoulders
+        are then removed from the hot bins of both statistics before the ordinary grouping, so
+        that neither the shoulders nor the bursty view of the video show up as other emitters.
+        """
+        hots = [(excess[row] > self.cfg.margin_db) & ~self._ignore for row in range(len(_KINDS))]
         out: list[_Group] = []
+        if self.cfg.dji_video:
+            video = self._video_groups(hots[0], excess[0], mean_lin)
+            if video:
+                out.extend(g for g, _ in video)
+                taken = np.zeros(hots[0].shape, dtype=bool)
+                for _, zone in video:
+                    taken |= zone
+                hots = [h & ~taken for h in hots]
         for row, kind in enumerate(_KINDS):
-            hot = (excess[row] > self.cfg.margin_db) & ~self._ignore
-            out.extend(self._measure(kind, lo, hi, excess[row], mean_lin) for lo, hi in self._groups(hot))
+            out.extend(
+                self._measure(kind, lo, hi, excess[row], mean_lin) for lo, hi in self._groups(hots[row])
+            )
+        return out
+
+    def _video_groups(
+        self, hot: np.ndarray, excess: np.ndarray, mean_lin: np.ndarray
+    ) -> list[tuple[_Group, np.ndarray]]:
+        """DJI video plateaus of the "continuous" groups (pf.detect.signature), each with the
+        mask of the bins it owns, inside its band: the plateau, its first _SHOULDER_NEAR_HZ on each
+        side, and up to one plateau width (_SHOULDER_MAX_HZ at most) farther the bins at least
+        _SHOULDER_DROP_DB below the plateau (regrowth). A strong neighbour stays an emitter."""
+        out: list[tuple[_Group, np.ndarray]] = []
+        f, seg = self._freqs, self._segment
+        for lo, hi in self._groups(hot):
+            for p in find_plateaus(self._stats[0], self._thr[0], seg, lo, hi, self._bin_hz, _SIG_CFG):
+                if p.signature != DJI_VIDEO:
+                    continue
+                g = self._measure("continuous", p.lo, p.hi, excess, mean_lin)
+                band = seg == seg[p.lo]
+                near = (
+                    band
+                    & (f >= f[p.lo] - _SHOULDER_NEAR_HZ - 1e-3)
+                    & (f <= f[p.hi] + _SHOULDER_NEAR_HZ + 1e-3)
+                )
+                pad = min(max(p.width_hz, _SHOULDER_NEAR_HZ), _SHOULDER_MAX_HZ)
+                far = band & (f >= f[p.lo] - pad - 1e-3) & (f <= f[p.hi] + pad + 1e-3)
+                with np.errstate(invalid="ignore"):
+                    weak = ~(self._stats[0] >= p.level_db - _SHOULDER_DROP_DB)  # NaN: no sample, owned
+                zone = near | (far & weak)
+                out.append(
+                    (
+                        _Group(g.kind, g.lo, g.hi, g.f_center_hz, g.bw_hz, g.p_dbm, g.excess_db, DJI_VIDEO),
+                        zone,
+                    )
+                )
         return out
 
     def _groups(self, hot: np.ndarray) -> list[tuple[int, int]]:
@@ -688,7 +840,13 @@ def _overlap(a: _Group, b: _Group) -> bool:
 
 
 def _best(groups: list[_Group]) -> _Group | None:
-    """§7.6 step 6: the strongest "continuous" group, else the strongest "bursty" one."""
+    """§7.6 step 6: the strongest "continuous" group, else the strongest "bursty" one.
+
+    A DJI video plateau (signature) comes first: it is the drone's own downlink.
+    """
+    video = [g for g in groups if g.signature == DJI_VIDEO]
+    if video:
+        return max(video, key=lambda g: g.p_dbm)
     for kind in _KINDS:
         cands = [g for g in groups if g.kind == kind]
         if cands:

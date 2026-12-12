@@ -1,0 +1,22 @@
+Tu es le worker `pf-i1-demo-full`, lancé par un orchestrateur Claude, pour un morceau d'une tâche plus large répartie entre plusieurs workers.
+Tu tournes dans ton propre worktree git sur la branche `worktree-pf-i1-demo-full`, partie de `main` (toute la spec, les bonus B1–B5, les correctifs de revue et le test de compatibilité H1 y sont fusionnés). D'autres workers modifient d'autres fichiers du dépôt en parallèle : reste dans ce worktree et dans tes fichiers.
+
+**Lis d'abord `/home/nathan/hackdrone/passive-fusion/.claude/orchestra/briefs/_common.md` (règles communes, obligatoires).**
+
+## Objectif d'ensemble
+Implémenter la chaîne PASSIVE + FUSION de `docs/SPEC.md` (détection RSA306B, fusion Kalman, tableau de bord web), entièrement testée sur mocks cette nuit. Le socle (contrat, modèle, scénarios, types) est déjà sur `main` : lis `src/pf/` avant de commencer et réutilise-le.
+
+
+## Ton lot I1 — intégration inter-chaînes RÉELLE (priorité haute, demandée par le superviseur de nuit)
+La chaîne radar a son MVP sur `main` de `/home/nathan/hackdrone/radar` (voir son `MORNING.md` et `README.md`). Sa commande `radar fake --scenario <approach|recede|flyby|hover|empty> [--loop] [--host H] [--port P]` émet de vrais messages radar du contrat UDP. **Le dépôt radar est en lecture seule absolue** : n'y écris rien, n'y lance pas `uv sync` ; uniquement `uv run --no-sync radar …` avec `cwd` = ce dossier (son `.venv` existe déjà). Ne lance **jamais** `radar tx`, `radar txgen`, `radar run --tx`, ni rien qui émet de la RF. Déjà fait par le lot H1 : `tests/test_radar_compat.py` + `tests/fixtures/radar_fake_*.jsonl` (compatibilité sur captures figées : lis-les, ne les duplique pas).
+
+Fichiers exclusifs : `scripts/demo_full.sh` (nouveau), `tests/test_integration_radar.py` (nouveau), `tests/conftest.py` (seulement pour enregistrer un marqueur `integration` via `pytest_configure`, si tu en as besoin), `docs/RUNBOOK.md` et `README.md` (une courte section « Démo complète avec le vrai simulateur radar »), une ligne en fin de `NOTES.md`. Ne modifie pas `MORNING.md` (l'orchestrateur le tient : mets dans ton résumé ce qu'il faut y écrire).
+
+À faire :
+1. `scripts/demo_full.sh` : lance `pf-fusion`, `pf-detect --source sim --scenario <S>` (la chaîne passive simulée seule, pas de `pf-sim`) et le **vrai** simulateur radar (`cd "${PF_RADAR_DIR:-$ROOT/../radar}" && uv run --no-sync radar fake --scenario flyby --loop --host 127.0.0.1 --port $PF_PORT`). Ports configurables comme `demo_sim.sh` (`PF_PORT`, `PF_TELEMETRY_PORT`, `PF_HTTP_PORT`), mêmes règles d'arrêt (TERM, attente ≤ 5 s, `kill -9`, code de sortie conservé ; inspire-toi de `scripts/demo_sim.sh`). Message clair et code 2 si le dépôt radar ou son `.venv` est absent. Choisis le scénario passif `S` et le scénario radar pour que l'histoire ait du sens (regarde la trajectoire de `radar fake flyby` dans son code ou dans la docstring de `tests/test_radar_compat.py`) : les deux chaînes doivent voir la cible en même temps une partie du temps → verdict « confirmé ». Les trajectoires des deux simulateurs ne sont pas identiques : documente l'écart.
+2. `tests/test_integration_radar.py` : sauté (`pytest.skip`) si le dépôt radar ou son `.venv` est absent ; sinon lance `pf-fusion` (sous-processus ou en processus, ports éphémères, `--log-dir` dans `tmp_path`) et `radar fake` en sous-processus vers le port UDP éphémère, avec en parallèle des messages `rsa` (via `pf-detect --source sim` ou `pf.sim_msgs.generate(only="rsa")` envoyés en UDP), et vérifie : 0 erreur de contrat dans `health` (`errors` du radar = 0), la pastille radar vivante, et le verdict `confirmed` atteint. Temps du test < 15 s (utilise `--speed`/`--no-realtime`/scénario court si `radar fake` le permet ; sinon borne la durée). Arrêt propre de tous les sous-processus dans `finally`.
+3. Lance une fois `scripts/demo_full.sh` pour de vrai sur les ports **5188/5189/8188** uniquement, interroge `/api/state` pendant ~60 s, vérifie qu'on passe par `confirmed`, arrête par SIGTERM, vérifie qu'aucun de tes processus ne reste. Résultat dans ton résumé.
+4. Tout écart de contrat trouvé côté radar : ne touche pas au radar ; décris-le précisément (champ, valeur, exemple de ligne) dans ton résumé, en indiquant si le dépôt radar doit changer.
+
+## Terminé quand
+- `bash -n scripts/*.sh`, `uv run pytest` (suite < 60 s : ton test < 15 s) et `uv run ruff check src tests` verts ; démo réelle faite sur 5188/5189/8188. Tout est commité.

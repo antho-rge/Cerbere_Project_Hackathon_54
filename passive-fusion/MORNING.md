@@ -32,7 +32,7 @@ Les démos simulées utilisent une calibration temporaire : elles ne touchent ja
 ## Procédure de démo
 1. `bash scripts/demo_sim.sh` sur l'écran de démo : c'est le plan B, toujours disponible.
 2. Chaîne réelle (`docs/RUNBOOK.md` §4) : `bash scripts/run_live.sh`, ou à la main terminal A `uv run pf-fusion --cal runs/calibration.json`, terminal B `uv run pf-detect --source rsa …`. **Aucun drone ni radiocommande allumé pendant les 30 s de référence.**
-3. Le radar envoie sur `<IP du PC>:5005` ; la pastille « Radar » passe au vert. Vitesse de signe inversé → `pf-fusion --radar-v-sign -1` (pas nécessaire avec leur simulateur). Si le vrai radar porte moins de 25 m : `pf-fusion --radar-max-range <portée mesurée>` ; en cas de doute sur la contrainte « drone immobile près du radar », `--radar-max-range 0` la coupe.
+3. Le radar envoie sur `<IP du PC>:5005` ; le voyant RADAR passe au vert. Vitesse de signe inversé → `pf-fusion --radar-v-sign -1` (pas nécessaire avec leur simulateur). Si le vrai radar porte moins de 25 m : `pf-fusion --radar-max-range <portée mesurée>` ; en cas de doute sur la contrainte « drone immobile près du radar », `--radar-max-range 0` la coupe.
 4. Ordre de repli : vol réel → `pf-replay` d'un vol réel → `scripts/demo_sim.sh` (ou `demo_full.sh`).
 
 ## Reste à valider avec le matériel (runbook : `docs/RUNBOOK.md`)
@@ -40,7 +40,7 @@ Les démos simulées utilisent une calibration temporaire : elles ne touchent ja
 2. **Fausses alertes sur le vrai Wi-Fi** : 5 min sans drone, aucune alerte. Sinon : reprendre la référence (`run_live.sh --new-ref`), `--margin 8`, `--ignore 2400:2480`.
 3. **Forme et bande réelles des liaisons des drones** : regarder le spectre et la chute d'eau au premier vol ; demander au télépilote de figer la bande. Après un changement de `--bands`, reprendre la référence.
 4. **Calibration en vol** : 20 / 50 / 100 m au sol, 10 m d'altitude, `pf-calibrate add` à chaque palier. n attendu entre 1,8 et 3.
-5. **Radar réel** : cadence, signe de la vitesse, portée (→ `--radar-max-range`), `health.radar` et écart d'horloge dans le pied de page.
+5. **Radar réel** : cadence, signe de la vitesse, portée (→ `--radar-max-range`), `health.radar` et écart d'horloge dans le panneau DIAG (touche D).
 
 ## Problèmes connus et écarts (détail : `NOTES.md`, `docs/DECISIONS.md`)
 - Si on relance `pf-detect --ref` avec d'autres `--bands` que la référence, les bandes non couvertes sont marquées « NON SURVEILLÉ » (plus de faux drone), mais mieux vaut reprendre la référence.

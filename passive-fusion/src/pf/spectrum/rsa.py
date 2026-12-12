@@ -44,6 +44,7 @@ log = logging.getLogger(__name__)
 STATUS_OVERRANGE, STATUS_REF_UNLOCKED, STATUS_DATA_LOST = 1, 2, 32
 LIN_FLOOR_MW = 1e-30  # floor for empty/invalid bins before log10 (-300 dBm)
 FULL_SWEEP_EVERY = 5  # with a focus: one full sweep every 5 sweeps (B3)
+RSA_MIN_HZ, RSA_MAX_HZ = 9e3, 6.2e9  # RSA306B tuning range (also its maximum centre frequency)
 
 
 class RsaError(RuntimeError):
@@ -326,8 +327,21 @@ def merge_bands(bands_hz: Sequence[tuple[float, float]]) -> tuple[tuple[float, f
     return tuple(merged)
 
 
+def clip_bands(bands_hz: Sequence[tuple[float, float]], lo_hz: float, hi_hz: float) -> tuple[tuple[float, float], ...]:
+    """Bands cut to the receiver range [lo_hz, hi_hz]; bands entirely outside are dropped."""
+    out = []
+    for lo, hi in bands_hz:
+        a, b = max(float(lo), lo_hz), min(float(hi), hi_hz)
+        if b > a:
+            out.append((a, b))
+    return tuple(out)
+
+
 def segment_plan(
-    bands_hz: Sequence[tuple[float, float]], span_hz: float, step_hz: float | None = None
+    bands_hz: Sequence[tuple[float, float]],
+    span_hz: float,
+    step_hz: float | None = None,
+    max_center_hz: float = math.inf,
 ) -> tuple[float, ...]:
     """Centres of segments covering each band, strictly increasing and never overlapping.
 
@@ -335,6 +349,8 @@ def segment_plan(
     (`step_hz` defaults to `span_hz`; smaller when the trace points grouped into bins do
     not fill the whole span). Overlapping bands are merged, and a band starting inside the
     area already covered by the previous band's last segment continues from there.
+    A band whose last centre would exceed `max_center_hz` (receiver limit) has all its
+    segments shifted down, without overlapping the previous band, so that it stays tunable.
     """
     step = span_hz if step_hz is None else float(step_hz)
     if step <= 0 or step > span_hz:
@@ -346,6 +362,8 @@ def segment_plan(
         if hi <= start:
             continue
         n = max(1, math.ceil((hi - start) / step - 1e-9))
+        if start + span_hz / 2 + (n - 1) * step > max_center_hz:
+            start = max(covered, max_center_hz - span_hz / 2 - (n - 1) * step)
         centers.extend(start + span_hz / 2 + k * step for k in range(n))
         covered = start + n * step
     return tuple(centers)
@@ -370,14 +388,20 @@ class RsaSource:
     ) -> None:
         self.device = device
         self.clock = clock  # frame timestamps (end of sweep); tests pass a virtual clock
-        self.bands_hz = tuple((float(lo), float(hi)) for lo, hi in bands_hz)
+        self.bands_hz = clip_bands(bands_hz, RSA_MIN_HZ, RSA_MAX_HZ)
+        if not self.bands_hz:
+            raise RsaError(
+                f"aucune bande dans la plage du RSA ({RSA_MIN_HZ / 1e3:.0f} kHz – {RSA_MAX_HZ / 1e9:.1f} GHz)"
+            )
         self.span_hz = float(span_hz)
         self.trace_points = int(trace_points)
         self.ref_level_dbm = float(ref_level_dbm)
-        self.plan: tuple[float, ...] = segment_plan(self.bands_hz, self.span_hz)
+        self.plan: tuple[float, ...] = segment_plan(self.bands_hz, self.span_hz, max_center_hz=RSA_MAX_HZ)
         self._closed = True
         self.focus_hz: tuple[float, float] | None = None
         self._focus_segs: tuple[int, ...] | None = None  # None: full sweeps only
+        self.listen_hz: tuple[tuple[float, float], ...] | None = None  # None: every band
+        self._listen_segs: tuple[int, ...] | None = None  # segments of a "full" sweep (None: all)
         self._since_full = 0  # partial sweeps since the last full one
         self.n_segments = 0  # segments acquired so far (successful acquisitions)
         self.n_full = 0  # full sweeps emitted
@@ -409,7 +433,9 @@ class RsaSource:
             raise RsaError("bin_hz plus large que le segment : rien à émettre")
         # Step segments by the width their bins actually cover, so that dropping the ragged
         # tail never opens a gap between consecutive segments (review #11).
-        self.plan = segment_plan(self.bands_hz, self.span_hz, min(self.span_hz, self.n_bins * self.bin_hz))
+        self.plan = segment_plan(
+            self.bands_hz, self.span_hz, min(self.span_hz, self.n_bins * self.bin_hz), max_center_hz=RSA_MAX_HZ
+        )
         offsets = -self.span_hz / 2 + np.arange(self.n_bins * self.per_bin) * self.step_hz
         self._bin_offsets = offsets.reshape(self.n_bins, self.per_bin).mean(axis=1)
         freqs = np.concatenate([c + self._bin_offsets for c in self.plan])
@@ -430,6 +456,42 @@ class RsaSource:
         if self.freqs_hz.size == 0:
             raise RsaError("aucune case dans les bandes demandées")
 
+    def _segments_in(self, lo: float, hi: float) -> set[int]:
+        half = self.bin_hz / 2
+        hit = (self.freqs_hz + half > lo) & (self.freqs_hz - half < hi)
+        return {int(k) for k in self._bin_seg[hit]}
+
+    def set_listen(self, bands_hz: Sequence[tuple[float, float]] | None) -> None:
+        """Sweep only the segments overlapping `bands_hz` (None: every band); the other bins are NaN.
+
+        This shortens every sweep (faster updates). A selection overlapping no segment, or every
+        segment, means every segment. The band-lock focus (`set_focus`) still applies inside it.
+        """
+        segs: tuple[int, ...] | None = None
+        listen: tuple[tuple[float, float], ...] | None = None
+        if bands_hz is not None:
+            found: set[int] = set()
+            for lo, hi in bands_hz:
+                lo, hi = float(lo), float(hi)
+                if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+                    raise ValueError(f"bande d'écoute invalide : {(lo, hi)!r}")
+                found |= self._segments_in(lo, hi)
+            if found and len(found) < len(self.plan):
+                segs = tuple(sorted(found))
+                listen = tuple(sorted((float(lo), float(hi)) for lo, hi in bands_hz))
+        if segs != self._listen_segs:
+            self._since_full = 0
+        self._listen_segs = segs
+        self.listen_hz = listen
+        if self._focus_segs is not None and segs is not None and not set(self._focus_segs) <= set(segs):
+            self._focus_segs = None  # the focus lies (partly) outside what is listened to
+            self.focus_hz = None
+
+    @property
+    def listen_segments(self) -> tuple[int, ...] | None:
+        """Plan indices of a "full" sweep under the listening selection (None: every segment)."""
+        return self._listen_segs
+
     def set_focus(self, band_hz: tuple[float, float] | None) -> None:
         """Sweep only the segments overlapping `band_hz` (one full sweep in five); None: all.
 
@@ -442,10 +504,12 @@ class RsaSource:
             lo, hi = (float(band_hz[0]), float(band_hz[1]))
             if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
                 raise ValueError(f"bande de focalisation invalide : {band_hz!r}")
-            half = self.bin_hz / 2
-            hit = (self.freqs_hz + half > lo) & (self.freqs_hz - half < hi)
-            found = tuple(sorted({int(k) for k in self._bin_seg[hit]}))
-            if found and len(found) < len(self.plan):
+            found_set = self._segments_in(lo, hi)
+            if self._listen_segs is not None:
+                found_set &= set(self._listen_segs)
+            found = tuple(sorted(found_set))
+            n_full = len(self.plan) if self._listen_segs is None else len(self._listen_segs)
+            if found and len(found) < n_full:
                 segs, focus = found, (lo, hi)
         if segs != self._focus_segs:
             self._since_full = 0
@@ -458,12 +522,15 @@ class RsaSource:
         return self._focus_segs
 
     def _next_segments(self) -> tuple[int, ...] | None:
-        """Segments of the next sweep (None = full sweep), advancing the 1-in-5 cycle."""
+        """Segments of the next sweep (None = full sweep), advancing the 1-in-5 cycle.
+
+        Under a listening selection, a "full" sweep is every listened segment.
+        """
         if self._focus_segs is None:
-            return None
+            return self._listen_segs
         if self._since_full >= FULL_SWEEP_EVERY - 1:
             self._since_full = 0
-            return None
+            return self._listen_segs
         self._since_full += 1
         return self._focus_segs
 

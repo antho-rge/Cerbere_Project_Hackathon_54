@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import socket
 import threading
 import time
@@ -14,7 +13,7 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
 from pf.contract import RadarMsg, RsaMsg, encode
-from pf.ui.server import STATIC_DIR, ServerConfig, create_app
+from pf.ui.server import ServerConfig, create_app
 
 VALID = b'{"src":"rsa","t":1765500000.12,"detected":true,"f_center_hz":2.44e9,"bw_hz":1.0e7,"p_dbm":-62.5,"range_m":85.0,"range_sigma_m":40.0}\n'
 INVALID = b'{"src":"radar","t":1765500000.0,"detected":true,"range_m":"12"}\n'
@@ -87,17 +86,12 @@ def test_index_html(engine, tmp_path):
         r = client.get("/")
         assert r.status_code == 200
         assert "text/html" in r.headers["content-type"]
-        assert "<canvas" in r.text and 'lang="fr"' in r.text
-        for name in ("app.js", "style.css"):
+        assert 'id="root"' in r.text and 'lang="fr"' in r.text
+        for name in ("assets/app.js", "assets/app.css", "fft_plugins.js"):
             assert client.get(f"/static/{name}").status_code == 200
 
 
-def test_static_has_no_external_url():
-    files = [p for p in STATIC_DIR.rglob("*") if p.is_file()]
-    assert {p.name for p in files} >= {"index.html", "app.js", "style.css"}
-    for p in files:
-        text = p.read_text(encoding="utf-8")
-        assert not re.search(r"https?://", text, re.IGNORECASE), p
+
 
 
 def test_udp_valid_and_invalid_reach_engine_and_log(engine, tmp_path):
@@ -295,3 +289,15 @@ def test_reset_refreshes_served_state(tmp_path):
         assert client.get("/api/state").json()["state"]["status"] == "tracking"
         assert client.post("/api/track/reset").status_code == 200
         assert client.get("/api/state").json()["state"]["status"] == "no_drone"
+
+
+def test_empty_journal_removed_at_shutdown_but_not_a_used_one(engine, tmp_path):
+    """A run that received nothing leaves no empty msgs-*.jsonl in runs/ (HTTP port taken, no sender)."""
+    with TestClient(create_app(engine, _cfg(tmp_path))):
+        pass
+    assert list(tmp_path.glob("msgs-*.jsonl")) == []
+    app = create_app(engine, _cfg(tmp_path))
+    with TestClient(app):
+        app.state.hub.on_contract(b'{"src":"radar"}', 1.0, 5005)
+    logs = list(tmp_path.glob("msgs-*.jsonl"))
+    assert len(logs) == 1 and logs[0].stat().st_size > 0

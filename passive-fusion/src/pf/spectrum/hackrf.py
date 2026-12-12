@@ -29,6 +29,7 @@ FLOOR_DB = -150.0  # replacement for -inf / NaN / absurd values
 _MIN_SANE_DB = -200.0
 _MAX_SANE_DB = 50.0
 _RANGE_STEP_MHZ = 20  # hackrf_sweep rounds ranges to 20 MHz steps
+HACKRF_MAX_HZ = 6.0e9  # hackrf_sweep refuses frequencies above 6000 MHz
 STDERR_TAIL = 20
 
 Bands = tuple[tuple[float, float], ...]
@@ -210,7 +211,12 @@ class HackrfSweepSource:
         command: list[str] | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        self.bands_hz = tuple(bands_hz)
+        clipped = tuple((float(lo), min(float(hi), HACKRF_MAX_HZ)) for lo, hi in bands_hz if lo < HACKRF_MAX_HZ)
+        if not clipped:
+            raise HackrfError("aucune bande sous 6 GHz : le HackRF ne monte pas plus haut")
+        if clipped != tuple(bands_hz):
+            log.warning("bandes coupées à 6 GHz (limite du HackRF)")
+        self.bands_hz = clipped
         self.bin_hz = float(bin_hz)
         self.lna_db = lna_db
         self.vga_db = vga_db
