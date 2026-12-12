@@ -208,9 +208,12 @@ def test_sigkill_of_parent_kills_transmitter(tmp_path):
 def test_atexit_handler_stops_live_transmitters(fake_env, tmp_path):
     tx = HackrfTx(RadarConfig.from_profile("wide"), path=tmp_path / "t.cs8", startup_wait_s=0.2)
     tx.start()
-    assert tx.is_alive()
-    hackrf_tx._kill_all_live()
-    assert not tx.is_alive()
+    try:
+        assert tx.is_alive()
+        hackrf_tx._kill_all_live()
+        assert not tx.is_alive()
+    finally:
+        tx.stop()
 
 
 def test_main_tx_missing_config(fake_env, tmp_path, capsys):

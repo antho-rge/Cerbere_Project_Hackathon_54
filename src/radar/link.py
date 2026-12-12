@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import sys
 
 from radar.config import C, add_common_args, config_from_args
 
@@ -81,7 +82,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rcs", type=float, default=0.01, help="surface équivalente radar en m² (défaut 0,01)")
     add_common_args(p)
     args = p.parse_args(argv)
-    cfg = config_from_args(args)
+    try:
+        cfg = config_from_args(args)
+        cfg.validate()
+    except (ValueError, OSError) as e:
+        print(f"radar budget : configuration : {e}", file=sys.stderr)
+        return 2
     freq = sum(cfg.tones_hz) / len(cfg.tones_hz)
 
     print(f"Profil {cfg.profile} : tons {', '.join(f'{t / 1e6:.3f}' for t in cfg.tones_hz)} MHz")

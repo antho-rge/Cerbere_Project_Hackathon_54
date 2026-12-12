@@ -41,3 +41,10 @@ def test_budget_main(capsys):
     out = capsys.readouterr().out
     assert "-27" in out and "-50" in out and "20.0" in out
     assert link.main(["--profile", "cw", "--floor", "-73", "--rcs", "0.02"]) == 0
+
+
+def test_budget_missing_config_is_usage_error(tmp_path, capsys):
+    from radar.link import main
+
+    assert main(["--config", str(tmp_path / "absent.json")]) == 2
+    assert "absent.json" in capsys.readouterr().err
