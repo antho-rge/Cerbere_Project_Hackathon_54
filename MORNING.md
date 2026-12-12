@@ -1,6 +1,6 @@
 # MORNING — chaîne passive + fusion
 
-> Dernière mise à jour : 03:30 — **toute la spec (L0 à L12) est fusionnée sur `main`**, plus les bonus B1 (panneau de calibration), B2 (chute d'eau), B4 (`pf-report`), B5 (alerte sonore et visuelle), et **les correctifs des 22 constats de la revue adversariale agy** (lots R1–R4 : arrêt propre sur SIGTERM, robustesse NaN, fausses pistes radar isolées, plancher anti-Wi-Fi en 2,4 GHz seule, `TekRsaDevice` plus prudent…). `uv run pytest` : 453 réussis, 1 sauté (~40 s). En cours : B3 (verrouillage de bande RSA), finitions de la page ; puis B6 et revue finale.
+> Dernière mise à jour : 04:25 — **toute la spec (L0 à L12) et les 6 bonus (B1–B6) sont fusionnés sur `main`**, ainsi que les correctifs des 22 constats de la revue adversariale agy (R1–R4), la compatibilité avec la vraie chaîne radar (H1, I1 : **0 écart de contrat**) et le correctif « drone en stationnaire près du radar » (F1). `uv run pytest` : 536 réussis, 1 sauté. En cours : accélération de la suite de tests, démo complète cohérente en distance avec le vrai simulateur radar ; puis revue finale.
 
 ## En 30 secondes
 ```bash
@@ -9,6 +9,7 @@ uv sync --extra rsa && uv run pytest     # < 60 s, sans matériel
 bash scripts/demo_sim.sh                 # puis http://localhost:8000 ; Ctrl-C arrête tout
 ```
 La démo raconte en 130 s : RAS → drone détecté en passif vers 200 m (t ≈ 10 s) → approche → radar accroché sous 25 m (t ≈ 63–78 s, verdict « confirmé », ± 1–2 m, P0 recalé) → éloignement suivi en passif seul, plus précis qu'à l'aller → extinction (115 s) → RAS.
+**Démo complète avec le vrai simulateur radar** (dépôt `../radar`, ou `PF_RADAR_DIR`) : `bash scripts/demo_full.sh` — `pf-fusion` + `pf-detect --source sim` + `radar fake --scenario flyby --loop` de l'équipe radar. Testé cette nuit : « confirmé » dès 14 s, 0 erreur de contrat, arrêt propre. Test automatique : `tests/test_integration_radar.py` (sauté si le dépôt radar manque).
 Ports occupés : `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scripts/demo_sim.sh`. En boucle : `--loop`. En volets tmux : `bash scripts/demo_tmux.sh` (arrêt : `tmux kill-session -t pf-demo`).
 
 ## Ce qui marche (testé sur simulateurs et mocks)
@@ -20,6 +21,8 @@ Ports occupés : `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scr
 | Calibration en vol (CLI ou panneau « Calibration » de la page) | `uv run pf-calibrate add --ground 20 --alt 10 --seconds 15` ; `show` ; `reset --band 5g8` |
 | Messages simulés pour tester l'autre chaîne | `uv run pf-sim --only radar --scenario demo` (ou `--only rsa`) |
 | Rejeu d'un vol enregistré (démo de secours) | `uv run pf-replay runs/msgs-XXXX.jsonl` |
+| Verrouillage de bande RSA (balaie seulement les segments du drone, 1 balayage complet sur 5 ; ~2× plus de mesures/s) | actif par défaut ; `pf-detect --no-band-lock` pour le couper |
+| Plusieurs émetteurs (liste « Autres émetteurs » sous le spectre ; le plus fort part dans le contrat) | automatique |
 | Rapport Markdown d'un vol | `uv run pf-report runs/msgs-XXXX.jsonl` |
 | Chaîne réelle en une commande | `bash scripts/run_live.sh` (référence de 30 s sans drone si `runs/reference.npz` manque ; `--new-ref` ; `PF_SOURCE=hackrf`) |
 
@@ -42,7 +45,9 @@ Ports occupés : `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scr
 - Canal annexe (spectre) : `pf-detect`/`pf-sim` l'envoient à `127.0.0.1` par défaut (`--telemetry-host` sinon) : `pf-fusion` ne l'écoute qu'en local.
 - Une détection radar isolée (non confirmée) ne crée plus de piste : il faut `radar_confirm` = 2 détections en 1 s.
 - `scripts/demo_sim.sh` utilise `--baseline 8`, car le drone simulé s'allume à 10 s. En réel, garder 30 s **sans drone**.
-- Le Doppler radar ne voit pas un drone immobile : un stationnaire reste « passif », jamais « confirmé ».
+- Le Doppler radar ne voit pas un drone immobile : un stationnaire reste « passif », jamais « confirmé ». Si le drone s'arrête **dans la portée du radar** (< 25 m), la fusion en déduit |v| ≤ 2 m/s et tient la distance (correctif F1) au lieu d'extrapoler l'ancienne vitesse.
+- Écarts mineurs côté radar, sans effet chez nous (lecture tolérante) : `range_m`, `range_sigma_m`, `doppler_hz` arrondis à 2 décimales (le contrat en écriture en demande 1) ; `radar fake` sort en code −15 sur SIGTERM. Rien d'obligatoire à changer.
+- Suite de tests : ~40–65 s selon la charge de la machine (limite de la spec : 60 s) ; accélération en cours.
 
 ## Décisions de la nuit
 `docs/DECISIONS.md` (orchestrateur) et `NOTES.md` (écarts lot par lot).
