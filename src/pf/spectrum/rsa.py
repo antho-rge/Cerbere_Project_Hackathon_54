@@ -70,6 +70,8 @@ class FakeRsaDevice:
     `fail_after=n`: acquisitions after the n-th successful one all fail.
     `fail_at`: 0-based indices of acquire calls that fail (isolated errors).
     `overrange_centers`: segment centres (Hz) for which `overrange=True` is reported.
+    `step_hz`: spacing of trace points (default `span / (trace_points - 1)`), to mimic an
+    `actualFreqStepSize` that does not divide the span.
     """
 
     def __init__(
@@ -82,6 +84,7 @@ class FakeRsaDevice:
         fail_at: Collection[int] = (),
         overrange_centers: Collection[float] = (),
         noise_jitter_db: float = 0.5,
+        step_hz: float | None = None,
     ) -> None:
         self.emitters = tuple(emitters)
         self.noise_dbm = noise_dbm
@@ -89,6 +92,7 @@ class FakeRsaDevice:
         self.fail_at = frozenset(fail_at)
         self.overrange_centers = tuple(overrange_centers)
         self.noise_jitter_db = noise_jitter_db
+        self.step_hz = step_hz
         self._rng = np.random.default_rng(seed)
         self._connected = False
         self._settings: dict[str, float] | None = None
@@ -109,7 +113,7 @@ class FakeRsaDevice:
             raise RsaError("trace_points doit être >= 2")
         self._settings = {"span": span_hz, "rbw": rbw_hz, "n": trace_points, "ref": ref_level_dbm}
         self.actual_rbw_hz = rbw_hz
-        self.actual_step_hz = span_hz / (trace_points - 1)
+        self.actual_step_hz = self.step_hz or span_hz / (trace_points - 1)
         self.actual_trace_points = trace_points
 
     def acquire(self, center_hz: float) -> tuple[np.ndarray, bool]:
@@ -120,7 +124,7 @@ class FakeRsaDevice:
         if idx in self.fail_at or (self.fail_after is not None and self.successes >= self.fail_after):
             raise RsaError(f"FakeRsaDevice : échec simulé de l'acquisition n°{idx}")
         span, rbw, n = self._settings["span"], self._settings["rbw"], int(self._settings["n"])
-        step = span / (n - 1)
+        step = float(self.actual_step_hz or span / (n - 1))
         f = center_hz - span / 2 + np.arange(n) * step
         jitter = self._rng.normal(0.0, self.noise_jitter_db, n) if self.noise_jitter_db > 0 else 0.0
         lin = 10.0 ** ((self.noise_dbm + jitter) / 10.0) * np.ones(n)  # array even without jitter
@@ -273,12 +277,39 @@ def check_libs(lib_dir: Path) -> None:
 # --------------------------------------------------------------------------- source
 
 
-def segment_plan(bands_hz: Sequence[tuple[float, float]], span_hz: float) -> tuple[float, ...]:
-    """Centres of contiguous `span_hz` segments covering each band, in increasing order."""
+def merge_bands(bands_hz: Sequence[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
+    """Sorted bands with overlapping or touching intervals merged."""
+    merged: list[tuple[float, float]] = []
+    for lo, hi in sorted((float(lo), float(hi)) for lo, hi in bands_hz):
+        if merged and lo <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    return tuple(merged)
+
+
+def segment_plan(
+    bands_hz: Sequence[tuple[float, float]], span_hz: float, step_hz: float | None = None
+) -> tuple[float, ...]:
+    """Centres of segments covering each band, strictly increasing and never overlapping.
+
+    A segment starting at `s` has centre `s + span_hz / 2` and contributes `[s, s + step_hz)`
+    (`step_hz` defaults to `span_hz`; smaller when the trace points grouped into bins do
+    not fill the whole span). Overlapping bands are merged, and a band starting inside the
+    area already covered by the previous band's last segment continues from there.
+    """
+    step = span_hz if step_hz is None else float(step_hz)
+    if step <= 0 or step > span_hz:
+        raise ValueError("step_hz must be in (0, span_hz]")
     centers: list[float] = []
-    for lo, hi in sorted(bands_hz):
-        n = max(1, math.ceil((hi - lo) / span_hz - 1e-9))
-        centers.extend(lo + span_hz / 2 + k * span_hz for k in range(n))
+    covered = -math.inf
+    for lo, hi in merge_bands(bands_hz):
+        start = max(lo, covered)
+        if hi <= start:
+            continue
+        n = max(1, math.ceil((hi - start) / step - 1e-9))
+        centers.extend(start + span_hz / 2 + k * step for k in range(n))
+        covered = start + n * step
     return tuple(centers)
 
 
@@ -330,12 +361,20 @@ class RsaSource:
         self.n_bins = n_used // self.per_bin
         if self.n_bins < 1:
             raise RsaError("bin_hz plus large que le segment : rien à émettre")
+        # Step segments by the width their bins actually cover, so that dropping the ragged
+        # tail never opens a gap between consecutive segments (review #11).
+        self.plan = segment_plan(self.bands_hz, self.span_hz, min(self.span_hz, self.n_bins * self.bin_hz))
         offsets = -self.span_hz / 2 + np.arange(self.n_bins * self.per_bin) * self.step_hz
         self._bin_offsets = offsets.reshape(self.n_bins, self.per_bin).mean(axis=1)
         freqs = np.concatenate([c + self._bin_offsets for c in self.plan])
         keep = np.zeros(freqs.shape, dtype=bool)
         for lo, hi in self.bands_hz:
             keep |= (freqs >= lo) & (freqs < hi)
+        # Safety net: keep only the first occurrence of a bin centre (strictly increasing grid).
+        _, first = np.unique(freqs, return_index=True)
+        unique = np.zeros(freqs.shape, dtype=bool)
+        unique[first] = True
+        keep &= unique
         order = np.argsort(freqs[keep], kind="stable")
         self._keep = keep
         self._order = order

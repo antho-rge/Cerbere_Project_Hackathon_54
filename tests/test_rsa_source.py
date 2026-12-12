@@ -382,3 +382,43 @@ def test_source_closes_device_if_grid_validation_fails():
     with pytest.raises(RsaError, match="bin_hz"):
         RsaSource(dev, bin_hz=100e6)
     assert dev.closed == 1
+
+
+@pytest.mark.parametrize(
+    "bands",
+    [
+        ((2.400e9, 2.435e9), (2.425e9, 2.480e9)),  # overlapping
+        ((2.400e9, 2.420e9), (2.420e9, 2.480e9)),  # adjacent
+        ((2.400e9, 2.420e9), (2.421e9, 2.480e9)),  # gap narrower than a segment
+    ],
+)
+def test_overlapping_bands_no_duplicate_bins(bands):
+    """Review #11: no duplicate frequency, no double-counted power in the overlap."""
+    dev = FakeRsaDevice([(2.4305e9, 10e6, -60.0)], noise_jitter_db=0.0)
+    fr = RsaSource(dev, bands_hz=bands).sweep()
+    assert np.all(np.diff(fr.freqs_hz) > 0)
+    assert _integrated_dbm(fr, 2.4305e9 - 6e6, 2.4305e9 + 6e6) == pytest.approx(-60.0, abs=0.5)
+
+
+def test_segment_plan_merges_overlapping_bands():
+    assert segment_plan([(2.400e9, 2.435e9), (2.425e9, 2.480e9)], 40e6) == (2.42e9, 2.46e9)
+    assert segment_plan([(2.425e9, 2.480e9), (2.400e9, 2.435e9)], 40e6) == (2.42e9, 2.46e9)
+    # custom segment step: segments start every `step_hz`
+    assert segment_plan([(2.4e9, 2.48e9)], 40e6, step_hz=30e6) == (2.42e9, 2.45e9, 2.48e9)
+
+
+def test_step_not_dividing_span_leaves_no_gap():
+    """Review #11: when actualFreqStepSize does not divide span_hz the ragged tail of each
+    segment is dropped; segments must then be stepped by the covered width, not span_hz."""
+    step = 40e6 / 799  # 799 points per span: 199 bins of 4 points, 3 points dropped
+    dev = FakeRsaDevice([(5.805e9, 10e6, -60.0)], noise_jitter_db=0.0, step_hz=step)
+    src = RsaSource(dev)
+    fr = src.sweep()
+    d = np.diff(fr.freqs_hz)
+    assert np.all(d > 0)
+    assert np.allclose(d[d < 1e9], fr.bin_hz)
+    for lo, hi in BANDS_HZ:  # bands still fully covered
+        m = (fr.freqs_hz >= lo) & (fr.freqs_hz < hi)
+        assert fr.freqs_hz[m][0] - lo < fr.bin_hz and hi - fr.freqs_hz[m][-1] < fr.bin_hz
+    # emitter on a segment boundary still conserved
+    assert _integrated_dbm(fr, 5.805e9 - 6e6, 5.805e9 + 6e6) == pytest.approx(-60.0, abs=0.5)
