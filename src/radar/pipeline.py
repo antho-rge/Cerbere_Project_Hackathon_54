@@ -189,11 +189,14 @@ def _stats(framer: Framer | None, blocks: int, seconds: float, sinks: list[Sink]
 
 
 def run_pipeline(cfg: RadarConfig, source: IQSource, sinks: list[Sink], recorder=None,
-                 max_seconds: float | None = None, t0: float | None = None) -> dict:
+                 max_seconds: float | None = None, t0: float | None = None,
+                 health_check: Callable[[], None] | None = None) -> dict:
     """Process `source` until it ends, `max_seconds` of signal are done, or Ctrl-C.
 
     `t0` (Unix time of the first sample) defaults to the arrival time of the first block
-    minus its duration. Returns statistics. Closing the source and sinks is the caller's job.
+    minus its duration. `health_check` is called before each block and may raise RuntimeError
+    (e.g. the transmitter died) to abort the run. Returns statistics. Closing the source and
+    sinks is the caller's job.
     """
     fs = int(getattr(source, "sample_rate", cfg.rx_sample_rate) or cfg.rx_sample_rate)
     if fs != cfg.rx_sample_rate:
@@ -213,6 +216,8 @@ def run_pipeline(cfg: RadarConfig, source: IQSource, sinks: list[Sink], recorder
                 n = min(n, max_samples - samples)
                 if n <= 0:
                     break
+            if health_check is not None:
+                health_check()
             x = source.read(n)
             if x is None or len(x) == 0:
                 break
@@ -265,9 +270,16 @@ def replay_slow(cfg: RadarConfig, records: list[dict], sinks: list[Sink], realti
                 if framer is not None:
                     frames += framer.frames
                     detections += framer.detections
-                if t0 is None:
-                    t0 = rec["t0"] - index0 / slow_rate if rec["t0"] is not None else time.time()
-                framer = Framer(cfg, proc, t0=t0, start_index=index0)
+                # each discontinuous segment keeps its own time origin (unless the caller forces one)
+                if t0 is not None:
+                    seg_t0 = t0
+                elif rec["t0"] is not None:
+                    seg_t0 = rec["t0"] - index0 / slow_rate
+                elif framer is None:
+                    seg_t0 = time.time()
+                else:
+                    seg_t0 = framer.t0
+                framer = Framer(cfg, proc, t0=seg_t0, start_index=index0)
             for a in range(0, z.shape[1], step):
                 b = min(a + step, z.shape[1])
                 dets = framer.push(z[:, a:b], rec["locked"][:, a:b], rec["clip"][a:b])
@@ -328,16 +340,21 @@ def _print_stats(prog: str, st: dict, recorder=None) -> None:
 
 
 def _close_all(*objs) -> None:
-    """Close/stop everything, shielded from a second Ctrl-C."""
-    try:
-        old = signal.signal(signal.SIGINT, signal.SIG_IGN)
-    except ValueError:  # not in the main thread
-        old = None
+    """Close/stop everything, shielded from a second Ctrl-C (or SIGTERM/SIGHUP)."""
+    old = {}
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        sig = getattr(signal, name, None)
+        if sig is None:
+            continue
+        try:
+            old[sig] = signal.signal(sig, signal.SIG_IGN)
+        except ValueError:  # not in the main thread
+            break
     try:
         _close_each(objs)
     finally:
-        if old is not None:
-            signal.signal(signal.SIGINT, old)
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
 
 
 def _close_each(objs) -> None:
@@ -373,27 +390,41 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     try:
-        cfg = config_from_args(args)
+        if args.source == "file" and getattr(args, "file", None):
+            cfg = _config_for_replay(args, Path(args.file))
+        else:
+            cfg = config_from_args(args)
         cfg.validate()
-    except ValueError as e:
-        print(f"radar run : {e}", file=sys.stderr)
+    except (ValueError, OSError) as e:
+        print(f"radar run : configuration : {e}", file=sys.stderr)
         return 2
 
+    from radar.hackrf_tx import install_stop_signals, restore_signals
+
     tx = source = recorder = udp = None
+    health_check = None
+    old_signals = install_stop_signals()  # SIGTERM/SIGHUP = Ctrl-C: the finally below stops the TX
     try:
         if args.tx:
+            from radar.hackrf_tx import HackrfTx, print_tx_banner
+
+            allow_amp = bool(args.allow_amp)
             try:
-                from radar.hackrf_tx import HackrfTx
-            except ModuleNotFoundError as e:
-                if e.name == "radar.hackrf_tx":
-                    print("radar run : --tx indisponible (module radar.hackrf_tx absent)", file=sys.stderr)
-                    return 2
-                raise
-            tx = HackrfTx(cfg, allow_amp=cfg.tx_amp_enable)
-            tx.start()
-            if not tx.is_alive():
-                print(f"radar run : l'émission n'a pas démarré : {tx.failure_message()}", file=sys.stderr)
+                tx = HackrfTx(cfg, allow_amp=allow_amp)
+            except ValueError as e:
+                print(f"radar run : {e}", file=sys.stderr)
                 return 1
+            print_tx_banner(cfg, allow_amp, file=sys.stderr)
+            try:
+                tx.start()
+            except (RuntimeError, OSError) as e:
+                print(f"radar run : l'émission n'a pas démarré : {e}", file=sys.stderr)
+                return 1
+
+            def health_check() -> None:
+                if not tx.is_alive():
+                    raise RuntimeError(f"l'émission HackRF s'est arrêtée en cours de route, arrêt du radar : "
+                                       f"{tx.failure_message()}")
         try:
             source = sources.make_source(cfg, args)
         except (ValueError, RuntimeError, OSError) as e:
@@ -408,7 +439,8 @@ def main(argv: list[str] | None = None) -> int:
               + "".join(f" + {h}:{pt}" for h, pt in args.mirror), file=sys.stderr)
         t0 = getattr(source, "t0", None) if args.source == "file" else None
         try:
-            st = run_pipeline(cfg, source, sinks, recorder=recorder, max_seconds=args.max_seconds, t0=t0)
+            st = run_pipeline(cfg, source, sinks, recorder=recorder, max_seconds=args.max_seconds, t0=t0,
+                              health_check=health_check)
         except RuntimeError as e:
             print(f"radar run : {e}", file=sys.stderr)
             return 1
@@ -420,27 +452,62 @@ def main(argv: list[str] | None = None) -> int:
         print("radar run : interrompu", file=sys.stderr)
         return 0
     finally:
-        _close_all(source, tx, recorder, udp)
+        _close_all(tx, source, recorder, udp)
+        restore_signals(old_signals)
 
 
 # ---- radar replay ---------------------------------------------------------------------
 
-def _config_for_replay(args: argparse.Namespace, path: Path) -> RadarConfig:
-    """Run directory config.json (if any, and no --config/--profile) < CLI options."""
+_META_FIELDS = ("profile", "tones_hz", "rx_center_hz", "tx_center_hz")
+
+
+def _recording_config_dict(path: Path) -> dict | None:
+    """Config stored next to a recording: `<file>.cu8.json` (or `<stem>.json`), key "config" or the
+    top-level profile/tones/centres (written by `radar sim` and the Recorder); else the run
+    directory's `config.json`. None if nothing usable."""
+    import json
+
+    def load(f: Path) -> dict | None:
+        try:
+            with open(f, encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            return None
+        return d if isinstance(d, dict) else None
+
+    if path.is_file() and path.suffix == ".cu8":
+        for cand in (Path(str(path) + ".json"), path.with_suffix(".json")):
+            meta = load(cand) if cand.is_file() else None
+            if meta is None:
+                continue
+            if isinstance(meta.get("config"), dict):
+                return meta["config"]
+            d = {k: meta[k] for k in _META_FIELDS if meta.get(k) is not None}
+            if meta.get("sample_rate"):
+                d["rx_sample_rate"] = meta["sample_rate"]
+            if d:
+                return d
     run_dir = path if path.is_dir() else path.parent
     cfg_file = run_dir / "config.json"
-    if args.config is None and args.profile is None and cfg_file.is_file():
-        import json
-        with open(cfg_file, encoding="utf-8") as f:
-            d = json.load(f)
-        from dataclasses import fields
-        known = {f.name for f in fields(RadarConfig)}
-        cfg = RadarConfig.from_dict({k: v for k, v in d.items() if k in known})
-        changes = {fld: getattr(args, dest) for dest, fld in _CLI_FIELDS if getattr(args, dest, None) is not None}
-        if args.allow_amp:
-            changes["tx_amp_enable"] = True
-        return cfg.replace(**changes) if changes else cfg
-    return config_from_args(args)
+    return load(cfg_file) if cfg_file.is_file() else None
+
+
+def _config_for_replay(args: argparse.Namespace, path: Path) -> RadarConfig:
+    """Recording's own config (if any, and no --config/--profile) < CLI options."""
+    d = None
+    if getattr(args, "config", None) is None and getattr(args, "profile", None) is None:
+        d = _recording_config_dict(path)
+    if d is None:
+        return config_from_args(args)
+    from dataclasses import fields
+    known = {f.name for f in fields(RadarConfig)}
+    base = RadarConfig.from_profile(d.get("profile", "wide")).to_dict()
+    base.update({k: v for k, v in d.items() if k in known})
+    cfg = RadarConfig.from_dict(base)
+    changes = {fld: getattr(args, dest) for dest, fld in _CLI_FIELDS if getattr(args, dest, None) is not None}
+    if getattr(args, "allow_amp", None):
+        changes["tx_amp_enable"] = True
+    return cfg.replace(**changes) if changes else cfg
 
 
 def main_replay(argv: list[str] | None = None) -> int:
@@ -475,7 +542,8 @@ def main_replay(argv: list[str] | None = None) -> int:
             except (RuntimeError, OSError) as e:
                 print(f"radar replay : {e}", file=sys.stderr)
                 return 1
-            st = run_pipeline(cfg, source, sinks, t0=getattr(source, "t0", None) or time.time())
+            t0 = getattr(source, "t0", None)
+            st = run_pipeline(cfg, source, sinks, t0=t0 if t0 is not None else time.time())
         else:
             from radar.recorder import load_slow
             try:

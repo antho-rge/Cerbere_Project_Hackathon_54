@@ -441,3 +441,224 @@ def test_throughput_at_least_twice_realtime(cfg):
 
     st = run_pipeline(cfg, Repeat(), [])
     assert st["realtime_ratio"] >= 2.0, st
+
+
+# ---- review fixes: TX safety, recording config, time origins ---------------------------------
+
+FAKE_TX = ROOT / "tools" / "fake_hackrf_transfer.py"
+
+
+@pytest.fixture
+def fake_tx_env(tmp_path, monkeypatch):
+    log = tmp_path / "hackrf.log"
+    monkeypatch.setenv("RADAR_HACKRF_BIN", str(FAKE_TX))
+    monkeypatch.setenv("FAKE_HACKRF_LOG", str(log))
+    monkeypatch.delenv("FAKE_HACKRF_FAIL", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    return log
+
+
+def _run_main(*extra):
+    from radar.pipeline import main
+
+    return main(["--source", "sim", "--no-realtime", "--max-seconds", "0.3", "--quiet",
+                 "--port", str(_free_port()), *extra])
+
+
+def test_run_tx_amp_from_config_needs_allow_amp(fake_tx_env, tmp_path, capsys):
+    (tmp_path / "amp.json").write_text(json.dumps({"tx_amp_enable": True}))
+    rc = _run_main("--tx", "--config", str(tmp_path / "amp.json"))
+    assert rc == 1
+    assert "--allow-amp" in capsys.readouterr().err
+    assert not fake_tx_env.exists()  # hackrf_transfer never launched
+
+
+def test_run_tx_allow_amp_flag(fake_tx_env, tmp_path, capsys):
+    (tmp_path / "amp.json").write_text(json.dumps({"tx_amp_enable": True}))
+    assert _run_main("--tx", "--allow-amp", "--config", str(tmp_path / "amp.json")) == 0
+    (args,) = [json.loads(line) for line in fake_tx_env.read_text().splitlines()]
+    assert args[args.index("-a") + 1] == "1"
+    assert "ACTIVÉ (-a 1)" in capsys.readouterr().err
+
+
+def test_run_tx_prints_rf_warning_before_emitting(fake_tx_env, capsys):
+    assert _run_main("--tx", "--profile", "legal") == 0
+    err = capsys.readouterr().err
+    assert "émission RF : accord des organisateurs requis" in err
+    assert "869.730000" in err and "-x 30" in err
+
+
+def test_run_tx_no_board_is_clean_error(fake_tx_env, monkeypatch, capsys):
+    monkeypatch.setenv("FAKE_HACKRF_FAIL", "noboard")
+    rc = _run_main("--tx")
+    assert rc == 1
+    err = capsys.readouterr().err
+    assert "aucun HackRF détecté" in err and "Traceback" not in err
+
+
+def test_run_tx_missing_binary_is_clean_error(fake_tx_env, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("RADAR_HACKRF_BIN", str(tmp_path / "no_such_binary"))
+    assert _run_main("--tx") == 1
+    assert "binaire introuvable" in capsys.readouterr().err
+
+
+def test_run_missing_config_is_usage_error(tmp_path, capsys):
+    assert _run_main("--config", str(tmp_path / "absent.json")) == 2
+    assert "absent.json" in capsys.readouterr().err
+
+
+def test_health_check_aborts_pipeline(cfg):
+    calls = []
+
+    def check():
+        calls.append(1)
+        if len(calls) > 3:
+            raise RuntimeError("tx mort")
+
+    with pytest.raises(RuntimeError, match="tx mort"):
+        run_pipeline(cfg, FakeSource(cfg, 2.0), [], health_check=check)
+    assert len(calls) == 4
+
+
+def _pids_with(marker: str) -> list[int]:
+    pids = []
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            cmd = (d / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            continue
+        if marker in cmd and "fake_hackrf_transfer" in cmd:
+            pids.append(int(d.name))
+    return pids
+
+
+def _start_run_tx(tmp_path):
+    env = _env(RADAR_HACKRF_BIN=str(FAKE_TX), HOME=str(tmp_path))
+    env.pop("FAKE_HACKRF_FAIL", None)
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "radar", "run", "--source", "sim", "--quiet", "--tx", "--port", str(_free_port())],
+        cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    deadline = time.monotonic() + 20
+    line = ""
+    while "radar run : source" not in line and time.monotonic() < deadline:
+        line = proc.stderr.readline()
+        if not line and proc.poll() is not None:
+            break
+    assert "radar run : source" in line, proc.stderr.read()
+    pids = _pids_with(str(tmp_path))
+    assert pids, "faux hackrf_transfer introuvable"
+    return proc, pids
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc requis")
+def test_run_stops_when_transmitter_dies(tmp_path):
+    proc, pids = _start_run_tx(tmp_path)
+    try:
+        for pid in pids:
+            os.kill(pid, signal.SIGKILL)
+        proc.wait(timeout=10)
+        err = proc.stderr.read()
+        assert proc.returncode == 1, err
+        assert "l'émission HackRF s'est arrêtée" in err and "Traceback" not in err
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc requis")
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
+def test_run_sigterm_sighup_stop_transmitter(tmp_path, sig):
+    proc, pids = _start_run_tx(tmp_path)
+    try:
+        proc.send_signal(sig)
+        deadline = time.monotonic() + 3.0
+        while _pids_with(str(tmp_path)) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _pids_with(str(tmp_path)), "hackrf_transfer émet encore après le signal"
+        proc.wait(timeout=10)
+        assert proc.returncode == 0, proc.stderr.read()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        for pid in _pids_with(str(tmp_path)):
+            os.kill(pid, signal.SIGKILL)
+
+
+def _parse_common(argv):
+    import argparse
+
+    from radar.config import add_common_args
+
+    p = argparse.ArgumentParser()
+    add_common_args(p)
+    return p.parse_args(argv)
+
+
+def test_replay_cu8_uses_its_json_config(tmp_path):
+    from radar import sim
+    from radar.pipeline import _config_for_replay
+
+    out = tmp_path / "legal.cu8"
+    assert sim.main(["--profile", "legal", "--scenario", "approach", "--echo-dbc", "-50",
+                     "--seconds", "2", "--out", str(out)]) == 0
+    c = _config_for_replay(_parse_common([]), out)
+    assert c.profile == "legal"
+    assert c.tones_hz == RadarConfig.from_profile("legal").tones_hz
+
+    s, port = _udp_listener()
+    try:
+        assert main_replay([str(out), "--port", str(port), "--quiet"]) == 0
+        msgs = [parse(x) for x in _drain(s)]
+    finally:
+        s.close()
+    assert sum(m["detected"] for m in msgs) > 0
+
+
+def test_run_source_file_uses_its_json_config(tmp_path, capsys):
+    from radar import sim
+    from radar.pipeline import main
+
+    out = tmp_path / "legal.cu8"
+    assert sim.main(["--profile", "legal", "--scenario", "approach", "--seconds", "1", "--out", str(out)]) == 0
+    capsys.readouterr()
+    assert main(["--source", "file", "--file", str(out), "--quiet", "--port", str(_free_port())]) == 0
+    assert "profil legal" in capsys.readouterr().err
+
+
+def test_replay_cu8_t0_zero_is_kept(cfg, tmp_path):
+    from radar.iqformat import complex_to_cu8
+
+    src = FakeSource(cfg, 1.0)
+    path = tmp_path / "x.cu8"
+    with open(path, "wb") as f:
+        while (x := src.read(240_000)) is not None:
+            f.write(complex_to_cu8(x).tobytes())
+    (tmp_path / "x.cu8.json").write_text(json.dumps({"t0": 0.0, "sample_rate": cfg.rx_sample_rate}))
+    s, port = _udp_listener()
+    try:
+        assert main_replay([str(path), "--port", str(port), "--quiet"]) == 0
+        msgs = [parse(x) for x in _drain(s)]
+    finally:
+        s.close()
+    assert msgs and msgs[0]["t"] == pytest.approx(0.256, abs=1e-3)
+
+
+def test_replay_slow_discontinuous_files_keep_their_t0(cfg):
+    def rec(index0, t0):
+        n = 1000
+        return {"z": np.ones((cfg.n_tones, n), dtype=np.complex64), "locked": np.ones((cfg.n_tones, n), dtype=bool),
+                "t0": t0, "slow_rate": cfg.slow_rate, "clip": np.zeros(n, dtype=np.float32),
+                "index0": index0, "path": Path(f"slow_{index0}.npz")}
+
+    out = Collect()
+    replay_slow(cfg, [rec(0, 1000.0), rec(2000, 5000.0)], [out])
+    ts = [d.t for d in out]
+    assert ts and ts[0] == pytest.approx(1000.256, abs=1e-3)
+    late = [t for t in ts if t > 2000]
+    assert late and late[0] == pytest.approx(5000.0 + (2048 - 2000 + 256) / 1000, abs=1e-3), ts
