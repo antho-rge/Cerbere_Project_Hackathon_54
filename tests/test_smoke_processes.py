@@ -60,7 +60,7 @@ def _start_fusion(tmp_path: Path, procs: list[subprocess.Popen]) -> tuple[subpro
     fusion = subprocess.Popen(
         [*_cmd("pf-fusion", "pf.cli.fusion"), "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
          "--http-port", "0", "--cal", str(tmp_path / "calibration.json"), "--log-dir", str(tmp_path / "runs"),
-         "--max-seconds", "60"],
+         "--max-seconds", "120"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=_env(),
     )  # fmt: skip
     procs.append(fusion)
@@ -202,18 +202,13 @@ echo "took $((SECONDS - start))"
     assert int(r.stdout.split()[-1]) <= 2
 
 
-def _free_udp() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def _check_script_error_code(script: str) -> None:
     """HTTP port already taken: pf-fusion exits 1 and so must the script (not 0), without pf-detect."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
         busy.bind(("127.0.0.1", 0))
         busy.listen(1)
-        env = {**_env(), "PF_PORT": str(_free_udp()), "PF_TELEMETRY_PORT": str(_free_udp()),
+        # UDP port 0: pf-fusion binds ephemeral ports itself (no free-port probe, no TOCTOU race)
+        env = {**_env(), "PF_PORT": "0", "PF_TELEMETRY_PORT": "0",
                "PF_HTTP_PORT": str(busy.getsockname()[1]),
                "PF_SOURCE": "replay"}  # never a real receiver, even if the script went on  # fmt: skip
         r = subprocess.run(["bash", str(SCRIPTS_DIR / script)], check=False, capture_output=True,

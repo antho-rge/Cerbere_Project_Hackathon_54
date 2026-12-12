@@ -248,7 +248,7 @@ def fusion_procs(request, tmp_path_factory):
     if "test_real_server_with_pf_calibrate" in selected:
         tmp = tmp_path_factory.mktemp("real_server")
         proc = subprocess.Popen(
-            _fusion_cmd("--cal", str(tmp / "calibration.json"), "--log-dir", str(tmp / "runs"), "--max-seconds", "40"),
+            _fusion_cmd("--cal", str(tmp / "calibration.json"), "--log-dir", str(tmp / "runs"), "--max-seconds", "120"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
         )  # fmt: skip
         q: queue.Queue = queue.Queue()

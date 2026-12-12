@@ -7,7 +7,6 @@ import json
 import math
 import os
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -424,15 +423,16 @@ def signal_procs(request, tmp_path_factory):
     selected = {it.name for it in request.session.items if it.module is sys.modules[__name__]}
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}
     procs: dict[int, tuple[subprocess.Popen, UdpReceiver, Path]] = {}
+    sinks: list[UdpReceiver] = []
     for sig in SIGNALS:
         if f"test_signal_runs_finally_and_writes_record[{int(sig)}]" not in selected:
             continue
         tmp = tmp_path_factory.mktemp(f"signal{int(sig)}")
         record = tmp / "spectra.npz"
         tel_rx = UdpReceiver("127.0.0.1", 0)  # one telemetry datagram per realtime frame
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.bind(("127.0.0.1", 0))
-            port = s.getsockname()[1]
+        # contract datagrams go to a socket kept bound until clean-up: no other test can take the port
+        sinks.append(UdpReceiver("127.0.0.1", 0))
+        port = sinks[-1].port
         proc = subprocess.Popen(
             [*_detect_cmd(), "--source", "sim", "--baseline", "2", "--record", str(record),
              "--port", str(port), "--telemetry-port", str(tel_rx.port),
@@ -448,6 +448,8 @@ def signal_procs(request, tmp_path_factory):
         if proc.stderr is not None:
             proc.stderr.close()
         tel_rx.close()
+    for sink in sinks:
+        sink.close()
 
 
 @pytest.mark.parametrize("sig", SIGNALS)
@@ -471,7 +473,9 @@ def test_signal_runs_finally_and_writes_record(signal_procs, sig):
         while n_frames < 3 and time.monotonic() < deadline:
             n_frames += tel_rx.recv(0.5) is not None
         assert n_frames >= 3
-        assert not record.exists()  # nothing flushed yet (60 s flush period)
+        # A periodic flush (every 60 s) may already have written the file if the run was slow: then
+        # the final write must rewrite it. "Spectres enregistrés" is only logged by that final write.
+        before = record.stat().st_mtime_ns if record.exists() else None
         proc.send_signal(sig)
         rc = proc.wait(timeout=10)
         rest = proc.stderr.read()
@@ -481,6 +485,7 @@ def test_signal_runs_finally_and_writes_record(signal_procs, sig):
             proc.wait()
     assert rc == 0, rest
     assert "Spectres enregistrés" in rest
+    assert before is None or record.stat().st_mtime_ns != before
     with np.load(record) as z:
         assert z["power_dbm"].shape[0] >= 2
 
