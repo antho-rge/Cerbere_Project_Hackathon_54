@@ -155,7 +155,9 @@ def test_fusion_app_verdicts_from_generated_messages(tmp_path):
         _play(port, window(66.0, 70.0), speed=20.0)
         assert _wait(lambda: verdict(client) == "confirmed"), client.get("/api/state").json()
         state = client.get("/api/state").json()["state"]
-        assert state["range_m"] is not None and 0 < state["range_m"] < 100
+        # radar at ~15-25 m: the fused range must follow it (review #16.6; < 100 m passed even without the radar)
+        assert state["range_m"] is not None and 0 < state["range_m"] < 35, state
+        assert state["range_sigma_m"] is not None and state["range_sigma_m"] < 5, state
         assert state["health"]["radar"]["age_s"] is not None
         assert client.get("/api/calibration").status_code == 200
     logs = list((tmp_path / "runs").glob("msgs-*.jsonl"))
