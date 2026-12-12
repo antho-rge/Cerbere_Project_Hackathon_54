@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Full demo: pf-fusion + simulated passive chain (pf-detect --source sim) + the REAL radar simulator (radar fake).
-# Usage: scripts/demo_full.sh [--once] [--scenario NAME] [--radar-scenario NAME]
+# Usage: scripts/demo_full.sh [--scenario NAME] [--radar-scenario NAME]
 # Ports: PF_PORT (5005), PF_TELEMETRY_PORT (5006), PF_HTTP_PORT (8000). Radar repo: PF_RADAR_DIR (../radar).
 # Ctrl-C stops everything.
 #
-# Story (defaults): passive scenario "demo" (drone switches on at t = 10 s, 200 m -> 10 m -> 150 m over 130 s,
-# looped) and radar "flyby" looped (45 m -> 6 m at 5 m/s, 3 s hover, 6 m -> 45 m: 18.6 s per loop; detected
-# below ~26 m while moving, ~8 s out of every 18.6 s). Both chains see the target at the same time during those
-# radar windows -> verdict "confirmé", in between "passif seul". The trajectories are NOT the same drone: the
-# radar simulator is a near-field (<= 45 m) back-and-forth, the passive one a slow 200 m pass. Only presence
-# (the verdict) is coherent; the fused range jumps between the two (gating/re-initialisation). See docs/RUNBOOK.md.
+# Story (defaults): the same drone for both chains. Passive scenario "radar_flyby" (src/pf/scenario.py) replays
+# the kinematics of `radar fake --scenario flyby` (45 m -> 6 m at 5 m/s, 3 s still at 6 m, 6 m -> 45 m; 18.6 s),
+# both looped, on the SAME time origin: pf-detect's --t0 is the `t` of radar fake's first message (scenario time
+# 0 there), read from its --stdout. The radar detects below ~26 m while moving (~8 s per loop) -> "confirmé",
+# with the fused range on the radar range and P0 recalibrated; the rest of the loop is passive only.
+# The detector reference is learned beforehand, without any drone, on scenario "none" (--save-ref then --ref).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,15 +18,13 @@ cd "$ROOT"
 PORT="${PF_PORT:-5005}"
 TELEMETRY_PORT="${PF_TELEMETRY_PORT:-5006}"
 HTTP_PORT="${PF_HTTP_PORT:-8000}"
-SCENARIO="demo"
+SCENARIO="radar_flyby"
 RADAR_SCENARIO="flyby"
-LOOP=1
-BASELINE="${PF_BASELINE:-8}"   # the demo drone switches on at t = 10 s: learn the reference before that
-LEAD_S=3
+BASELINE="${PF_BASELINE:-10}"   # reference learned on scenario "none" (no drone), offline, in well under 1 s
+FIRST_MSG_WAIT_S=20             # radar fake start-up (uv + numpy import) is ~1 s
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --once) LOOP=0 ;;
         --scenario) SCENARIO="$2"; shift ;;
         --radar-scenario) RADAR_SCENARIO="$2"; shift ;;
         -h|--help) sed -n '2,5p' "$0" | sed 's/^# //'; exit 0 ;;
@@ -58,6 +56,9 @@ if [[ ! -x .venv/bin/pf-fusion ]]; then
     uv sync -q
 fi
 BIN="$ROOT/.venv/bin"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/pf-demo-full.XXXXXX")"
+REF="$WORK/reference.npz"
+FIRST="$WORK/radar_first.jsonl"
 
 PIDS=()
 # SIGTERM to every child, wait at most STOP_WAIT_S, then SIGKILL the survivors.
@@ -100,11 +101,21 @@ cleanup() {
     echo
     echo "Arrêt de la démo…"
     stop_children
+    rm -rf "$WORK"
     exit "$rc"
 }
 trap 'cleanup 0' INT TERM
 trap 'cleanup $?' EXIT
 
+# 1. Detector reference without any drone (scenario "none"), before anything listens on the contract port.
+if ! "$BIN/pf-detect" --source sim --scenario none --no-realtime --baseline "$BASELINE" \
+        --max-seconds "$((BASELINE + 1))" --save-ref "$REF" --host 127.0.0.1 \
+        --port "$PORT" --telemetry-port "$TELEMETRY_PORT" >/dev/null 2>&1 || [[ ! -s "$REF" ]]; then
+    echo "Échec de l'apprentissage de la référence (scénario none)" >&2
+    exit 1
+fi
+
+# 2. Fusion and dashboard.
 "$BIN/pf-fusion" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
 FUSION=$!; PIDS+=("$FUSION")
 if ! wait_fusion; then
@@ -112,40 +123,46 @@ if ! wait_fusion; then
     exit 1
 fi
 
-# Real radar simulator, looped for the whole demo; its own clock (t = time.time()) like pf-detect's.
+# 3. Real radar simulator, looped. Its stdout copy only serves to read the first message (scenario time 0).
 (
     cd "$RADAR_DIR"
     exec env -u VIRTUAL_ENV -u PYTHONPATH uv run --no-sync radar fake --scenario "$RADAR_SCENARIO" --loop \
-        --host 127.0.0.1 --port "$PORT"
-) &
+        --host 127.0.0.1 --port "$PORT" --stdout
+) > >({ IFS= read -r line && printf '%s\n' "$line" > "$FIRST.part" && mv "$FIRST.part" "$FIRST"; exec cat >/dev/null; }) &
 RADAR=$!; PIDS+=("$RADAR")
+
+deadline=$((SECONDS + FIRST_MSG_WAIT_S))
+while [[ ! -s "$FIRST" ]]; do
+    if ! kill -0 "$RADAR" 2>/dev/null; then
+        echo "Échec : radar fake s'est arrêté au démarrage" >&2
+        exit 1
+    fi
+    if ((SECONDS >= deadline)); then
+        echo "Échec : aucun message de radar fake en ${FIRST_MSG_WAIT_S} s" >&2
+        exit 1
+    fi
+    sleep 0.05
+done
+T0="$("$BIN/python" -c 'import json, sys; print(f"{json.loads(open(sys.argv[1]).readline())["t"]:.3f}")' "$FIRST")"
+
+# 4. Passive chain on the radar's time origin, looped like radar fake (t % duration).
+"$BIN/pf-detect" --source sim --scenario "$SCENARIO" --loop --t0 "$T0" --ref "$REF" \
+    --port "$PORT" --telemetry-port "$TELEMETRY_PORT" &
+DETECT=$!; PIDS+=("$DETECT")
 
 echo "============================================================"
 echo " Tableau de bord : http://localhost:${HTTP_PORT}"
-echo " Passif (simulé) : ${SCENARIO}    Radar (radar fake) : ${RADAR_SCENARIO}, en boucle"
+echo " Passif (simulé) : ${SCENARIO}    Radar (radar fake) : ${RADAR_SCENARIO}    en boucle"
+echo " Origine commune des scénarios : t0 = ${T0}"
 echo " Ctrl-C pour tout arrêter"
 echo "============================================================"
 
-while true; do
-    T0="$("$BIN/python" -c "import time; print(f'{time.time() + $LEAD_S:.3f}')")"
-    "$BIN/pf-detect" --source sim --scenario "$SCENARIO" --t0 "$T0" --baseline "$BASELINE" \
-        --port "$PORT" --telemetry-port "$TELEMETRY_PORT" &
-    DETECT=$!; PIDS+=("$DETECT")
-    DONE=""
-    rc=0
-    wait -n -p DONE "$DETECT" "$RADAR" || rc=$?
-    if [[ "$DONE" == "$RADAR" ]]; then
-        echo "Échec : radar fake s'est arrêté (code $rc)" >&2
-        exit $((rc != 0 ? rc : 1))
-    fi
-    PIDS=("$FUSION" "$RADAR")
-    if [[ "$rc" -ne 0 ]]; then
-        echo "Échec : pf-detect code $rc" >&2
-        exit "$rc"
-    fi
-    [[ "$LOOP" -eq 1 ]] || break
-    echo "--- scénario passif terminé, on recommence ---"
-done
-
-echo "Scénario passif terminé. Radar et tableau de bord continuent ; Ctrl-C pour arrêter."
-wait "$FUSION"
+DONE=""
+rc=0
+wait -n -p DONE "$DETECT" "$RADAR" "$FUSION" || rc=$?
+case "$DONE" in
+    "$RADAR") echo "Échec : radar fake s'est arrêté (code $rc)" >&2 ;;
+    "$DETECT") echo "Échec : pf-detect s'est arrêté (code $rc)" >&2 ;;
+    *) echo "pf-fusion s'est arrêté (code $rc)" >&2 ;;
+esac
+exit $((rc != 0 ? rc : 1))

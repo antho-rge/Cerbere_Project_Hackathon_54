@@ -26,11 +26,24 @@ bash scripts/demo_full.sh                                   # Ctrl-C arrête tou
 PF_RADAR_DIR=/chemin/vers/radar bash scripts/demo_full.sh   # si le dépôt radar n'est pas à côté
 ```
 
-Lance `pf-fusion`, `pf-detect --source sim --scenario demo --baseline 8` (en boucle ; `--once` pour un seul passage) et, depuis le dépôt radar, `uv run --no-sync radar fake --scenario flyby --loop --host 127.0.0.1 --port $PF_PORT` (jamais `uv sync` ni rien qui émet de la RF côté radar). Code 2 et message clair si le dépôt radar ou son `.venv` manque ; arrêt comme `demo_sim.sh` (TERM, 5 s, `kill -9`). `--scenario` / `--radar-scenario` changent les histoires.
+Un seul drone pour les deux chaînes. Dans l'ordre :
+1. référence du détecteur apprise **sans drone**, hors ligne en moins d'une seconde, sur le scénario `none` (`pf-detect --no-realtime --baseline 10 --save-ref`, dans un dossier temporaire supprimé à l'arrêt) ;
+2. `pf-fusion` ;
+3. depuis le dépôt radar, `uv run --no-sync radar fake --scenario flyby --loop --stdout --host 127.0.0.1 --port $PF_PORT` (jamais `uv sync` ni rien qui émet de la RF côté radar) ; la copie stdout ne sert qu'à lire le `t` du premier message, qui est l'instant 0 du scénario radar ;
+4. `pf-detect --source sim --scenario radar_flyby --loop --t0 <ce t> --ref <référence>` : même trajectoire, même origine de temps, même bouclage (`t mod 18,6 s`).
 
-Ce qu'on voit : RAS + « Cible mobile radar, non confirmée » par intermittence pendant la référence passive (t < 10 s), puis « DRONE CONFIRMÉ » ~8 s toutes les 18,6 s (fenêtres où `radar fake` détecte, < 26 m en mouvement) et « passif seul » entre deux. Écart assumé entre les simulateurs : `radar fake flyby` = 45 m → 6 m à 5 m/s, 3 s immobile à 6 m (aveugle : pas de Doppler), 6 m → 45 m, en boucle ; `pf-detect demo` = 200 m (allumé à 10 s) → 40 m (60 s) → 10 m (72 s) → 150 m (110 s), éteint à 115 s, 130 s par tour. Ce ne sont pas les mêmes trajectoires ni la même horloge de scénario : seul le verdict (présence simultanée) est démonstratif ; la distance fusionnée suit le radar quand il voit et la distance passive sinon (sauts, réinitialisations de piste). Pour une histoire cohérente en distance, utiliser `demo_sim.sh`.
+Code 2 et message clair si le dépôt radar ou son `.venv` manque ; arrêt comme `demo_sim.sh` (TERM, 5 s, `kill -9`) ; si l'un des processus meurt, tout s'arrête avec son code. `--scenario` / `--radar-scenario` changent les histoires (la cohérence en distance n'est garantie qu'avec la paire par défaut).
 
-Mesuré cette nuit (ports 5188/5189/8188, 60 s) : premier « confirmé » à 14 s, 0 erreur de contrat (`health.radar.errors` = 0), pastille radar verte en continu (7,8 msg/s, décalage d'horloge < 1 ms), arrêt SIGTERM propre sans processus restant. Test automatique : `tests/test_integration_radar.py` (sauté sans dépôt radar).
+Trajectoire (`radar fake flyby`, recopiée dans le scénario `radar_flyby` de `src/pf/scenario.py`) : 45 m → 6 m à 5 m/s (7,8 s), 3 s immobile à 6 m, 6 m → 45 m (7,8 s), 18,6 s par tour. Ce qu'on voit à chaque tour : « passif seul » au loin (45–26 m) → « DRONE CONFIRMÉ » quand `radar fake` détecte (< 26 m en mouvement, ~8 s par tour), distance fusionnée sur la distance radar, recalage P0 → stationnaire à 6 m : le radar Doppler est aveugle (verdict « passif »), la piste tient à 6 m (correctif F1) → éloignement confirmé → « passif seul » au loin.
+
+Mesuré cette nuit (ports 5188/5189/8188, 60 s, `/api/state` toutes les 0,25 s, 233 relevés) :
+- verdict : « passif » 117, « confirmé » 113, « rien » 3 (démarrage) ; premier « confirmé » à 3,6 s ;
+- écart entre distance fusionnée et distance radar quand les deux voient : médiane 9 %, p90 30 %. Le radar lui-même est bruité (σ jusqu'à ~5 m vers 26 m) : la distance fusionnée est plus proche de la vérité que le radar (médiane 1,7 %, p90 7,5 %) ;
+- stationnaire à 6 m (radar aveugle) : la piste reste entre 5,5 et 6,6 m, statut `tracking` ;
+- recalage P0 : −4,3 dB après 2 mises à jour, puis entre −5,5 et −6,5 dB (−6,3 dB à 60 s, 25 mises à jour), pour −4 dB vrai. C'est l'ombrage lent du simulateur passif (σ 3 dB, τ 3 s) : rejoué hors ligne avec la même graine, la valeur revient à −4,9 dB à 110 s ; selon la graine du simulateur passif on obtient −4,9, −4,2 ou −2,5 dB après 112 s (moyenne −3,9 dB), quelle que soit la graine radar. Il faut donc 1 à 2 minutes pour s'approcher de −4 ± 1 dB ;
+- 0 erreur de contrat (`health.radar.errors` = 0), pastille radar verte en continu (7,8 msg/s, décalage d'horloge < 1 ms), arrêt SIGTERM propre sans processus restant.
+
+Test automatique : `tests/test_integration_radar.py` (même montage, ~7 s, sauté sans dépôt radar).
 
 Montrer `--only radar` / `--only rsa` à l'équipe radar pour qu'elle teste sa chaîne contre l'affichage :
 

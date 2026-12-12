@@ -2,12 +2,14 @@
 
 Unlike `test_radar_compat.py` (frozen captures), this test runs the radar chain's own simulator as a subprocess:
 `uv run --no-sync radar fake --scenario flyby` (cwd = radar repository, read only: never `uv sync` there) sends real
-contract messages to a real `pf-fusion` on ephemeral ports, while `pf-sim --only rsa --scenario hover` plays the
-passive chain (drone emitting from t = 0, so the passive verdict comes at once without a reference to learn).
+contract messages to a real `pf-fusion` on ephemeral ports, while `pf-detect --source sim --scenario radar_flyby --loop`
+plays the passive chain on the same drone and the same time origin (the `t` of radar fake's first stdout line), with a
+reference learned beforehand on scenario "none" (no drone), as `scripts/demo_full.sh` does.
 
 `radar fake flyby` starts at 45 m and closes at 5 m/s; with its default threshold (13 dB, SNR model 16 dB at 22 m,
 -40 dB/decade) it detects below about 26 m, i.e. from t ≈ 3.8 s, and needs 2 detections within 1 s for presence.
-So "confirmed" arrives about 4–6 s after start (uv start-up included). Skipped when the radar repository or its
+So "confirmed" arrives about 4–6 s after start (uv start-up included); the fused range must then agree with the
+radar range (median relative gap < 30 %). Skipped when the radar repository or its
 `.venv` is missing. Repository location: `PF_RADAR_DIR`, default `../radar` next to the passive-fusion checkout.
 """
 
@@ -32,7 +34,7 @@ pytestmark = pytest.mark.integration
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "src"
 FIXED_PORTS = {5005, 5006, 8000}
-CONFIRM_TIMEOUT_S = 10.0
+CONFIRM_TIMEOUT_S = 11.0
 
 
 def _radar_dir() -> Path | None:
@@ -121,48 +123,73 @@ def _start_fusion(tmp_path: Path, procs: list[subprocess.Popen]) -> tuple[str, i
     return url, udp, tel, lines
 
 
+def _reference(tmp_path: Path) -> Path:
+    """Detector reference learned without any drone (scenario "none"), offline, like scripts/demo_full.sh."""
+    from pf.cli.detect import build_parser, run
+
+    ref = tmp_path / "reference.npz"
+    args = build_parser().parse_args(
+        ["--source", "sim", "--scenario", "none", "--no-realtime", "--t0", "0", "--baseline", "10",
+         "--max-seconds", "11", "--save-ref", str(ref), "--cal", str(tmp_path / "calibration.json")]
+    )  # fmt: skip
+    assert run(args, [], [], log=lambda _: None) == 0 and ref.is_file()
+    return ref
+
+
 @pytest.mark.skipif(RADAR_DIR is None, reason="dépôt radar (ou son .venv) absent : PF_RADAR_DIR ou ../radar")
 @pytest.mark.skipif(shutil.which("uv") is None, reason="uv introuvable")
-def test_real_radar_fake_and_passive_reach_confirmed(tmp_path):
+def test_real_radar_fake_and_passive_reach_confirmed_and_agree_on_range(tmp_path):
+    """radar fake flyby + pf-detect radar_flyby on the radar's time origin, as scripts/demo_full.sh does."""
     assert RADAR_DIR is not None
     procs: list[subprocess.Popen] = []
     t_start = time.monotonic()
     try:
+        ref = _reference(tmp_path)
         url, udp, tel, lines = _start_fusion(tmp_path, procs)
+        radar = subprocess.Popen(
+            ["uv", "run", "--no-sync", "radar", "fake", "--scenario", "flyby", "--seed", "1", "--duration", "15",
+             "--stdout", "--host", "127.0.0.1", "--port", str(udp)],
+            cwd=RADAR_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=_radar_env(),
+        )  # fmt: skip
+        procs.append(radar)
+        rq: queue.Queue = queue.Queue()
+        threading.Thread(target=_reader, args=(radar.stdout, rq), daemon=True).start()  # also drains the pipe
+        first = rq.get(timeout=8)
+        assert first is not None, radar.stderr.read() if radar.stderr else ""
+        t0 = json.loads(first)["t"]  # radar fake scenario time 0
         passive = subprocess.Popen(
-            [*_cmd("pf-sim", "pf.cli.sim"), "--only", "rsa", "--scenario", "hover", "--no-truth",
-             "--max-seconds", "20", "--port", str(udp), "--telemetry-port", str(tel)],
+            [*_cmd("pf-detect", "pf.cli.detect"), "--source", "sim", "--scenario", "radar_flyby", "--loop",
+             "--t0", f"{t0:.3f}", "--ref", str(ref), "--cal", str(tmp_path / "calibration.json"),
+             "--port", str(udp), "--telemetry-port", str(tel)],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=_env(),
         )  # fmt: skip
         procs.append(passive)
-        radar = subprocess.Popen(
-            ["uv", "run", "--no-sync", "radar", "fake", "--scenario", "flyby", "--seed", "1", "--duration", "15",
-             "--host", "127.0.0.1", "--port", str(udp)],
-            cwd=RADAR_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=_radar_env(),
-        )  # fmt: skip
-        procs.append(radar)
 
         seen: set[str] = set()
-        confirmed = None
+        confirmed: list[dict] = []
         st: dict = {}
-        while time.monotonic() - t_start < CONFIRM_TIMEOUT_S:
+        while time.monotonic() - t_start < CONFIRM_TIMEOUT_S and len(confirmed) < 6:
             st = _get_state(url)
             seen.add(st["verdict"])
             radar_h = st["health"].get("radar") or {}
-            if st["verdict"] == "confirmed" and radar_h.get("age_s") is not None:
-                confirmed = st
-                break
+            if st["verdict"] == "confirmed" and radar_h.get("age_s") is not None and st["radar_range_m"]:
+                confirmed.append(st)
             assert radar.poll() is None, "radar fake s'est arrêté :\n" + (radar.stderr.read() if radar.stderr else "")
+            assert passive.poll() is None, "pf-detect s'est arrêté :\n" + (passive.stderr.read() if passive.stderr else "")
             time.sleep(0.2)
-        assert confirmed is not None, f"pas de verdict « confirmé » en {CONFIRM_TIMEOUT_S:.0f} s (vus : {seen}) : {st}"
+        assert confirmed, f"pas de verdict « confirmé » en {CONFIRM_TIMEOUT_S:.0f} s (vus : {seen}) : {st}"
 
-        health = confirmed["health"]
+        last = confirmed[-1]
+        health = last["health"]
         assert health["radar"]["errors"] == 0, health
         assert health["rsa"]["errors"] == 0, health
         assert "unknown" not in health, health
         # radar pill alive: the dashboard shows it green when age_s <= 2 s (app.js SILENT_S)
         assert health["radar"]["age_s"] <= 2.0 and health["radar"]["rate_hz"] > 3.0, health
-        assert set(confirmed["sources"]) == {"rsa", "radar"}, confirmed
+        assert set(last["sources"]) == {"rsa", "radar"}, last
+        # same drone for both chains: the fused range agrees with the radar range (radar sigma up to ~5 m at 26 m)
+        rel = sorted(abs(s["range_m"] - s["radar_range_m"]) / s["radar_range_m"] for s in confirmed)
+        assert rel[len(rel) // 2] < 0.3, [(s["range_m"], s["radar_range_m"]) for s in confirmed]
 
         _stop(radar)  # radar fake has no SIGTERM handler (uv forwards it): exit code not checked
         assert radar.returncode is not None
