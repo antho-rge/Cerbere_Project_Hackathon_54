@@ -1,0 +1,641 @@
+"""pf-detect: spectrum source -> Detector -> `rsa` contract messages (SPEC §7.14, §5.2, §5.3).
+
+Every `rsa` message is paced on frame time (`frame.t`), never on the wall clock: with
+`--no-realtime` everything runs as fast as possible. A message goes out every
+`MSG_PERIOD_S` of frame time even without detection (heartbeat), together with one
+`rsa_spectrum` telemetry packet (so at most 2 per second of frame time).
+
+`run(args, sink=..., telemetry_sink=...)` is the testable entry point: with Python lists
+as sinks, nothing is sent over UDP (`RsaMsg` objects and telemetry dicts are appended).
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import dataclasses
+import math
+import os
+import sys
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from pf import calibration
+from pf.config import BANDS_HZ, MSG_PERIOD_S, PORT_CONTRACT, PORT_TELEMETRY, band_key
+from pf.contract import RsaMsg, UdpSender
+from pf.detect.detector import Detection, Detector, DetectorConfig, Reference
+from pf.model import LogDistanceModel
+from pf.scenario import SCENARIOS
+from pf.spectrum.base import SpectrumFrame
+
+MAX_SPECTRUM_POINTS = 512
+RECONNECT_ATTEMPTS = 5
+RECONNECT_WAIT_S = 2.0
+LATE_TOLERANCE_S = 0.5  # sim realtime with a past --t0: frames older than this are not sent
+_EPS_T = 1e-6
+_JUMP_FACTOR = 1.5
+
+Bands = tuple[tuple[float, float], ...]
+
+
+class SourceError(RuntimeError):
+    """Unrecoverable source problem (bad file, hackrf_sweep died...): exit code 2."""
+
+
+# --------------------------------------------------------------------------- parsing
+
+
+def parse_bands(text: str) -> Bands:
+    """`"2400:2480,5725:5885"` (MHz) -> ((2.4e9, 2.48e9), (5.725e9, 5.885e9))."""
+    out: list[tuple[float, float]] = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            lo_s, hi_s = part.split(":")
+            lo, hi = float(lo_s) * 1e6, float(hi_s) * 1e6
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(f"bande invalide {part!r} (attendu : début:fin en MHz)") from exc
+        if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+            raise argparse.ArgumentTypeError(f"bande invalide {part!r} : il faut début < fin")
+        out.append((lo, hi))
+    if not out:
+        raise argparse.ArgumentTypeError("aucune bande")
+    return tuple(sorted(out))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="pf-detect", description="Écoute passive : récepteur → détecteur → messages rsa (UDP)."
+    )
+    p.add_argument("--source", choices=("sim", "rsa", "hackrf", "replay"), default="sim", help="récepteur")
+    p.add_argument("--scenario", default="demo", choices=sorted(SCENARIOS), help="scénario (--source sim)")
+    p.add_argument("--replay-file", type=Path, default=None, help="enregistrement .npz (--source replay)")
+    p.add_argument("--record", type=Path, default=None, help="enregistrer les spectres dans ce .npz")
+    p.add_argument("--ref", type=Path, default=None, help="charger la référence (saute l'apprentissage)")
+    p.add_argument("--save-ref", type=Path, default=None, help="écrire la référence à la fin de l'apprentissage")
+    p.add_argument("--baseline", type=float, default=20.0, help="durée d'apprentissage de la référence (s)")
+    p.add_argument("--cal", type=Path, default=Path("runs/calibration.json"), help="fichier de calibration")
+    p.add_argument("--host", default="127.0.0.1", help="hôte destinataire")
+    p.add_argument("--port", type=int, default=PORT_CONTRACT, help="port UDP du contrat")
+    p.add_argument("--telemetry-port", type=int, default=PORT_TELEMETRY, help="port UDP annexe (spectre)")
+    p.add_argument("--bands", type=parse_bands, default=BANDS_HZ, help="bandes écoutées en MHz (a:b,c:d)")
+    p.add_argument("--margin", type=float, default=5.0, help="dépassement requis (dB)")
+    p.add_argument("--min-bw", type=float, default=3e6, help="largeur minimale d'une détection (Hz)")
+    p.add_argument("--window", type=float, default=1.0, help="fenêtre glissante (s)")
+    p.add_argument("--ignore", type=parse_bands, default=(), help="bandes ignorées en MHz (a:b,c:d)")
+    p.add_argument("--ref-level", type=float, default=-30.0, help="niveau de référence du RSA (dBm)")
+    p.add_argument("--rsa-lib-dir", type=Path, default=None, help="dossier de libRSA_API.so")
+    p.add_argument("--fake-rsa", action="store_true", help="RSA simulé (FakeRsaDevice), sans matériel")
+    p.add_argument("--max-seconds", type=float, default=None, help="durée maximale en temps des trames (s)")
+    p.add_argument("--seed", type=int, default=0, help="graine aléatoire (--source sim)")
+    p.add_argument("--no-realtime", action="store_true", help="aussi vite que possible (sim, replay)")
+    p.add_argument(
+        "--t0",
+        type=float,
+        default=None,
+        help="origine Unix du scénario (--source sim, défaut : maintenant), comme pf-sim --t0",
+    )
+    return p
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _fr(x: float, decimals: int = 1) -> str:
+    """French number: decimal comma, real minus sign."""
+    s = f"{x:.{decimals}f}".replace(".", ",")
+    return s.replace("-", "−")
+
+
+def _round_list(values: np.ndarray, decimals: int) -> list:
+    out: list = []
+    for v in np.asarray(values, dtype=np.float64).tolist():
+        out.append(round(v, decimals) if math.isfinite(v) else None)
+    return out
+
+
+def _segments(freqs: np.ndarray, bin_hz: float) -> list[tuple[int, int]]:
+    """[start, stop) index ranges of contiguous bands (a jump > 1.5 bin separates two)."""
+    if freqs.size == 0:
+        return []
+    cuts = np.flatnonzero(np.diff(freqs) > _JUMP_FACTOR * bin_hz) + 1
+    starts = np.concatenate(([0], cuts))
+    stops = np.concatenate((cuts, [freqs.size]))
+    return [(int(a), int(b)) for a, b in zip(starts, stops, strict=True)]
+
+
+def decimate_max(
+    freqs: np.ndarray, rows: list[np.ndarray], bin_hz: float, max_points: int = MAX_SPECTRUM_POINTS
+) -> tuple[np.ndarray, list[np.ndarray]]:
+    """Downsample by maximum over packets of k bins, band by band, to at most `max_points`.
+
+    Frequencies are the packet centres; packets never straddle a gap between bands.
+    """
+    freqs = np.asarray(freqs, dtype=np.float64)
+    n = freqs.size
+    if n <= max_points:
+        return freqs, [np.asarray(r, dtype=np.float64) for r in rows]
+    segs = _segments(freqs, bin_hz)
+    k = max(1, math.ceil(n / max_points))
+    while sum(math.ceil((b - a) / k) for a, b in segs) > max_points:
+        k += 1
+    f_out: list[np.ndarray] = []
+    r_out: list[list[np.ndarray]] = [[] for _ in rows]
+    for a, b in segs:
+        m = b - a
+        n_pk = math.ceil(m / k)
+        pad = n_pk * k - m
+        fs = np.pad(freqs[a:b], (0, pad), mode="edge").reshape(n_pk, k)
+        # Centre of the real bins of each packet (the padded tail repeats the last bin).
+        counts = np.full(n_pk, k)
+        counts[-1] = k - pad
+        f_out.append(np.array([fs[i, : counts[i]].mean() for i in range(n_pk)]))
+        for j, r in enumerate(rows):
+            rs = np.pad(np.asarray(r, dtype=np.float64)[a:b], (0, pad), mode="edge").reshape(n_pk, k)
+            r_out[j].append(rs.max(axis=1))
+    return np.concatenate(f_out), [np.concatenate(x) for x in r_out]
+
+
+class CalWatcher:
+    """Band models from `--cal`, reloaded whenever the file's mtime (or size) changes."""
+
+    def __init__(self, path: Path | None) -> None:
+        self.path = path
+        self._key: tuple[int, int] | None = None
+        self.models: dict[str, LogDistanceModel] = calibration.load(None)
+        self.refresh()
+
+    def _stat_key(self) -> tuple[int, int] | None:
+        if self.path is None:
+            return None
+        try:
+            st = os.stat(self.path)
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def refresh(self) -> bool:
+        key = self._stat_key()
+        if key == self._key:
+            return False
+        self._key = key
+        self.models = calibration.load(self.path if key is not None else None)
+        return True
+
+    def range_for(self, f_center_hz: float, p_dbm: float) -> tuple[float, float]:
+        self.refresh()
+        model = self.models[band_key(f_center_hz)]
+        return model.range_from_power(p_dbm)
+
+
+def _restrict(frame: SpectrumFrame, bands: Bands, cache: dict) -> SpectrumFrame:
+    """Keep only the bins of `frame` inside `bands` (sim/replay grids cover the default bands)."""
+    key = id(frame.freqs_hz)
+    entry = cache.get("mask")
+    if entry is None or entry[0] != key or entry[1].shape != frame.freqs_hz.shape:
+        f = frame.freqs_hz
+        mask = np.zeros(f.shape, dtype=bool)
+        for lo, hi in bands:
+            mask |= (f >= lo) & (f < hi)
+        entry = (key, mask, f[mask].copy())
+        cache["mask"] = entry
+    _, mask, freqs = entry
+    if mask.all():
+        return frame
+    return dataclasses.replace(frame, freqs_hz=freqs, power_dbm=frame.power_dbm[mask])
+
+
+# --------------------------------------------------------------------------- the pipeline
+
+
+class Pipeline:
+    """Frames in; rsa messages, telemetry and state lines out. Holds the detector across reconnects."""
+
+    def __init__(
+        self,
+        args: argparse.Namespace,
+        emit_msg: Callable[[RsaMsg], None],
+        emit_tel: Callable[[dict], None] | None,
+        log: Callable[[str], None],
+        clock: Callable[[], float],
+    ) -> None:
+        self.args = args
+        self.emit_msg = emit_msg
+        self.emit_tel = emit_tel
+        self.log = log
+        self.clock = clock
+        self.cal = CalWatcher(args.cal)
+        cfg = DetectorConfig(
+            window_s=args.window,
+            baseline_s=args.baseline,
+            margin_db=args.margin,
+            min_bw_hz=args.min_bw,
+            ignore_hz=tuple(args.ignore),
+        )
+        reference = None
+        if args.ref is not None:
+            try:
+                reference = Reference.load(args.ref)
+            except (OSError, ValueError, KeyError) as exc:
+                raise SourceError(f"référence illisible {args.ref} : {exc}") from exc
+            self.log(f"Référence chargée : {args.ref} (apprentissage sauté)")
+        self.detector = Detector(cfg, reference)
+        self.loaded_ref = reference is not None
+        self.backend = args.source
+        self.source_meta: dict = {}
+        self.last_det: Detection | None = None
+        self.next_msg_t: float | None = None
+        self.t_first: float | None = None
+        self.overrange = False
+        self.status: Any = None
+        self.ref_saved = False
+        self.recorder: Any = None
+        self.n_frames = 0
+        self.n_msgs = 0
+
+    # -------------------------------------------------------------- source info
+
+    def set_source(self, backend: str, meta: dict) -> None:
+        self.backend = backend
+        self.source_meta = dict(meta)
+        if self.loaded_ref and self.detector.reference is not None:
+            self._check_ref_meta(self.detector.reference.meta)
+        if self.args.record is not None and self.recorder is None:
+            from pf.spectrum.replay import FrameRecorder
+
+            self.recorder = FrameRecorder(self.args.record, meta={"backend": backend, **self.source_meta})
+            self.log(f"Enregistrement des spectres : {self.args.record}")
+
+    def _check_ref_meta(self, ref_meta: dict) -> None:
+        rb = ref_meta.get("backend")
+        if rb is not None and rb != self.backend:
+            self.log(f"Attention : référence prise avec « {rb} », récepteur actuel « {self.backend} »")
+        for key in ("lna_db", "vga_db", "amp", "ref_level_dbm"):
+            if key in ref_meta and key in self.source_meta and ref_meta[key] != self.source_meta[key]:
+                self.log(
+                    f"Attention : {key} = {self.source_meta[key]} mais {ref_meta[key]} dans la référence "
+                    "(reprendre la référence)"
+                )
+
+    # -------------------------------------------------------------- per frame
+
+    def expired(self, t: float) -> bool:
+        return (
+            self.args.max_seconds is not None
+            and self.t_first is not None
+            and t - self.t_first > self.args.max_seconds + _EPS_T
+        )
+
+    def push(self, frame: SpectrumFrame, *, send: bool = True) -> None:
+        t = float(frame.t)
+        if self.t_first is None:
+            self.t_first = t
+            self.next_msg_t = t
+        if self.recorder is not None:
+            self.recorder.write(frame)
+        self.n_frames += 1
+        was_baseline = self.detector.state == "baseline"
+        det = self.detector.push(frame)
+        if det is not None:
+            self.last_det = det
+        self.overrange |= bool(frame.overrange)
+        if was_baseline and self.detector.state == "armed":
+            self._on_armed()
+
+        assert self.next_msg_t is not None
+        if t < self.next_msg_t - _EPS_T:
+            return
+        self.next_msg_t += MSG_PERIOD_S
+        if self.next_msg_t <= t:  # source stalled (reconnect...): restart the grid from now
+            self.next_msg_t = t + MSG_PERIOD_S
+        msg, measured = self._message(t)
+        if send:
+            self.emit_msg(msg)
+            self.n_msgs += 1
+            if self.emit_tel is not None:
+                self.emit_tel(self._telemetry(t, frame, measured))
+        self.overrange = False
+        self._status_line(msg)
+
+    def _on_armed(self) -> None:
+        ref = self.detector.reference
+        if ref is None:
+            return
+        extra = {"backend": self.backend, **{k: v for k, v in self.source_meta.items() if k != "backend"}}
+        ref = dataclasses.replace(ref, meta={**ref.meta, **extra})
+        self.detector.reference = ref
+        if self.args.save_ref is not None and not self.ref_saved:
+            try:
+                self.args.save_ref.parent.mkdir(parents=True, exist_ok=True)
+                ref.save(self.args.save_ref)
+                self.ref_saved = True
+                self.log(f"Référence enregistrée : {self.args.save_ref}")
+            except OSError as exc:
+                self.log(f"Attention : impossible d'écrire la référence {self.args.save_ref} : {exc}")
+
+    def _message(self, t: float) -> tuple[RsaMsg, Detection | None]:
+        det = self.last_det
+        # Detection state is only meaningful if the detector spoke recently (in frame time).
+        if det is None or t - det.t > 2.0 * MSG_PERIOD_S + _EPS_T:
+            return RsaMsg(t=t, detected=False), None
+        if not det.detected:
+            return RsaMsg(t=t, detected=False), None
+        if det.f_center_hz is None or det.p_dbm is None:
+            return RsaMsg(t=t, detected=True), None
+        range_m, sigma_m = self.cal.range_for(det.f_center_hz, det.p_dbm)
+        msg = RsaMsg(
+            t=t,
+            detected=True,
+            f_center_hz=det.f_center_hz,
+            bw_hz=det.bw_hz,
+            p_dbm=det.p_dbm,
+            range_m=range_m,
+            range_sigma_m=sigma_m,
+        )
+        return msg, det
+
+    def _telemetry(self, t: float, frame: SpectrumFrame, measured: Detection | None) -> dict:
+        stats = self.detector.last_stats()
+        if stats is not None:
+            freqs, power = stats
+        else:
+            freqs, power = frame.freqs_hz, frame.power_dbm
+        freqs = np.asarray(freqs, dtype=np.float64)
+        rows = [np.asarray(power, dtype=np.float64)]
+        ref = self.detector.reference if self.detector.state == "armed" else None
+        has_ref = ref is not None
+        if ref is not None:
+            ref_freqs = np.asarray(ref.freqs_hz, dtype=np.float64)
+            ref_row = np.asarray(ref.levels_db[0], dtype=np.float64)
+            if ref_freqs.shape != freqs.shape or not np.array_equal(ref_freqs, freqs):
+                ref_row = np.interp(freqs, ref_freqs, ref_row)
+            rows.append(ref_row)
+        bin_hz = float(ref.bin_hz) if ref is not None else float(frame.bin_hz)
+        f_out, r_out = decimate_max(freqs, rows, bin_hz)
+        band = None
+        if measured is not None and measured.f_center_hz is not None and measured.bw_hz is not None:
+            band = [round(measured.f_center_hz - measured.bw_hz / 2), round(measured.f_center_hz + measured.bw_hz / 2)]
+        return {
+            "src": "rsa_spectrum",
+            "t": round(t, 3),
+            "backend": self.backend,
+            "state": self.detector.state,
+            "baseline_progress": round(float(self.detector.baseline_progress), 3),
+            "calibrated": bool(frame.calibrated),
+            "overrange": bool(self.overrange),
+            "f_hz": [round(float(f)) for f in f_out],
+            "p_dbm": _round_list(r_out[0], 1),
+            "ref_dbm": _round_list(r_out[1], 1) if has_ref else None,
+            "band_hz": band,
+            "kind": None if measured is None else measured.kind,
+            "excess_db": None
+            if measured is None or measured.excess_db is None
+            else round(float(measured.excess_db), 1),
+        }
+
+    def _status_line(self, msg: RsaMsg) -> None:
+        if self.detector.state == "baseline":
+            elapsed = self.detector.baseline_progress * self.args.baseline
+            status: Any = ("baseline", int(elapsed + _EPS_T))
+            text = f"Référence : {status[1]}/{_fr(self.args.baseline, 0)} s"
+        elif msg.detected and msg.f_center_hz is not None:
+            status = "drone"
+            rng = "?" if msg.range_m is None else f"{msg.range_m:.0f}"
+            text = (
+                f"DRONE {_fr(msg.f_center_hz / 1e6)} MHz, {_fr((msg.bw_hz or 0.0) / 1e6)} MHz, "
+                f"{_fr(msg.p_dbm or 0.0)} dBm, ≈ {rng} m"
+            )
+        elif msg.detected:
+            return  # release delay without measurements: keep the previous line
+        else:
+            status = "ras"
+            text = "RAS"
+        if status != self.status:
+            self.status = status
+            self.log(text)
+
+    def close(self) -> None:
+        if self.recorder is not None:
+            try:
+                self.recorder.close()
+                self.log(f"Spectres enregistrés : {self.args.record}")
+            except (OSError, ValueError) as exc:
+                self.log(f"Attention : enregistrement {self.args.record} non écrit : {exc}")
+            self.recorder = None
+
+
+# --------------------------------------------------------------------------- sources
+
+
+def _make_rsa_device(args: argparse.Namespace) -> Any:
+    from pf.spectrum.rsa import FakeRsaDevice, TekRsaDevice
+
+    if args.fake_rsa:
+        from pf.cli.rsa_check import FAKE_EMITTERS
+
+        return FakeRsaDevice(FAKE_EMITTERS, seed=args.seed)
+    return TekRsaDevice(args.rsa_lib_dir)
+
+
+def _sim_frames(
+    args: argparse.Namespace, clock: Callable[[], float], sleep: Callable[[float], None]
+) -> Iterator[tuple[SpectrumFrame, bool]]:
+    """Sim frames as (frame, send). Realtime pacing is done here, on Unix frame time.
+
+    With a past `--t0` (synchronised demo), frames already elapsed are fed to the detector
+    as fast as possible but not sent, like pf-sim skips elapsed events.
+    """
+    from pf.spectrum.sim import SimSource
+
+    t0 = clock() if args.t0 is None else args.t0
+    src = SimSource(SCENARIOS[args.scenario], seed=args.seed, realtime=False, t0=t0)
+    try:
+        for frame in src.frames():
+            if args.no_realtime:
+                yield frame, True
+                continue
+            now = clock()
+            if frame.t > now:
+                sleep(frame.t - now)
+                yield frame, True
+            else:
+                yield frame, frame.t >= now - LATE_TOLERANCE_S
+    finally:
+        src.close()
+
+
+# --------------------------------------------------------------------------- run
+
+
+def _stderr(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def run(
+    args: argparse.Namespace,
+    sink: list | None = None,
+    telemetry_sink: list | None = None,
+    *,
+    clock: Callable[[], float] = time.time,
+    sleep: Callable[[float], None] = time.sleep,
+    device_factory: Callable[[], Any] | None = None,
+    log: Callable[[str], None] | None = None,
+) -> int:
+    """Run pf-detect. Returns the exit code (0 ok, 2 source failure).
+
+    With `sink` (a list), `RsaMsg` objects are appended instead of sent over UDP; telemetry
+    dicts go to `telemetry_sink` if given, else are dropped (never UDP when `sink` is set).
+    `device_factory` builds a new RSA device for each (re)connection (tests); `sleep` is used
+    for the 2 s reconnection wait and the sim realtime pacing.
+    """
+    if log is None:
+        log = _stderr
+
+    contract = telemetry = None
+    if sink is None:
+        contract = UdpSender(args.host, args.port)
+        emit_msg: Callable[[RsaMsg], None] = contract.send
+    else:
+        emit_msg = sink.append
+    emit_tel: Callable[[dict], None] | None
+    if telemetry_sink is not None:
+        emit_tel = telemetry_sink.append
+    elif sink is None:
+        telemetry = UdpSender(args.host, args.telemetry_port)
+        emit_tel = telemetry.send_raw
+    else:
+        emit_tel = None
+
+    pipe: Pipeline | None = None
+    try:
+        pipe = Pipeline(args, emit_msg, emit_tel, log, clock)
+        if args.source == "rsa":
+            return _run_rsa(args, pipe, sleep, device_factory, log)
+        return _run_simple(args, pipe, clock, sleep, log)
+    except SourceError as exc:
+        log(f"ÉCHEC : {exc}")
+        return 2
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        if pipe is not None:
+            pipe.close()
+        for s in (contract, telemetry):
+            if s is not None:
+                s.close()
+
+
+def _feed(pipe: Pipeline, frames: Iterator[tuple[SpectrumFrame, bool]], bands: Bands) -> bool:
+    """Push frames until exhausted or --max-seconds. Returns True if stopped by --max-seconds."""
+    cache: dict = {}
+    for frame, send in frames:
+        if bands != BANDS_HZ and pipe.backend in ("sim", "replay"):
+            frame = _restrict(frame, bands, cache)
+        if pipe.expired(float(frame.t)):
+            return True
+        pipe.push(frame, send=send)
+    return False
+
+
+def _run_simple(
+    args: argparse.Namespace,
+    pipe: Pipeline,
+    clock: Callable[[], float],
+    sleep: Callable[[float], None],
+    log: Callable[[str], None],
+) -> int:
+    bands: Bands = tuple(args.bands)
+    if args.source == "sim":
+        pipe.set_source("sim", {"scenario": args.scenario, "seed": args.seed})
+        _feed(pipe, _sim_frames(args, clock, sleep), bands)
+        return 0
+
+    if args.source == "replay":
+        from pf.spectrum.replay import ReplaySource
+
+        if args.replay_file is None:
+            raise SourceError("--source replay demande --replay-file FICHIER.npz")
+        try:
+            src: Any = ReplaySource(args.replay_file, realtime=not args.no_realtime)
+        except (OSError, ValueError, KeyError) as exc:
+            raise SourceError(f"enregistrement illisible {args.replay_file} : {exc}") from exc
+        meta = {k: v for k, v in src.meta.items() if k not in ("bin_hz", "rbw_hz", "calibrated")}
+        meta["recorded_backend"] = meta.pop("backend", "unknown")
+        pipe.set_source("replay", meta)
+        try:
+            _feed(pipe, ((f, True) for f in src.frames()), bands)
+        finally:
+            src.close()
+        return 0
+
+    # hackrf
+    from pf.spectrum.hackrf import HackrfError, HackrfSweepSource
+
+    src = HackrfSweepSource(bands_hz=bands)
+    pipe.set_source("hackrf", src.meta)
+    try:
+        _feed(pipe, ((f, True) for f in src.frames()), bands)
+    except HackrfError as exc:
+        raise SourceError(str(exc)) from exc
+    finally:
+        src.close()
+    return 0
+
+
+def _run_rsa(
+    args: argparse.Namespace,
+    pipe: Pipeline,
+    sleep: Callable[[float], None],
+    device_factory: Callable[[], Any] | None,
+    log: Callable[[str], None],
+) -> int:
+    from pf.spectrum.rsa import RsaError, RsaSource
+
+    factory = device_factory if device_factory is not None else (lambda: _make_rsa_device(args))
+    failures = 0
+    while True:
+        source: Any = None
+        try:
+            source = RsaSource(factory(), bands_hz=tuple(args.bands), ref_level_dbm=args.ref_level)
+            info = ", ".join(f"{k}={v}" for k, v in source.info.items())
+            log(f"RSA connecté : {info}")
+            pipe.set_source("rsa", {"ref_level_dbm": args.ref_level, "fake": bool(args.fake_rsa)})
+            for frame in source.frames():
+                failures = 0
+                if pipe.expired(float(frame.t)):
+                    return 0
+                pipe.push(frame)
+            return 0
+        except RsaError as exc:
+            failures += 1
+            log(f"Erreur RSA : {exc}")
+            if failures > RECONNECT_ATTEMPTS:
+                log(
+                    f"ÉCHEC : RSA injoignable après {RECONNECT_ATTEMPTS} tentatives. "
+                    "Vérifier le câble USB et lancer pf-rsa-check (runbook §10.2)."
+                )
+                return 2
+            log(f"Reconnexion dans {RECONNECT_WAIT_S:.0f} s (tentative {failures}/{RECONNECT_ATTEMPTS})…")
+            sleep(RECONNECT_WAIT_S)
+        finally:
+            if source is not None:
+                with contextlib.suppress(Exception):
+                    source.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.baseline <= 0 and args.ref is None:
+        print("ÉCHEC : --baseline doit être > 0 (ou donner --ref)", file=sys.stderr)
+        return 2
+    return run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
