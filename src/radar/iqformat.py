@@ -22,6 +22,7 @@ def complex_to_cu8(x) -> np.ndarray:
     out = np.empty(2 * x.size, dtype=np.float64)
     out[0::2] = x.real.ravel()
     out[1::2] = x.imag.ravel()
+    out[np.isnan(out)] = 0.0  # NaN -> mid-scale (casting NaN warns and gives 0, i.e. "clipped")
     return np.clip(np.round(out * 127.5 + 127.5), 0, 255).astype(np.uint8)
 
 
@@ -31,6 +32,7 @@ def complex_to_cs8(x, scale: float) -> np.ndarray:
     out = np.empty(2 * x.size, dtype=np.float64)
     out[0::2] = x.real.ravel()
     out[1::2] = x.imag.ravel()
+    out[np.isnan(out)] = 0.0
     return np.clip(np.round(out * scale), -127, 127).astype(np.int8)
 
 

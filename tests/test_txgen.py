@@ -117,3 +117,18 @@ def test_main_txgen_bad_offset(tmp_path, capsys, monkeypatch):
     rc = txgen.main(["--out", str(tmp_path / "f.cs8"), "--tones", "869.8505e6", "--profile", "cw"])
     assert rc == 1
     assert not (tmp_path / "f.cs8").exists()
+
+
+def test_empty_offsets_rejected():
+    """#19: an empty tone list used to return 131072."""
+    with pytest.raises(ValueError):
+        txgen.tx_buffer_length([], 2_000_000)
+    with pytest.raises(ValueError):
+        txgen.make_tone_buffer([], 2_000_000)
+
+
+@pytest.mark.parametrize("amp", [0, -10])
+def test_non_positive_amplitude_rejected(amp):
+    """#19: amplitude ≤ 0 used to give a silent or sign-inverted buffer."""
+    with pytest.raises(ValueError):
+        txgen.make_tone_buffer([50_000.0], 2_000_000, amplitude=amp)

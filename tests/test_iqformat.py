@@ -40,3 +40,19 @@ def test_cs8():
 def test_clip_fraction():
     assert clip_fraction(bytes([0, 255, 10, 20])) == 0.5
     assert clip_fraction(np.array([], dtype=np.uint8)) == 0.0
+
+
+def test_nan_converted_without_warning():
+    """#21: NaN used to emit a RuntimeWarning and become 0 (counted as clipped in cu8)."""
+    import warnings
+
+    x = np.array([complex(float("nan"), 0.0), complex(0.5, float("nan"))])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        u = complex_to_cu8(x)
+        s = complex_to_cs8(x, 100.0)
+        big = complex_to_cu8(np.array([complex(float("inf"), -float("inf"))]))
+    assert u[0] in (127, 128) and u[3] in (127, 128)
+    assert clip_fraction(u) == 0.0
+    assert s.tolist() == [0, 0, 50, 0]
+    assert big.tolist() == [255, 0]

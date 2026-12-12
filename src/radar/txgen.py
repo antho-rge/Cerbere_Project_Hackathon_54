@@ -32,6 +32,8 @@ def _integer_offsets(offsets_hz: Sequence[float]) -> list[int]:
 def tx_buffer_length(offsets_hz: Sequence[float], fs: int) -> int:
     """Smallest N = 131072·m (1 ≤ m ≤ 125) such that N·o_k/fs is an integer for every tone."""
     offsets = _integer_offsets(offsets_hz)
+    if not offsets:
+        raise ValueError("au moins un ton est requis")
     fs = int(fs)
     if fs <= 0:
         raise ValueError(f"fréquence d'échantillonnage invalide : {fs}")
@@ -57,6 +59,8 @@ def make_tone_buffer(offsets_hz: Sequence[float], fs: int, amplitude: int | None
     fs = int(fs)
     n = tx_buffer_length(offsets, fs)
     amp = default_amplitude(len(offsets)) if amplitude is None else int(amplitude)
+    if amp <= 0:
+        raise ValueError(f"amplitude {amp} : doit être > 0")
     if amp * len(offsets) > 127:
         raise ValueError(f"amplitude {amp} × {len(offsets)} tons > 127 : écrêtage")
     idx = np.arange(n, dtype=np.int64)
