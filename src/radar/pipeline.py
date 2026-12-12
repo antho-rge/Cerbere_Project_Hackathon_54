@@ -354,26 +354,11 @@ def _close_each(objs) -> None:
 
 # ---- radar run ------------------------------------------------------------------------
 
-def _import_sources():
-    try:
-        from radar import sources
-    except ModuleNotFoundError as e:
-        if e.name in ("radar.sources",):
-            return None
-        raise
-    return sources
-
-
 def main(argv: list[str] | None = None) -> int:
-    sources = _import_sources()
+    from radar import sources  # lazy: keeps `radar replay` of .npz independent of L6
+
     p = argparse.ArgumentParser(prog="radar run", description="chaîne temps réel : réception, traitement, sortie UDP")
-    if sources is not None:
-        sources.add_source_args(p)
-    else:
-        p.add_argument("--source", choices=("rtl", "sim", "file"), default="rtl")
-        p.add_argument("--scenario", default="approach")
-        p.add_argument("--file", default=None)
-        p.add_argument("--seed", type=int, default=0)
+    sources.add_source_args(p)
     rt = p.add_mutually_exclusive_group()
     rt.add_argument("--realtime", dest="realtime", action="store_true", default=None,
                     help="cadence la source sim/file au temps réel (défaut : oui pour sim, non pour file)")
@@ -392,9 +377,6 @@ def main(argv: list[str] | None = None) -> int:
         cfg.validate()
     except ValueError as e:
         print(f"radar run : {e}", file=sys.stderr)
-        return 2
-    if sources is None:
-        print("radar run : module radar.sources absent (lot L6 pas encore intégré)", file=sys.stderr)
         return 2
 
     tx = source = recorder = udp = None
@@ -486,12 +468,10 @@ def main_replay(argv: list[str] | None = None) -> int:
         udp = UdpSink(cfg, mirrors=args.mirror)
         sinks: list[Sink] = [udp, ConsoleSink(quiet=args.quiet)]
         if path.suffix == ".cu8":
-            sources = _import_sources()
-            if sources is None:
-                print("radar replay : module radar.sources absent (lot L6 pas encore intégré)", file=sys.stderr)
-                return 2
+            from radar.sources import FileSource
+
             try:
-                source = sources.FileSource(path, realtime=args.realtime)
+                source = FileSource(path, realtime=args.realtime)
             except (RuntimeError, OSError) as e:
                 print(f"radar replay : {e}", file=sys.stderr)
                 return 1
