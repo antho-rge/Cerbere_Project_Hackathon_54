@@ -1,11 +1,11 @@
 # NOTES — passive-fusion
 
-## État au réveil (L12, résumé)
+## État au réveil (résumé, mis à jour à 07:20 par l'orchestrateur — voir aussi `MORNING.md`)
 
-- **Première commande** : `bash scripts/demo_sim.sh` puis http://localhost:8000 (histoire du §1 en 130 s, vérifiée en vrai sur ports 5205/5206/8205). Puis `docs/RUNBOOK.md`.
-- **Marche (sur mocks)** : contrat, `pf-sim`, fusion Kalman + recalage P0, tableau de bord, détecteur, `pf-detect` (sim/rsa/hackrf/replay), calibration (`pf-calibrate`), `pf-rsa-check`, `pf-replay`, scripts `demo_sim.sh` / `run_live.sh` / `demo_tmux.sh`. `uv run pytest` vert.
-- **Manque / jamais exécuté** : RSA306B réel (`TekRsaDevice` écrit d'après le source du wrapper), `hackrf_sweep` réel, radar réel, seuils sur vrai Wi-Fi, P0/n réels. Bonus §9.4 : voir `git log`.
-- **A dévié** : critère L11 (c) évalué graines regroupées ; σ passif ×2 et σ P0 5 dB dans la fusion ; démo sim avec `--baseline 8` (le drone s'allume à 10 s). Détail ci-dessous.
+- **Première commande** : `uv sync --extra rsa && bash scripts/demo_sim.sh` puis http://localhost:8000 (histoire du §1 en 130 s). Démo avec le vrai simulateur radar : `bash scripts/demo_full.sh`. Puis `docs/RUNBOOK.md`.
+- **Marche (sur mocks)** : tout le §9 (L0–L12) et les bonus B1–B6 (panneau calibration, chute d'eau, verrouillage de bande RSA, `pf-report`, alerte, multi-émetteurs) ; compatibilité vérifiée avec `radar fake` (0 écart de contrat) ; correctifs de deux revues adversariales. `uv run pytest` vert (~30 s).
+- **Manque / jamais exécuté** : RSA306B réel (`TekRsaDevice` écrit d'après le source du wrapper), `hackrf_sweep` réel, radar réel, seuils sur vrai Wi-Fi, P0/n réels.
+- **A dévié** : plancher anti-Wi-Fi du détecteur ; critère L11 (c) évalué graines regroupées ; σ passif ×2 et σ P0 5 dB dans la fusion ; contrainte |v| ≤ v_min quand le radar perd la cible dans sa portée (F1/G1) ; démos sim avec `--baseline 8`. Détail ci-dessous et dans `docs/DECISIONS.md`.
 
 ## Écarts à la spec
 
