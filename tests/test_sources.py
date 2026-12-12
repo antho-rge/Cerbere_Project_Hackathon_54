@@ -400,3 +400,27 @@ def test_close_all_reaches_recorder_after_stuck_source(cfg, capsys):
 
     _close_all(None, src, Rec(), None)
     assert closed == ["recorder"]
+
+
+@pytest.fixture
+def freezing_rtl(monkeypatch, tmp_path):
+    """rtl_sdr that streams 4 800 samples then freezes (USB stall mid-stream, stdout still open)."""
+    b = tmp_path / "rtl_sdr_freeze"
+    b.write_text('#!/bin/sh\necho "Found 1 device(s):" >&2\nhead -c 9600 /dev/zero\nexec sleep 60\n')
+    b.chmod(0o755)
+    monkeypatch.setenv("RADAR_RTL_SDR_BIN", str(b))
+    return b
+
+
+def test_rtl_source_read_timeout_mid_stream(cfg, freezing_rtl):
+    """Review F11.2: once samples have flowed, the short read_timeout_s applies (not start_timeout_s)."""
+    src = RtlSdrSource(cfg, settle_s=0.0, read_timeout_s=0.5, start_timeout_s=30.0)
+    try:
+        assert len(src.read(2400)) == 2400
+        assert len(src.read(2400)) == 2400
+        t = time.monotonic()
+        with pytest.raises(RuntimeError, match=r"depuis 0\.5 s.*USB"):
+            src.read(2400)
+        assert time.monotonic() - t < 3.0  # far below start_timeout_s
+    finally:
+        src.close()

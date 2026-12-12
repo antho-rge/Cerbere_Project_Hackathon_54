@@ -108,11 +108,28 @@ def test_six_seconds_gives_43_frames_at_128ms(cfg):
 
 
 def test_default_t0_is_arrival_minus_block_duration(cfg):
+    """t0 = arrival time of the first block - its duration (0.1 s). Review #25.1/F11: the old
+    ±0.5 s window was wider than the test itself; the first block now arrives after a 0.3 s
+    delay, measured, and t0 must match it to 20 ms (an off-by-one block would be 100 ms off)."""
+
+    class Slow(FakeSource):
+        arrival: float | None = None
+
+        def read(self, n):
+            if self.arrival is None:
+                time.sleep(0.3)
+                x = super().read(n)
+                self.arrival = time.time()
+                return x
+            return super().read(n)
+
     dets = Collect()
+    src = Slow(cfg, 1.0)
     before = time.time()
-    run_pipeline(cfg, FakeSource(cfg, 1.0), [dets])
-    # first frame centre = t0 + 0.256 s, t0 ≈ (arrival of first block) - 0.1 s
-    assert before - 0.1 - 0.5 < dets[0].t - 0.256 < time.time()
+    run_pipeline(cfg, src, [dets])
+    t0 = dets[0].t - 0.256  # first frame centre = t0 + frame_len/2
+    assert t0 == pytest.approx(src.arrival - 0.1, abs=0.02)
+    assert t0 > before + 0.3 - 0.1 - 0.02  # not the call time
 
 
 def test_max_seconds(cfg):
@@ -743,3 +760,42 @@ def test_cli_run_bad_confirm_is_usage_error(capsys):
         main(["--source", "sim", "--confirm", "3-5"])
     assert e.value.code == 2
     assert "format M/N attendu" in capsys.readouterr().err
+
+
+def test_replay_slow_confirm_real_detections_and_discontinuity(cfg, tmp_path, monkeypatch):
+    """Review F11.1: replay_slow(confirm=...) on real detections. Contiguous: only the first raw
+    detections wait for confirmation. Across a gap (a missing file), the history restarts: the
+    first two detections after the gap are unconfirmed although the target was seen just before."""
+    import radar.recorder as recorder_mod
+
+    monkeypatch.setattr(recorder_mod, "SLOW_FILE_SECONDS", 2.5)
+    rec = Recorder(cfg, tmp_path)
+    run_pipeline(cfg, FakeSource(cfg, 10.0, r0=60.0), [], recorder=rec, t0=100.0)  # 60 -> 10 m
+    rec.close()
+    recs = load_slow(sorted(rec.path.glob("slow_*.npz")))
+    assert [r["index0"] for r in recs] == [0, 2500, 5000, 7500]
+
+    raw, conf = Collect(), Collect()
+    replay_slow(cfg, recs, [raw])
+    st = replay_slow(cfg, recs, [conf], confirm=(3, 5))
+    assert len(raw) == len(conf) and sum(d.detected for d in raw) >= 50
+    assert st["unconfirmed"] == sum(d.reason == "unconfirmed" for d in conf)
+    assert st["detections"] == sum(d.detected for d in conf) == sum(d.detected for d in raw) - st["unconfirmed"]
+    first = [i for i, d in enumerate(raw) if d.detected][:3]
+    assert [conf[i].reason for i in first[:2]] == ["unconfirmed", "unconfirmed"]
+    assert conf[first[2]].detected
+    assert all(r.detected for c, r in zip(conf, raw) if c.detected)  # never adds a detection
+    later = [c for c, r in zip(conf[first[2]:], raw[first[2]:]) if r.detected]
+    assert sum(c.detected for c in later) >= 0.9 * len(later)
+
+    gap = [recs[0], recs[1], recs[3]]  # 5000..7500 missing
+    raw, conf = Collect(), Collect()
+    replay_slow(cfg, gap, [raw])
+    replay_slow(cfg, gap, [conf], confirm=(3, 5))
+    t_gap = 100.0 + 7.5
+    before = [d for d in raw if d.t < t_gap]
+    assert before[-3:] and all(d.detected for d in before[-3:])  # seen right before the gap
+    after = [(r, c) for r, c in zip(raw, conf) if r.t > t_gap and r.detected]
+    assert len(after) >= 3
+    assert [c.reason for _, c in after[:2]] == ["unconfirmed", "unconfirmed"]
+    assert all(c.detected for _, c in after[2:])
