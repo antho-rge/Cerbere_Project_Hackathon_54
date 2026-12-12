@@ -17,3 +17,7 @@ def free_udp_port() -> int:
 @pytest.fixture
 def rng() -> np.random.Generator:
     return np.random.default_rng(0)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "integration: needs the radar chain repository (../radar or PF_RADAR_DIR)")
