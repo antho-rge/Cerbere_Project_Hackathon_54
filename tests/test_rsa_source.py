@@ -163,7 +163,13 @@ def test_tek_lib_dir_from_env(tmp_path, monkeypatch):
         TekRsaDevice()
 
 
-def _fake_rsa_api(ready_after: int = 0, status: int = 0, fail_connect: bool = False):
+def _fake_rsa_api(
+    ready_after: int = 0,
+    status: int = 0,
+    fail_connect: bool = False,
+    settings: dict | None = None,
+    raise_on: frozenset[str] = frozenset(),
+):
     """A stand-in `rsa_api` module recording calls, to check the §7.8.1 sequence."""
     mod = types.ModuleType("rsa_api")
     calls: list[tuple] = []
@@ -179,6 +185,8 @@ def _fake_rsa_api(ready_after: int = 0, status: int = 0, fail_connect: bool = Fa
         def __getattr__(self, name):
             def f(*a):
                 calls.append((name, *a))
+                if name in raise_on:
+                    raise RSAError(f"{name} failed")
 
             return f
 
@@ -191,7 +199,7 @@ def _fake_rsa_api(ready_after: int = 0, status: int = 0, fail_connect: bool = Fa
             return {"nomenclature": "RSA306B", "serialNum": "B0123", "apiVersion": "1.0.0014", "fwVersion": "x"}
 
         def SPECTRUM_GetSettings(self):
-            return {"actualFreqStepSize": 50e3, "actualRBW": 101e3}
+            return settings if settings is not None else {"actualFreqStepSize": 50e3, "actualRBW": 101e3}
 
         def SPECTRUM_WaitForTraceReady(self, timeout_msec):
             calls.append(("SPECTRUM_WaitForTraceReady", timeout_msec))
@@ -320,3 +328,57 @@ def test_non_finite_trace_points_give_finite_frame():
     assert np.all(np.isfinite(fr.power_dbm))
     # a bin with one bad point keeps the level of its valid points
     assert float(fr.power_dbm[2]) == pytest.approx(-105.0, abs=0.01)
+
+
+def test_tek_uses_effective_trace_length(fake_libdir, monkeypatch):
+    """Review #6: the device may adjust traceLength; acquire must use the effective one."""
+    settings = {"actualFreqStepSize": 40e3, "actualRBW": 100e3, "traceLength": 1001}
+    mod, calls = _fake_rsa_api(settings=settings)
+    monkeypatch.setitem(sys.modules, "rsa_api", mod)
+    src = RsaSource(TekRsaDevice(lib_dir=fake_libdir))  # requests 801 points
+    fr = src.sweep()
+    assert ("SPECTRUM_GetTrace", "Trace1", 1001) in calls
+    assert fr.power_dbm.shape == (1200,) and fr.bin_hz == pytest.approx(200e3)
+    assert np.allclose(np.diff(fr.freqs_hz)[np.diff(fr.freqs_hz) < 1e9], 200e3)
+
+
+def test_tek_close_disconnects_even_if_stop_fails(fake_libdir, monkeypatch):
+    mod, calls = _fake_rsa_api(raise_on=frozenset({"DEVICE_Stop"}))
+    monkeypatch.setitem(sys.modules, "rsa_api", mod)
+    dev = TekRsaDevice(lib_dir=fake_libdir)
+    dev.connect()
+    dev.close()
+    assert [c[0] for c in calls[-2:]] == ["DEVICE_Stop", "DEVICE_Disconnect"]
+
+
+def test_tek_connect_disconnects_if_preset_fails(fake_libdir, monkeypatch):
+    mod, calls = _fake_rsa_api(raise_on=frozenset({"CONFIG_Preset"}))
+    monkeypatch.setitem(sys.modules, "rsa_api", mod)
+    dev = TekRsaDevice(lib_dir=fake_libdir)
+    with pytest.raises(RsaError, match="CONFIG_Preset"):
+        dev.connect()
+    assert "DEVICE_Disconnect" in [c[0] for c in calls]
+    with pytest.raises(RsaError, match="non connecté"):
+        dev.acquire(2.42e9)
+
+
+def test_source_closes_device_if_configure_fails(fake_libdir, monkeypatch):
+    mod, calls = _fake_rsa_api(raise_on=frozenset({"SPECTRUM_SetSettings"}))
+    monkeypatch.setitem(sys.modules, "rsa_api", mod)
+    with pytest.raises(RsaError, match="configure"):
+        RsaSource(TekRsaDevice(lib_dir=fake_libdir))
+    assert "DEVICE_Disconnect" in [c[0] for c in calls]
+
+
+def test_source_closes_device_if_grid_validation_fails():
+    class Dev(FakeRsaDevice):
+        closed = 0
+
+        def close(self):
+            self.closed += 1
+            super().close()
+
+    dev = Dev()
+    with pytest.raises(RsaError, match="bin_hz"):
+        RsaSource(dev, bin_hz=100e6)
+    assert dev.closed == 1

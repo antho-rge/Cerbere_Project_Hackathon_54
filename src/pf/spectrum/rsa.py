@@ -10,7 +10,8 @@ device or the proprietary library:
 
 Optional device attributes read by `RsaSource` after `configure()` (not part of the
 §7.8 signatures, they default to the requested values when absent):
-`actual_rbw_hz` (frame `rbw_hz`) and `actual_step_hz` (spacing of trace points).
+`actual_rbw_hz` (frame `rbw_hz`), `actual_step_hz` (spacing of trace points) and
+`actual_trace_points` (number of points per trace).
 """
 
 from __future__ import annotations
@@ -95,6 +96,7 @@ class FakeRsaDevice:
         self.successes = 0
         self.actual_rbw_hz: float | None = None
         self.actual_step_hz: float | None = None
+        self.actual_trace_points: int | None = None
 
     def connect(self) -> dict:
         self._connected = True
@@ -108,6 +110,7 @@ class FakeRsaDevice:
         self._settings = {"span": span_hz, "rbw": rbw_hz, "n": trace_points, "ref": ref_level_dbm}
         self.actual_rbw_hz = rbw_hz
         self.actual_step_hz = span_hz / (trace_points - 1)
+        self.actual_trace_points = trace_points
 
     def acquire(self, center_hz: float) -> tuple[np.ndarray, bool]:
         if self._settings is None:
@@ -148,10 +151,10 @@ class TekRsaDevice:
         self.lib_dir = Path(lib_dir) if lib_dir is not None else default_lib_dir()
         check_libs(self.lib_dir)
         self._rsa: Any = None
-        self._rsa_error: type[BaseException] = Exception
         self._trace_points = 0
         self.actual_rbw_hz: float | None = None
         self.actual_step_hz: float | None = None
+        self.actual_trace_points: int | None = None
 
     def connect(self) -> dict:
         check_libs(self.lib_dir)
@@ -162,7 +165,6 @@ class TekRsaDevice:
                 "module Python rsa_api absent : lancer `uv sync --extra rsa` (paquet tekrsa-api-wrap) ; "
                 + RUNBOOK_HINT
             ) from e
-        self._rsa_error = rsa_api.RSAError
         try:
             rsa = rsa_api.RSA(so_dir=str(self.lib_dir) + "/")
         except OSError as e:
@@ -179,8 +181,12 @@ class TekRsaDevice:
             ) from e
         self._rsa = rsa
         info: dict[str, Any] = {}
-        with _wrap("CONFIG_Preset", self._rsa_error):
-            rsa.CONFIG_Preset()
+        try:
+            with _wrap("CONFIG_Preset"):
+                rsa.CONFIG_Preset()
+        except BaseException:
+            self.close()  # release the USB session, or the next connect attempt fails
+            raise
         try:
             raw = rsa.DEVICE_GetInfo()
             info = {
@@ -195,19 +201,23 @@ class TekRsaDevice:
 
     def configure(self, *, span_hz: float, rbw_hz: float, trace_points: int, ref_level_dbm: float) -> None:
         rsa = self._require()
-        with _wrap("configure", self._rsa_error):
+        with _wrap("configure"):
             rsa.CONFIG_SetReferenceLevel(ref_level_dbm)
             rsa.SPECTRUM_SetEnable(True)
             rsa.SPECTRUM_SetSettings(span_hz, rbw_hz, False, rbw_hz, trace_points, "Kaiser", "dBm")
             rsa.SPECTRUM_SetTraceType("Trace1", True, "AverageVRMS")
             settings = rsa.SPECTRUM_GetSettings()
-        self._trace_points = int(trace_points)
-        self.actual_step_hz = float(settings.get("actualFreqStepSize") or span_hz / (trace_points - 1))
+        # The device may adjust the trace length: use the effective one (§7.8.1).
+        self._trace_points = int(settings.get("traceLength") or trace_points)
+        if self._trace_points < 2:
+            raise RsaError(f"traceLength effectif invalide : {self._trace_points}")
+        self.actual_trace_points = self._trace_points
+        self.actual_step_hz = float(settings.get("actualFreqStepSize") or span_hz / (self._trace_points - 1))
         self.actual_rbw_hz = float(settings.get("actualRBW") or rbw_hz)
 
     def acquire(self, center_hz: float) -> tuple[np.ndarray, bool]:
         rsa = self._require()
-        with _wrap("acquire", self._rsa_error):
+        with _wrap("acquire"):
             rsa.DEVICE_Stop()
             rsa.CONFIG_SetCenterFreq(center_hz)
             rsa.DEVICE_Run()
@@ -226,8 +236,10 @@ class TekRsaDevice:
         rsa, self._rsa = self._rsa, None
         if rsa is None:
             return
-        with contextlib.suppress(Exception):  # best effort on shutdown
+        # Best effort on shutdown; a failing Stop must not skip Disconnect (USB session lock).
+        with contextlib.suppress(Exception):
             rsa.DEVICE_Stop()
+        with contextlib.suppress(Exception):
             rsa.DEVICE_Disconnect()
 
     def _require(self) -> Any:
@@ -239,9 +251,8 @@ class TekRsaDevice:
 class _wrap:
     """Turn wrapper exceptions into `RsaError` naming the step."""
 
-    def __init__(self, step: str, err_type: type[BaseException]) -> None:
+    def __init__(self, step: str) -> None:
         self.step = step
-        self.err_type = err_type
 
     def __enter__(self) -> None:
         return None
@@ -293,10 +304,22 @@ class RsaSource:
         self.trace_points = int(trace_points)
         self.ref_level_dbm = float(ref_level_dbm)
         self.plan: tuple[float, ...] = segment_plan(self.bands_hz, self.span_hz)
+        self._closed = True
         self.info = device.connect()
+        try:
+            self._setup(rbw_hz, bin_hz)
+        except BaseException:
+            with contextlib.suppress(Exception):
+                device.close()  # never leave the device (USB session) open on a failed init
+            raise
+        self._closed = False
+
+    def _setup(self, rbw_hz: float, bin_hz: float) -> None:
+        device = self.device
         device.configure(
-            span_hz=self.span_hz, rbw_hz=rbw_hz, trace_points=self.trace_points, ref_level_dbm=ref_level_dbm
+            span_hz=self.span_hz, rbw_hz=rbw_hz, trace_points=self.trace_points, ref_level_dbm=self.ref_level_dbm
         )
+        self.trace_points = int(getattr(device, "actual_trace_points", None) or self.trace_points)
         self.rbw_hz = float(getattr(device, "actual_rbw_hz", None) or rbw_hz)
         self.step_hz = float(getattr(device, "actual_step_hz", None) or self.span_hz / (self.trace_points - 1))
         self.per_bin = max(1, round(bin_hz / self.step_hz))
@@ -319,7 +342,6 @@ class RsaSource:
         self.freqs_hz = freqs[keep][order].astype(np.float64)
         if self.freqs_hz.size == 0:
             raise RsaError("aucune case dans les bandes demandées")
-        self._closed = False
 
     def sweep(self) -> SpectrumFrame:
         """Acquire every segment once and return one frame."""
