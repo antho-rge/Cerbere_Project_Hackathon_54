@@ -35,6 +35,16 @@ Autres vérifications de bout en bout (dans les tests) :
   `radar listen --validate` (le test refait la même chose sur un port éphémère) ;
 - `scripts/radar --help` et `scripts/radar run --help` sans uv.
 
+## Compatibilité
+
+| Environnement | `pytest -q` (tout le dépôt, lents compris) |
+|---|---|
+| Python 3.12, numpy 2.x (`.venv` par défaut) | 260 passés, 2 min 00 |
+| Python 3.11, numpy 2.4.6 (`UV_PROJECT_ENVIRONMENT=.venv311 uv run --python 3.11 pytest -q`) | 260 passés, 2 min 20 |
+| Python 3.11, numpy 1.24.4 (`… --with 'numpy==1.24.*'`) | 260 passés, 2 min 16 |
+
+`.python-version` fixe 3.12 : un venv séparé (`.venv311`) évite d'écraser `.venv`.
+
 ## Charge de calcul (indicateur pour la Pi)
 
 PC de développement (x86, 16 cœurs, très chargé par les autres workers pendant la mesure) :
