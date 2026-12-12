@@ -36,11 +36,12 @@ def _rnd(x: Any, ndigits: int) -> float:
 
 
 def detection_to_message(det: Detection) -> dict:
-    """Apply §4 rules: key order, rounding, 0.0 Doppler when not detected, null pairing."""
+    """Apply §4/§5.6 rules: key order, rounding, 0.0 Doppler and null range when not detected,
+    null pairing, no negative range or sigma (published as null: no valid estimate)."""
     detected = bool(det.detected)
     rng = _finite(det.range_m)
     sigma = _finite(det.range_sigma_m)
-    if rng is None or sigma is None:
+    if not detected or rng is None or sigma is None or rng < 0 or sigma < 0:
         range_m = sigma_m = None
     else:
         range_m = round(rng, 2) + 0.0
@@ -116,8 +117,14 @@ def validate(msg: dict) -> None:
         _check_number(msg, "range_sigma_m")
         if s < 0:
             raise ValueError(f"range_sigma_m négatif : {s!r}")
+        if r < 0:
+            raise ValueError(f"range_m négatif : {r!r}")
+        if not msg["detected"]:
+            raise ValueError("range_m et range_sigma_m doivent être null si detected est faux")
     if not msg["detected"] and (msg["doppler_hz"] != 0 or msg["v_radial_mps"] != 0):
         raise ValueError("doppler_hz et v_radial_mps doivent valoir 0.0 si detected est faux")
+    if msg["doppler_hz"] * msg["v_radial_mps"] > 0:
+        raise ValueError("doppler_hz et v_radial_mps doivent être de signes opposés (v = −f_D·λ/2)")
 
 
 class UdpSender:

@@ -230,3 +230,41 @@ def test_udp_sender_never_raises(capsys):
     tx.close()
     tx.send(msg)  # after close: silently ignored
     tx.close()
+
+
+# ---------------------------------------------------------------------------- review fixes (#11)
+
+
+def test_not_detected_never_carries_range():
+    msg = detection_to_message(Detection(1.0, False, 12.0, -2.0, 5.0, 15.0, 2.0))
+    assert msg["range_m"] is None and msg["range_sigma_m"] is None
+    validate(msg)
+
+
+@pytest.mark.parametrize("rng, sig", [(15.0, -1.0), (-3.0, 1.0)])
+def test_negative_sigma_or_range_gives_null(rng, sig):
+    msg = detection_to_message(Detection(1.0, True, 12.0, -2.0, 15.0, rng, sig))
+    assert msg["range_m"] is None and msg["range_sigma_m"] is None
+    validate(msg)
+
+
+def test_validate_rejects_range_when_not_detected():
+    msg = good_msg()
+    msg.update(detected=False, doppler_hz=0.0, v_radial_mps=0.0)
+    assert msg["range_m"] is not None
+    with pytest.raises(ValueError):
+        validate(msg)
+
+
+def test_validate_rejects_negative_range():
+    msg = good_msg()
+    msg["range_m"] = -0.5
+    with pytest.raises(ValueError):
+        validate(msg)
+
+
+def test_validate_rejects_same_sign_doppler_and_speed():
+    msg = good_msg()  # doppler 12.4, v -2.1
+    msg["v_radial_mps"] = 2.1
+    with pytest.raises(ValueError):
+        validate(msg)
