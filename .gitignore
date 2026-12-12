@@ -7,3 +7,7 @@ __pycache__/
 *.iq
 *.cu8
 *.cs8
+runs/
+bundle/
+dist/
+*.npz
