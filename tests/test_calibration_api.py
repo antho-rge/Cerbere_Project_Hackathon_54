@@ -210,3 +210,47 @@ def test_reset_band_and_all(tmp_path):
         assert engine.models_calls[-1] == DEFAULT_MODELS
         g = client.get("/api/calibration").json()
         assert all(e["model"]["source"] == "default" for e in g["bands"].values())
+
+
+# --- review #15.3 ---------------------------------------------------------------------------------------
+
+
+def test_collection_does_not_hold_the_lock_and_second_collection_is_409(tmp_path):
+    app, _, cal = make_app(tmp_path)
+    calibration.add_point(cal, "2g4", calibration.CalPoint(22.4, -50.0, 1.0, 30, 1.0))
+    with TestClient(app) as client:
+        fill(app, [-60.0] * 8)
+        result: dict = {}
+
+        def long_collection():
+            result["r"] = client.post("/api/calibration/point",
+                                      json={"ground_m": 20, "alt_m": 10, "seconds": 1.5, "lookback_s": 5})
+
+        th = threading.Thread(target=long_collection)
+        th.start()
+        time.sleep(0.3)  # the collection is now waiting
+        t0 = time.monotonic()
+        r2 = client.post("/api/calibration/point", json={"ground_m": 30, "alt_m": 10, "seconds": 0.0})
+        assert r2.status_code == 409 and "en cours" in r2.json()["error"]
+        r3 = client.post("/api/calibration/reset", json={"band": "2g4"})  # not blocked by the collection
+        assert r3.status_code == 200
+        assert time.monotonic() - t0 < 0.8
+        th.join()
+    assert result["r"].status_code == 200, result["r"].text
+    data = json.loads(cal.read_text())
+    assert "5g8" in data["bands"] and "2g4" not in data["bands"]
+
+
+# --- review #18 -----------------------------------------------------------------------------------------
+
+
+def test_calibrated_band_equal_to_default_model_is_still_calibrated(tmp_path):
+    app, _, cal = make_app(tmp_path)
+    # one point at 10 m, -52 dBm: P0 = -52 + 20 = -32 dBm, n = 2, sigma = 6 -> exactly the default 5g8 model
+    model = calibration.add_point(cal, "5g8", calibration.CalPoint(10.0, -52.0, 1.0, 30, 1.0))
+    assert model == DEFAULT_MODELS["5g8"]
+    with TestClient(app) as client:
+        g = client.get("/api/calibration").json()
+    assert g["bands"]["5g8"]["model"]["source"] == "calibrated"
+    assert g["bands"]["5g8"]["model"]["fit"] == "p0"
+    assert g["bands"]["2g4"]["model"]["source"] == "default"

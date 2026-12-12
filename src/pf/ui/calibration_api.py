@@ -92,7 +92,11 @@ def calibration_summary(path: Path) -> dict[str, Any]:
         model = models.get(band, DEFAULT_MODELS.get(band))
         if model is None:
             continue
-        calibrated = band in labels and model != DEFAULT_MODELS.get(band)
+        # Calibrated = the file has this band with points or a fit label; a fitted model that happens to equal
+        # the default is still calibrated (review #18). Model comparison only as a fallback (hand-written entry).
+        calibrated = band in labels and (
+            bool(points.get(band)) or labels[band] not in ("", "default") or model != DEFAULT_MODELS.get(band)
+        )
         bands[band] = {
             "model": {
                 **_model_dict(model),
@@ -132,7 +136,8 @@ def make_router(cal_path: Path) -> APIRouter:
     """
     cal_path = Path(cal_path)
     router = APIRouter()
-    lock = asyncio.Lock()
+    lock = asyncio.Lock()  # file write + engine reload only (never held while a collection waits)
+    collecting = {"busy": False}  # one collection at a time; a second one gets 409 at once (review #15.3)
 
     @router.get("/api/calibration")
     async def get_calibration() -> JSONResponse:
@@ -142,16 +147,24 @@ def make_router(cal_path: Path) -> APIRouter:
     async def add_point(req: PointRequest, request: Request) -> JSONResponse:
         if req.ground_m <= 0.0 and req.alt_m <= 0.0:
             return JSONResponse({"error": "distance nulle"}, status_code=400)
-        async with lock:
+        if collecting["busy"]:
+            return JSONResponse(
+                {"error": "une collecte de calibration est déjà en cours", "busy": True}, status_code=409
+            )
+        collecting["busy"] = True  # no await since the check: atomic on the event loop
+        try:
             t_start = time.time() - req.lookback_s
             await asyncio.sleep(req.seconds)
             t_end = time.time()
             recent = list(request.app.state.recent_rsa)
-            window = [(t, m) for t, m in recent if t_start <= t <= t_end]
-            try:
-                band, point = point_from_messages(window, req.ground_m, req.alt_m)
-            except NotEnoughSamples as e:
-                return JSONResponse({"error": str(e), "count": e.count}, status_code=409)
+        finally:
+            collecting["busy"] = False
+        window = [(t, m) for t, m in recent if t_start <= t <= t_end]
+        try:
+            band, point = point_from_messages(window, req.ground_m, req.alt_m)
+        except NotEnoughSamples as e:
+            return JSONResponse({"error": str(e), "count": e.count}, status_code=409)
+        async with lock:
             try:
                 model = calibration.add_point(cal_path, band, point)
             except ValueError as e:
