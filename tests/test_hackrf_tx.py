@@ -1,6 +1,9 @@
 import json
 import os
+import signal
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -122,3 +125,96 @@ def test_cli_dispatch(fake_env, tmp_path):
 
     assert cli.main(["txgen", "--out", str(tmp_path / "x.cs8"), "--profile", "cw"]) == 0
     assert cli.main(["tx", "--profile", "cw", "--file", str(tmp_path / "y.cs8"), "--duration", "0.2"]) == 0
+
+
+# ---- the transmitter never outlives `radar tx` ---------------------------------------------
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _pids_with(marker: str) -> list[int]:
+    """PIDs whose command line contains `marker` (scan of /proc, like `pgrep -f`)."""
+    pids = []
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            cmd = (d / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            continue
+        if marker in cmd and "fake_hackrf_transfer" in cmd:
+            pids.append(int(d.name))
+    return pids
+
+
+def _wait_gone(marker: str, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _pids_with(marker):
+            return True
+        time.sleep(0.05)
+    return not _pids_with(marker)
+
+
+def _start_radar_tx(tmp_path, tone: Path):
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    env.update(RADAR_HACKRF_BIN=str(FAKE), HOME=str(tmp_path))
+    env.pop("FAKE_HACKRF_FAIL", None)
+    proc = subprocess.Popen([sys.executable, "-m", "radar", "tx", "--file", str(tone)], cwd=tmp_path, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    deadline = time.monotonic() + 20
+    line = ""
+    while "émission en cours" not in line and time.monotonic() < deadline:
+        line = proc.stdout.readline()
+        if not line and proc.poll() is not None:
+            break
+    assert "émission en cours" in line, proc.stderr.read()
+    assert _pids_with(str(tone)), "faux hackrf_transfer introuvable"
+    return proc
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc requis")
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
+def test_sigterm_sighup_stop_transmitter(tmp_path, sig):
+    tone = tmp_path / f"tones_{sig.name}_{os.getpid()}.cs8"
+    proc = _start_radar_tx(tmp_path, tone)
+    try:
+        proc.send_signal(sig)
+        assert _wait_gone(str(tone), 3.0), "hackrf_transfer émet encore après le signal"
+        proc.wait(timeout=10)
+        assert proc.returncode == 0, proc.stderr.read()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        for pid in _pids_with(str(tone)):
+            os.kill(pid, signal.SIGKILL)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="prctl/PDEATHSIG Linux")
+def test_sigkill_of_parent_kills_transmitter(tmp_path):
+    tone = tmp_path / f"tones_kill_{os.getpid()}.cs8"
+    proc = _start_radar_tx(tmp_path, tone)
+    try:
+        proc.kill()  # no handler, no atexit: only PR_SET_PDEATHSIG can save us
+        proc.wait(timeout=10)
+        assert _wait_gone(str(tone), 3.0), "hackrf_transfer survit à la mort de radar tx"
+    finally:
+        for pid in _pids_with(str(tone)):
+            os.kill(pid, signal.SIGKILL)
+
+
+def test_atexit_handler_stops_live_transmitters(fake_env, tmp_path):
+    tx = HackrfTx(RadarConfig.from_profile("wide"), path=tmp_path / "t.cs8", startup_wait_s=0.2)
+    tx.start()
+    assert tx.is_alive()
+    hackrf_tx._kill_all_live()
+    assert not tx.is_alive()
+
+
+def test_main_tx_missing_config(fake_env, tmp_path, capsys):
+    rc = hackrf_tx.main(["--config", str(tmp_path / "absent.json"), "--file", str(tmp_path / "t.cs8")])
+    assert rc == 2
+    assert "absent.json" in capsys.readouterr().err
+    assert not fake_env.exists()

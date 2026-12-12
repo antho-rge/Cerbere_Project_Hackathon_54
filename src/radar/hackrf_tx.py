@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import collections
+import os
 import signal
 import subprocess
 import sys
 import threading
 import time
+import weakref
 from pathlib import Path
 
 from radar.config import RadarConfig, add_common_args, config_from_args
@@ -16,6 +19,79 @@ from radar.txgen import build_command, write_tone_file
 
 NO_BOARD_MARKER = "No HackRF boards found"
 NO_BOARD_HELP = "aucun HackRF détecté (« No HackRF boards found ») : vérifier le câble USB et l'alimentation, puis `hackrf_info`"
+RF_WARNING = "émission RF : accord des organisateurs requis"
+
+PR_SET_PDEATHSIG = 1
+
+# Every live transmitter, killed at interpreter exit as a last resort (never leave the HackRF emitting).
+_LIVE: "weakref.WeakSet[HackrfTx]" = weakref.WeakSet()
+
+
+def _kill_all_live() -> None:
+    for tx in list(_LIVE):
+        try:
+            tx.stop(timeout=1.0)
+        except Exception:  # pragma: no cover - best effort at exit
+            pass
+
+
+atexit.register(_kill_all_live)
+
+
+def _child_dies_with_parent(parent_pid: int):
+    """preexec_fn: on Linux, the child receives SIGTERM when its parent dies (prctl PR_SET_PDEATHSIG)."""
+
+    def preexec() -> None:
+        try:
+            import ctypes
+
+            libc = ctypes.CDLL(None, use_errno=True)
+            libc.prctl(PR_SET_PDEATHSIG, int(signal.SIGTERM), 0, 0, 0)
+        except Exception:
+            return
+        if os.getppid() != parent_pid:  # parent already gone before prctl
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    return preexec
+
+
+def _raise_keyboard_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+def install_stop_signals() -> dict:
+    """SIGTERM and SIGHUP behave like Ctrl-C (KeyboardInterrupt) so that `finally` blocks stop the
+    transmitter. Main thread only; returns the previous handlers (see `restore_signals`)."""
+    old = {}
+    for name in ("SIGTERM", "SIGHUP"):
+        sig = getattr(signal, name, None)
+        if sig is None:
+            continue
+        try:
+            old[sig] = signal.signal(sig, _raise_keyboard_interrupt)
+        except (ValueError, OSError):  # not in the main thread
+            pass
+    return old
+
+
+def restore_signals(old: dict) -> None:
+    for sig, handler in old.items():
+        try:
+            signal.signal(sig, handler)
+        except (ValueError, OSError, TypeError):
+            pass
+
+
+def print_tx_banner(cfg: RadarConfig, allow_amp: bool, file=None) -> None:
+    """Frequencies, gain and the mandatory RF reminder, printed before any emission (spec §5.2)."""
+    out = file if file is not None else sys.stdout
+    print(RF_WARNING, file=out)
+    print(f"profil {cfg.profile}, centre HackRF {cfg.tx_center_hz / 1e6:.6f} MHz, {cfg.tx_sample_rate} éch/s", file=out)
+    for t, o in zip(cfg.tones_hz, cfg.tx_offsets_hz):
+        print(f"  ton {t / 1e6:.6f} MHz (décalage {o / 1e3:+.0f} kHz)", file=out)
+    amp_on = cfg.tx_amp_enable and allow_amp
+    print(f"gain VGA -x {cfg.tx_vga_gain_db} dB, amplificateur {'ACTIVÉ (-a 1)' if amp_on else 'coupé (-a 0)'}", file=out)
+    out.flush()
 
 
 class HackrfTx:
@@ -58,6 +134,7 @@ class HackrfTx:
                 text=True,
                 errors="replace",
                 bufsize=1,
+                preexec_fn=_child_dies_with_parent(os.getpid()) if sys.platform.startswith("linux") else None,
             )
         except FileNotFoundError:
             raise RuntimeError(
@@ -65,6 +142,7 @@ class HackrfTx:
             ) from None
         except PermissionError:
             raise RuntimeError(f"binaire non exécutable : {self.command[0]!r}") from None
+        _LIVE.add(self)
         self._reader = threading.Thread(target=self._read_stderr, name="hackrf-stderr", daemon=True)
         self._reader.start()
 
@@ -89,20 +167,28 @@ class HackrfTx:
     def returncode(self) -> int | None:
         return None if self._proc is None else self._proc.poll()
 
-    def stop(self) -> None:
-        """SIGINT, then SIGKILL after 2 s."""
+    def stop(self, timeout: float = 2.0) -> None:
+        """SIGINT, then SIGKILL after `timeout` s. A second Ctrl-C during the wait still kills it."""
         proc = self._proc
         if proc is None:
             return
-        if proc.poll() is None:
-            try:
-                proc.send_signal(signal.SIGINT)
-                proc.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-            except ProcessLookupError:
-                pass
+        try:
+            if proc.poll() is None:
+                try:
+                    proc.send_signal(signal.SIGINT)
+                    proc.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    pass
+                except ProcessLookupError:
+                    pass
+        finally:
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=5.0)
+                except (ProcessLookupError, subprocess.TimeoutExpired):
+                    pass
+            _LIVE.discard(self)
         if self._reader is not None:
             self._reader.join(timeout=2.0)
 
@@ -140,30 +226,27 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = config_from_args(args)
         cfg.validate()
+    except (ValueError, OSError) as e:
+        print(f"radar tx : configuration : {e}", file=sys.stderr)
+        return 2
+    try:
         tx = HackrfTx(cfg, allow_amp=allow_amp, path=args.file)
     except ValueError as e:
         print(f"radar tx : {e}", file=sys.stderr)
         return 1
 
-    print("émission RF : accord des organisateurs requis")
-    print(f"profil {cfg.profile}, centre HackRF {cfg.tx_center_hz / 1e6:.6f} MHz, {cfg.tx_sample_rate} éch/s")
-    for t, o in zip(cfg.tones_hz, cfg.tx_offsets_hz):
-        print(f"  ton {t / 1e6:.6f} MHz (décalage {o / 1e3:+.0f} kHz)")
-    amp_on = cfg.tx_amp_enable and allow_amp
-    print(f"gain VGA -x {cfg.tx_vga_gain_db} dB, amplificateur {'ACTIVÉ (-a 1)' if amp_on else 'coupé (-a 0)'}")
-    sys.stdout.flush()
-
+    print_tx_banner(cfg, allow_amp)
+    old_signals = install_stop_signals()
     try:
-        tx.start()
-    except (RuntimeError, OSError, ValueError) as e:
-        print(f"radar tx : {e}", file=sys.stderr)
-        tx.stop()
-        return 1
-    print("commande : " + " ".join(tx.command or []))
-    print("émission en cours, Ctrl-C pour arrêter", flush=True)
+        try:
+            tx.start()
+        except (RuntimeError, OSError, ValueError) as e:
+            print(f"radar tx : {e}", file=sys.stderr)
+            return 1
+        print("commande : " + " ".join(tx.command or []))
+        print("émission en cours, Ctrl-C pour arrêter", flush=True)
 
-    t_end = None if args.duration is None else time.monotonic() + args.duration
-    try:
+        t_end = None if args.duration is None else time.monotonic() + args.duration
         while tx.is_alive():
             if t_end is not None and time.monotonic() >= t_end:
                 break
@@ -174,7 +257,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     except KeyboardInterrupt:
         pass
-    tx.stop()
+    finally:
+        tx.stop()
+        restore_signals(old_signals)
     print("émission arrêtée")
     return 0
 
