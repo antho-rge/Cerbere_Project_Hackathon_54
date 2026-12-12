@@ -14,6 +14,7 @@
     confirmed: "DRONE CONFIRMÉ — passif + radar",
     radar_only: "Cible mobile radar, non confirmée",
   };
+  const KINDS = { continuous: "émission continue", bursty: "émission par salves" };
   const BACKENDS = { rsa: "RSA306B", hackrf: "HackRF (repli)", sim: "simulateur", replay: "rejeu" };
 
   const $ = (id) => document.getElementById(id);
@@ -139,7 +140,16 @@
     const rangeEl = $("range");
     setClass(rangeEl, "range", stale ? "stale" : "");
     if (stale) rangeEl.textContent = "dernière estimation : " + fmtRange(r) + " m";
-    else rangeEl.textContent = isNum(r) ? fmtRange(r) + " m" + (isNum(s) ? " ± " + fmtRange(s) + " m" : "") : "— m";
+    else {
+      rangeEl.textContent = isNum(r) ? fmtRange(r) + " m" : "— m";
+      if (isNum(r) && isNum(s)) {   // smaller, on its own line if needed: the box is narrow on a laptop
+        const sig = document.createElement("span");
+        sig.className = "range-sigma";
+        sig.textContent = "± " + fmtRange(s) + " m";
+        rangeEl.appendChild(document.createTextNode(" "));
+        rangeEl.appendChild(sig);
+      }
+    }
     const motion = $("motion");
     const ap = get(st, "approaching"), v = get(st, "v_radial_mps"), eta = get(st, "eta_s");
     if (stale) {
@@ -164,7 +174,7 @@
     if (isNum(p)) parts.push(fmt(p, 1) + " dBm");
     const pr = get(st, "passive_range_m"), rr = get(st, "radar_range_m");
     if (isNum(pr)) parts.push("passif " + fmtRange(pr) + " m" +
-      (isNum(get(st, "passive_range_sigma_m")) ? " ± " + fmtRange(st.passive_range_sigma_m) : ""));
+      (isNum(get(st, "passive_range_sigma_m")) ? " ± " + fmtRange(st.passive_range_sigma_m) + " m" : ""));
     if (isNum(rr)) parts.push("radar " + fmtRange(rr) + " m");
     $("detail").textContent = parts.join("   ·   ");
   }
@@ -469,7 +479,7 @@
       const c = (band[0] + band[1]) / 2, bw = band[1] - band[0];
       const ex = get(spec, "excess_db"), kind = get(spec, "kind");
       bandEl.textContent = "Bande détectée : centre " + fmtMHz(c) + ", largeur " + fmtMHz(bw) +
-        (isNum(ex) ? ", +" + fmt(ex, 1) + " dB" : "") + (kind ? " (" + kind + ")" : "");
+        (isNum(ex) ? ", +" + fmt(ex, 1) + " dB" : "") + (kind ? " (" + (KINDS[kind] || kind) + ")" : "");
     } else {
       bandEl.textContent = inBaseline ? "" : "Aucune bande détectée";
     }
@@ -947,7 +957,7 @@
         try { body = await r.json(); } catch (e) { /* ignore */ }
         const count = get(body, "count");
         if (get(body, "busy") === true) {
-          setCalMsg("Une mesure est déjà en cours (lancée depuis un autre onglet ou poste) : attendre sa fin, puis recommencer.", "err");
+          setCalMsg("Une mesure est déjà en cours (lancée depuis un autre onglet ou poste) : attendre sa fin, puis recommencer.", "busy");
         } else setCalMsg("Pas assez de messages passifs détectés" +
           (isNum(count) ? " (" + count + " reçu" + (count > 1 ? "s" : "") + ", il en faut au moins 5)" : "") +
           ". Vérifier que la pastille « Passif » est verte et que le drone émet, puis recommencer.", "err");

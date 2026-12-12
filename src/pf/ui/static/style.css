@@ -35,7 +35,7 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   padding: 14px 24px;
   transition: background 0.2s;
 }
-.verdict { font-size: clamp(28px, 4.2vw, 64px); font-weight: 800; letter-spacing: 0.01em; }
+.verdict { min-width: 0; font-size: clamp(26px, 3.2vw, 64px); font-weight: 800; letter-spacing: 0.01em; }
 .v-none { background: var(--ok); }
 .v-passive { background: var(--passive); }
 .v-confirmed { background: var(--confirmed); animation: pulse 1s ease-in-out infinite alternate; }
@@ -43,7 +43,7 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .v-unknown { background: var(--unknown); }
 @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.25); } }
 
-.pills { display: flex; gap: 12px; flex-wrap: wrap; }
+.pills { flex: 0 1 32rem; justify-content: flex-end; display: flex; gap: 12px; flex-wrap: wrap; }
 .pill {
   font-size: clamp(16px, 1.8vw, 26px);
   font-weight: 700;
@@ -66,7 +66,8 @@ main {
 section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; min-width: 0; }
 
 .range-box { grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
-.range { white-space: nowrap; font-size: clamp(40px, 4.6vw, 120px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.range { white-space: normal; font-size: clamp(40px, 4.6vw, 120px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.range-sigma { white-space: nowrap; font-size: 0.55em; font-weight: 700; color: var(--muted); }
 .motion { font-size: clamp(20px, 2.4vw, 36px); font-weight: 600; min-height: 1.2em; }
 .motion.approach { color: #ff7b72; }
 .motion.away { color: #7ee787; }
@@ -201,7 +202,8 @@ main { position: relative; }
 .danger-solid:hover { background: #f85149; }
 
 /* -------------------------------------------------------- waterfall (B2) */
-.spectrum-box .cv { min-height: 100px; }
+.spectrum-box { overflow: hidden; }
+.spectrum-box .cv { min-height: 60px; flex: 1.4; }
 .spectrum-box .cv-wf { flex: 1; margin-top: 2px; }
 .spec-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .wf-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
