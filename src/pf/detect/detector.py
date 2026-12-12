@@ -22,6 +22,12 @@ Kind = Literal["continuous", "bursty"]
 _KINDS: tuple[Kind, Kind] = ("continuous", "bursty")
 _EPS_T = 1e-6  # time tolerance against float accumulation in frame timestamps
 _JUMP_FACTOR = 1.5  # neighbour spacing above this many bin_hz = jump between bands
+# Spread between the "bursty" and "continuous" references used to floor the latter (see _arm
+# and _spread_db).
+_SPREAD_PCT = 20.0  # low percentile of the per-bin spread, robust to a Wi-Fi majority of bins
+_SPREAD_PCT_GAIN = 1.33  # noise-only median / p20 of the per-bin spread (exponential noise)
+_SPREAD_MIN_DB = 3.0
+_SPREAD_MAX_DB = 9.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,7 +255,7 @@ class Detector:
         levels = _fill_non_finite(np.asarray(levels, dtype=np.float64), ~self._ignore)
         use = ~self._ignore
         diff = levels[1] - levels[0]
-        spread = float(np.median(diff[use] if np.any(use) else diff))
+        spread = _spread_db(diff[use] if np.any(use) else diff)
         thr = levels.copy()
         thr[0] = np.maximum(levels[0], levels[1] - spread)
         self._thr = thr
@@ -331,17 +337,22 @@ class Detector:
 def _window_stats(frames_db: np.ndarray, finite: bool) -> np.ndarray:
     """(2, N) statistics of a (W, N) window: row 0 "continuous" (median), row 1 "bursty" (p95).
 
+    The median is the *lower* median: on an even window (8 frames at 8 Hz), the plain median
+    averages the dB values of the two middle frames, so an emitter present half of the time
+    (4 frames out of 8) would sit halfway between noise and signal and pass as "continuous".
+    With the lower median, a source present <= 50 % of the time stays at the noise level.
+
     ``finite=False``: the window holds NaN (missing samples), which are skipped; a bin without
     any sample gets NaN, which never exceeds a threshold.
     """
     stats = np.empty((2, frames_db.shape[1]), dtype=np.float64)
     if finite:  # fast path: nan-aware reductions are much slower
-        stats[0] = np.median(frames_db, axis=0)
+        stats[0] = np.percentile(frames_db, 50.0, axis=0, method="lower")
         stats[1] = np.percentile(frames_db, 95.0, axis=0)
         return stats
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # "All-NaN slice encountered"
-        stats[0] = np.nanmedian(frames_db, axis=0)
+        stats[0] = np.nanpercentile(frames_db, 50.0, axis=0, method="lower")
         stats[1] = np.nanpercentile(frames_db, 95.0, axis=0)
     return stats
 
@@ -362,3 +373,17 @@ def _fill_non_finite(levels: np.ndarray, use: np.ndarray) -> np.ndarray:
             raise ValueError("reference has no finite level: cannot arm the detector")
         out[row, bad[row]] = float(np.median(out[row, ok]))
     return out
+
+
+def _spread_db(diff: np.ndarray) -> float:
+    """Typical spread between the "bursty" and "continuous" references of a noise bin.
+
+    The median of the per-bin spread is right as long as noise bins are the majority. On a
+    single 2.4 GHz band, Wi-Fi channels are 75 % of the bins and the median measures the Wi-Fi
+    excess (15-25 dB), which lowers the "continuous" floor under the Wi-Fi level. So the median
+    is capped by a low percentile (still inside the noise bins) scaled to the noise median, and
+    the result bounded to [3, 9] dB. The cap never raises the spread above the median, and a
+    plain low percentile (p20) underestimates the noise spread enough to fragment weak emitters.
+    """
+    spread = min(float(np.median(diff)), _SPREAD_PCT_GAIN * float(np.percentile(diff, _SPREAD_PCT)))
+    return min(max(spread, _SPREAD_MIN_DB), _SPREAD_MAX_DB)

@@ -42,6 +42,7 @@ class Emitter:
     t_on: float = 0.0  # seconds since T0
     t_off: float = float("inf")
     duty: float = 1.0  # 1.0: always on; 0.5: one frame out of two
+    draw: np.random.Generator | None = None  # if set: on in each frame with probability ``duty``
 
     def mask(self, freqs: np.ndarray) -> np.ndarray:
         return np.abs(freqs - self.f_center_hz) < self.bw_hz / 2
@@ -54,6 +55,8 @@ class Emitter:
             return False
         if self.duty >= 1.0:
             return True
+        if self.draw is not None:
+            return bool(self.draw.random() < self.duty)
         period = round(1.0 / self.duty)
         return k % period == 0
 
@@ -66,6 +69,7 @@ class FrameGen:
     freqs: np.ndarray = field(default_factory=make_grid)
     bin_hz: float = BIN_HZ
     t_start: float = 0.0  # seconds since T0 of the first frame
+    wifi_p: float = WIFI_P  # probability that a Wi-Fi channel is on in a frame (may change mid-run)
 
     def __post_init__(self) -> None:
         self.rng = np.random.default_rng(self.seed)
@@ -78,7 +82,7 @@ class FrameGen:
         mean = np.full(n, dbm(NOISE_DBM))
         if self.wifi:
             for m in self.wifi_masks:
-                if self.rng.random() < WIFI_P:
+                if self.rng.random() < self.wifi_p:
                     mean[m] += dbm(WIFI_DBM)
         for e in self.emitters:
             if e.active(self.k, ts):
@@ -159,6 +163,24 @@ def test_no_false_alarm_noise_and_bursty_wifi(seed):
     assert not any(d.detected for d in dets)
 
 
+@pytest.mark.parametrize("seed", [0, 2])
+def test_no_false_alarm_single_24ghz_band_when_wifi_traffic_rises(seed):
+    """Review #7a: 2.4 GHz alone (runbook §10.2), Wi-Fi channels = 75 % of the bins.
+
+    Learned with moderate traffic (p = 0.15), then the traffic rises (p = 0.5): the floor of the
+    "continuous" reference must come from the noise spread, not from the Wi-Fi excess.
+    """
+    grid = np.arange(2.400e9 + BIN_HZ / 2, 2.480e9, BIN_HZ)
+    gen = FrameGen(seed=seed, freqs=grid, wifi_p=0.15)
+    det = Detector(DetectorConfig())
+    gen.run(det, 20.6)
+    assert det.state == "armed"
+    gen.wifi_p = 0.5
+    dets = gen.run(det, 120.0)
+    assert len(dets) >= 190
+    assert not any(d.detected for d in dets)
+
+
 # --------------------------------------------------------------- detection
 
 
@@ -203,6 +225,37 @@ def test_half_duty_emitter_is_bursty():
     assert all(d.detected for d in settled)
     assert all(d.kind == "bursty" for d in settled)
     assert abs(np.median([d.f_center_hz for d in settled]) - 5.800e9) <= 0.5e6
+
+
+HALF_DUTY_20DB = {**DRONE, "bin_dbm": NOISE_DBM + 20.0, "duty": 0.5}
+
+
+def test_half_duty_strong_emitter_is_bursty():
+    """Review #7b: 4 frames on out of 8 at +20 dB. A plain median on the even window averages
+    the dB of one noise frame and one signal frame (~+8 dB) and called it "continuous"."""
+    t_on = 25.0
+    dets = FrameGen(seed=19, emitters=[Emitter(**HALF_DUTY_20DB, t_on=t_on)]).run(
+        Detector(DetectorConfig()), 85.0
+    )
+    settled = [d for d in dets if rel(d) >= t_on + 2.0]
+    assert len(settled) >= 115 and all(d.detected for d in settled)
+    # residual "continuous": the lower median is then the loudest of the 4 noise frames, which
+    # now and then exceeds the continuous reference by the margin over a 3 MHz band
+    assert np.mean([d.kind == "bursty" for d in settled]) >= 0.95
+    assert abs(np.median([d.f_center_hz for d in settled]) - 5.800e9) <= 0.5e6
+
+
+def test_random_half_duty_strong_emitter_mostly_bursty():
+    """Review #7b with a random draw: on in each frame with p = 0.5 at +20 dB.
+
+    A window holds >= 5 frames on out of 8 (then legitimately "continuous") 36 % of the time;
+    the plain median also called the 4-out-of-8 windows "continuous" (64 % in total)."""
+    t_on = 25.0
+    burst = Emitter(**HALF_DUTY_20DB, t_on=t_on, draw=np.random.default_rng(20))
+    dets = FrameGen(seed=20, emitters=[burst]).run(Detector(DetectorConfig()), 85.0)
+    settled = [d for d in dets if rel(d) >= t_on + 2.0]
+    assert len(settled) >= 115 and all(d.detected for d in settled)
+    assert np.mean([d.kind == "bursty" for d in settled]) > 0.5
 
 
 def test_strong_emitter_on_wifi_channel_detected():
