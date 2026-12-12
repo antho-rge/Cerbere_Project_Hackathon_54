@@ -1,72 +1,79 @@
-# MORNING — chaîne RADAR (état au fil de la nuit)
+# MORNING — chaîne RADAR
 
-Dernière mise à jour : 12/12 03:00 — orchestrateur `orch-radar`.
+Dernière mise à jour : 12/12 03:50 — orchestrateur `orch-radar`.
+
+**En bref : la spec est implémentée en entier sur `main`, testée de bout en bout sur simulateur (353 tests verts, Python 3.11/3.12, numpy 1.24/2.x), revue par un agent adverse (25 constats, tous corrigés). Rien n'a jamais tourné sur le vrai matériel.** Le runbook du matin est `docs/RUNBOOK.md` (aide-mémoire en tête).
 
 ## Décisions à valider par Nathan
-- (aucune pour l'instant)
+- Aucune décision bloquante. Toutes les décisions de la nuit sont dans `docs/DECISIONS.md` (une ligne chacune, préfixée par le lot).
+- À savoir : l'émission par défaut est le profil `wide` (868,95 + 869,95 MHz) ; sans accord des organisateurs, ajouter `--profile legal` partout.
 
 ## Ce qui marche (sur `main`)
-- Socle : `uv sync && uv run pytest -q` (222 tests verts), `uv run radar --help` liste les 12 sous-commandes.
-- **Contrat UDP (MVP-1)** : `radar fake` (messages simulés, scénarios approach/recede/flyby/hover/empty) et `radar listen --validate`. La chaîne fusion peut s'en servir dès maintenant.
-- Simulateur IQ (`radar sim`), bilan de liaison (`radar budget`), émission (`radar txgen`, `radar tx` — jamais lancé pour de vrai), sources IQ (rtl_sdr / fichier / simulateur, faux binaires dans `tools/`).
-- Traitement complet (channelizer + Doppler + distance + signe) validé hors ligne sur le simulateur (contrôle de l'orchestrateur, 12 s par scénario) :
+| Sous-commande | Rôle |
+|---|---|
+| `radar fake` / `radar listen` | messages UDP simulés (contrat gelé §4) / écoute + validation |
+| `radar sim` / `radar budget` | fichier IQ simulé / bilan de liaison et portées |
+| `radar txgen` / `radar tx` | fichier d'émission sans raccord / émission HackRF |
+| `radar run` / `radar replay` | radar temps réel (rtl, sim, fichier ; `--tx`, `--record`, `--record-iq`, `--mirror`) / rejeu |
+| `radar gain-scan` / `check` / `calibrate` | mise en route : gain, « isolomètre », calibration de distance |
+| `radar plot` | figures d'un enregistrement (`uv sync --extra plot`) ; exemples dans `docs/figures/` |
 
-| Scénario | Détection | Erreur Doppler médiane | Erreur distance médiane (abs) | Signe |
+Résultats de bout en bout sur simulateur (`docs/E2E_RESULTS.md`) :
+
+| Scénario | Détection | Erreur Doppler | Erreur distance médiane | Signe |
 |---|---|---|---|---|
-| approach −60 dBc, `wide` | 100 % | 0,03 Hz | 0,67 m | 100 % (`mt`) |
-| weak −70 dBc, 30 m | 100 % | 0,11 Hz | 2,9 m | 97 % |
-| recede −60 dBc | 100 % | 0,02 Hz | 0,82 m | 100 % |
-| approach `legal` −60 dBc | 100 % | 0,02 Hz | 3,8 m | 100 % |
-| approach `cw` | 100 % | 0,04 Hz | — | 82 % (pas de distance ⇒ signe par défaut) |
-| empty / hover / walker | 0 fausse détection | | | |
+| approach −60 dBc (`wide`) | 100 % | 0,03 Hz | 0,66 m | 100 % |
+| weak −70 dBc (limite de détection) | 100 % | — | 2,8 m | ok |
+| recede −60 dBc | 100 % | — | — | 100 % négatif |
+| approach `legal` −60 dBc | — | — | 3,8 m | — |
+| empty 30 s / hover / walker | 0 fausse détection | | | |
 
-- Scripts Pi (`scripts/radar`, `pi_setup.sh`, `pi_bundle.sh`, `deploy_pi.sh`) ; `bundle/` rempli (pilote rtl-sdr-blog + roues numpy aarch64 cp311/cp313).
-- Point technique : l'étage 1 du channelizer est un CIC d'ordre 3 (pas une moyenne simple) pour supprimer une fausse raie ~20 Hz due à l'autre ton (cf. DECISIONS [L4]).
+Charge : traitement seul ≈ ×25 temps réel sur le PC (≈ 4 % d'un cœur) ; estimation Pi 4 : 20–35 % d'un cœur (non mesuré).
 
-- **Chaîne temps réel (MVP-3)** : `radar run` (sources `rtl`/`sim`/`file`, `--tx`, `--record`, `--record-iq`, `--mirror`), `radar replay` (`.cu8` ou `runs/…/slow_*.npz`). Arrêt propre sur Ctrl-C.
-- **Mise en route** : `radar gain-scan [--save]`, `radar check` (« isolomètre » : niveau direct, accrochage, écrêtage, plancher en dBc, portée), `radar calibrate --true-range R`.
-
-- **Documentation** : `README.md` et `docs/RUNBOOK.md` (aide-mémoire, étapes 0–7 vérifiées avec les faux binaires, dépannage).
-- **Figures** : `radar plot runs/<dossier>` (`uv sync --extra plot`) ; exemples dans `docs/figures/`.
-
-## En cours
-- L10 intégration de bout en bout (tests e2e, Python 3.11).
-- Corrections de la revue adversariale (`.claude/orchestra/review-mvp.md`, 25 constats) en 4 lots : réception (`-g 0` = AGC chez rtl_sdr !), émission (arrêt sûr), channelizer (résidu continu, dérive forte, parasite), divers.
-- Ensuite : bonus (confirmation M-sur-N, réjection 50/100 Hz, trois tons, brouilleur LoRa simulé).
+Robustesse ajoutée après la revue adverse (`.claude/orchestra/review-mvp.md`) :
+- **sécurité émission** : `kill`, coupure SSH (SIGHUP), `kill -9` du parent ⇒ `hackrf_transfer` s'arrête (testé avec le faux binaire) ; l'ampli exige `--allow-amp` ; `radar run --tx` s'arrête si l'émetteur meurt ;
+- `rtl_sdr -g 0` = AGC : un gain 0 dB est envoyé en `-g 0.1` ; `gain-scan` ne recommande jamais 0 ;
+- lecture rtl_sdr avec délai d'attente (clé USB gelée ⇒ erreur claire) ;
+- channelizer : retrait du continu (résidu DC du RTL-SDR), boucle de suivi du 2e ordre (dérive à froid jusqu'à 200 Hz/s sans fausse raie), ré-acquisition si un parasite avait été accroché avant l'allumage de l'émetteur.
 
 ## Comment lancer
 ```bash
 cd ~/hackdrone/radar
-uv sync
-uv run pytest -q
+uv sync                 # (uv sync --extra plot pour radar plot)
+uv run pytest -q        # ~2 min
 uv run radar --help
 ```
+Sur la Pi (sans uv) : `scripts/radar <sous-commande>` ; installation : `scripts/deploy_pi.sh pi@radar-pi.local` puis `bash scripts/pi_setup.sh` sur la Pi (`bundle/` contient le pilote rtl-sdr-blog et les roues numpy aarch64, pour une Pi sans Internet).
 
-## Démo
+## Démo (sans matériel)
 ```bash
-# terminal 1 : écoute et valide les messages (port 5005 = celui de la fusion ; ne pas lancer si la fusion écoute déjà)
-uv run radar listen --port 5005 --validate
-# terminal 2 : messages radar simulés (survol aller-retour), en boucle
-uv run radar fake --scenario flyby --loop --port 5005
-```
-Chaîne complète sur signal simulé (traitement réel, messages UDP réels) :
-```bash
-uv run radar listen --port 5005 --validate          # terminal 1 (si la fusion n'écoute pas déjà)
+uv run radar listen --port 5005 --validate          # terminal 1 (seulement si la fusion n'écoute pas déjà sur 5005)
 uv run radar run --source sim --scenario flyby       # terminal 2 : lignes DET, Doppler ≈ ±29 Hz, distance qui décroît puis croît
+uv run radar fake --scenario flyby --loop            # variante sans traitement du signal (messages seulement)
 ```
-Avec les faux binaires (comme sur la Pi, sans matériel) :
+Comme sur la Pi, avec les faux binaires :
 ```bash
 FAKE_RTL_FAST=1 RADAR_RTL_SDR_BIN=$PWD/tools/fake_rtl_sdr.py RADAR_HACKRF_BIN=$PWD/tools/fake_hackrf_transfer.py \
   uv run radar run --tx --max-seconds 10
 ```
 
-## À valider avec le matériel
-Voir `docs/SPEC.md` §7 et §9 (le runbook définitif sera `docs/RUNBOOK.md`).
+## Démo / mise en route avec le matériel
+Suivre `docs/RUNBOOK.md` (étapes 0 à 7). Les commandes clés : `pi_setup.sh` → `gain-scan` (TX éteint puis allumé, `--save`) → `check --seconds 30` (déplacer les antennes pour faire baisser le niveau direct, plancher ≤ −70 dBc) → `calibrate --true-range 10` → `run --tx --record --host PC_IP`.
+Toujours arrêter l'émetteur avec Ctrl-C, vérifier `pgrep -a hackrf_transfer`.
 
-## Problèmes connus
-- **(en cours de correction) Sécurité émission** : un `kill PID` (SIGTERM) ou une coupure SSH sur `radar tx` / `radar run --tx` peut laisser `hackrf_transfer` émettre. Arrêter avec **Ctrl-C** et vérifier `pgrep -a hackrf_transfer` ; lancer dans `tmux`.
-- **(en cours de correction)** `rtl_sdr -g 0` active l'AGC : ne pas forcer `--rx-gain 0`.
-- Tests de performance sensibles à la charge machine (un échec isolé de `test_speed_at_least_twice_realtime` sous forte charge n'est pas un bug).
+## À valider avec le matériel (jamais testé)
+Spec §7 : puissance réelle du HackRF à `-x 30` ; écart de fréquence HackRF/RTL réel et dérive à chaud ; couplage direct et isolation (fixe la portée : ~10 m à −27 dB, ~20 m à −40 dB, ~35 m à −50 dB) ; bruit de phase/amplitude réels (plancher en dBc) ; raccord du fichier rejoué (pas de raie à ~3 Hz) ; support V4 de rtl-sdr sur la Pi ; charge CPU de la Pi ; SER réelle des drones ; biais de distance (calibration) ; parasites 50/100 Hz.
+
+## Problèmes connus / limites
+- Le radar ne voit que ce qui s'approche ou s'éloigne (> 2 m/s) ; vol stationnaire ou passage de travers ⇒ `detected:false` (attendu).
+- Distance bruitée près du seuil (σ ≈ 5 m à 13 dB de SNR, 1 m à 30 dB) : c'est la physique (§3.3) ; la fusion doit lisser (`range_sigma_m` est fourni).
+- Sans distance (profil `cw`, ou SNR < 10 dB sur un ton), le signe du Doppler peut être `default` (approche supposée) : peu fiable.
+- Un très gros biais de calibration négatif (> distance de la cible) peut inverser le signe (`mt`) : documenté dans DECISIONS ; recalibrer si les antennes bougent.
+- `docs/SPEC.md` §5.4 étape 4 décrit l'ancien suivi de fréquence (1er ordre) ; le code utilise désormais une boucle du 2e ordre (voir DECISIONS `[fix-chan]`).
+- Tests de performance sensibles à la charge machine (ils mesurent le temps CPU, mais un échec isolé sous forte charge n'est pas un bug).
+
+## En cours cette nuit
+- Bonus : confirmation M-sur-N (`--confirm 3/5`), réjection 50/100 Hz (`--notch`), trois tons, brouilleur LoRa simulé. Puis mise à jour README/RUNBOOK et revue adverse finale.
 
 ## Décisions de la nuit
-Voir `docs/DECISIONS.md`.
+Voir `docs/DECISIONS.md` ; résultats chiffrés dans `docs/E2E_RESULTS.md`.
