@@ -391,3 +391,46 @@ def test_performance():
         proc.process_frame(z, t=float(i))
     dt = (time.perf_counter() - t0) / 200
     assert dt < 0.01  # ≈ 8 frames/s needed on a Pi: plenty of margin on a PC
+
+
+# ---------------------------------------------------------------------------- review fixes
+
+
+def test_band_below_4hz_no_index_error():
+    """#9: f_max < 4 Hz used to crash with IndexError (empty widened band)."""
+    cfg = RadarConfig.from_profile("wide", v_min_mps=0.2, v_max_mps=0.6)
+    cfg.validate()
+    proc = DopplerProcessor(cfg)
+    det = proc.process_frame(make_frame(cfg, v_mps=-0.4, snr_db=None), t=0.0)
+    assert det.reason != "slow_clutter"
+    assert math.isfinite(det.snr_db)
+
+
+def test_slow_clutter_rule_inactive_when_fmin_below_4hz():
+    """#9: with f_min ≤ 4 Hz the widened band [4 Hz, f_max] has nothing below f_min (documented)."""
+    cfg = RadarConfig.from_profile("wide", v_min_mps=0.5)
+    proc = DopplerProcessor(cfg)
+    assert cfg.doppler_band_hz[0] < 4.0
+    assert not proc.slow_clutter_active
+    assert DopplerProcessor(RadarConfig.from_profile("wide")).slow_clutter_active
+
+
+def test_negative_range_offset_never_publishes_negative_range():
+    """#10: the 0 < R ≤ max_range gate applies to the published range (after baseline/2 + offset)."""
+    base = RadarConfig.from_profile("wide")
+    z = make_frame(base, r_m=5.0, v_mps=-5.0, phase_rw=0.0, snr_db=35.0, seed=1)
+    d0 = DopplerProcessor(base).process_frame(z, t=0.0)
+    assert d0.detected and d0.range_m is not None and d0.range_m > 0
+    det = DopplerProcessor(base.replace(range_offset_m=-10.0)).process_frame(z, t=0.0)
+    assert det.detected
+    assert det.range_m is None and det.range_sigma_m is None
+    assert det.sign_source != "mt"
+
+
+def test_positive_range_offset_gated_by_max_range():
+    """#10: a positive offset cannot push the published range beyond max_range_m."""
+    cfg = RadarConfig.from_profile("wide").replace(max_range_m=27.0)
+    z = make_frame(cfg, r_m=25.0, phase_rw=0.0, snr_db=35.0)
+    assert DopplerProcessor(cfg).process_frame(z, t=0.0).range_m is not None
+    det = DopplerProcessor(cfg.replace(range_offset_m=5.0)).process_frame(z, t=0.0)
+    assert det.detected and det.range_m is None

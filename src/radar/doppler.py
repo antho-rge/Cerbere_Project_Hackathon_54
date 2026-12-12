@@ -55,9 +55,15 @@ class DopplerProcessor:
         if band.size == 0:
             raise ValueError("bande Doppler vide : vérifier v_min, v_max, slow_rate et nfft")
         self.band_lo, self.band_hi = int(band[0]), int(band[-1]) + 1  # slice [lo, hi)
+        # Widened band [max(f_min/2, 4 Hz), f_max] of the slow-clutter rule (§5.5.4). When
+        # f_min <= 4 Hz nothing of it lies below f_min: the rule is then inactive (and if
+        # f_max < 4 Hz the band is empty: fall back on the search band, rule inactive too).
         wide_min = max(self.f_min / 2.0, 4.0)
         wide = np.nonzero((self.freqs >= wide_min) & (self.freqs <= self.f_max))[0]
+        if wide.size == 0:
+            wide = band
         self.wide_lo, self.wide_hi = int(wide[0]), int(wide[-1]) + 1
+        self.slow_clutter_active = bool(self.freqs[self.wide_lo] < self.f_min)
 
         self.wavelength = cfg.wavelength_m
 
@@ -213,8 +219,10 @@ class DopplerProcessor:
             sigma = self.range_scale * math.sqrt(0.5 / max(s_lo, _EPS) + 0.5 / max(s_hi, _EPS))
             sigma = max(_MIN_RANGE_SIGMA_M, _finite(sigma, float("inf")))
             min_snr = 10.0 ** (cfg.range_min_snr_db / 10.0)
-            if s_lo >= min_snr and s_hi >= min_snr and 0.0 < r_est <= self.max_range and math.isfinite(sigma):
-                range_m = r_est + cfg.baseline_m / 2.0 + cfg.range_offset_m
+            # gate on the published range (after baseline/2 + calibration offset): never < 0
+            r_pub = r_est + cfg.baseline_m / 2.0 + cfg.range_offset_m
+            if s_lo >= min_snr and s_hi >= min_snr and 0.0 < r_pub <= self.max_range and math.isfinite(sigma):
+                range_m = r_pub
                 range_sigma_m = sigma
                 if 2.0 * sigma < rho < self.r_u - 2.0 * sigma:
                     sign, sign_source = s_mt, "mt"
