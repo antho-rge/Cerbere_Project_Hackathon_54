@@ -31,7 +31,7 @@ SOURCE_KINDS = ("rtl", "sim", "file")
 DEFAULT_SLOW_RATE = 1_000
 RTL_READ_TIMEOUT_S = 3.0  # no byte for this long once streaming: dongle frozen (USB)
 RTL_START_TIMEOUT_S = 15.0  # first byte: device init + settle can be slow on a Pi
-RTL_MIN_MANUAL_GAIN = 0.05  # rtl_sdr: (int)(gain*10) == 0 selects AGC
+RTL_MIN_MANUAL_GAIN = 0.1  # rtl_sdr: (int)(gain*10) == 0 selects AGC, i.e. any gain < 0.1 dB
 RTL_STOP_TIMEOUT_S = 2.0  # close(): SIGINT, then SIGKILL after this long
 RTL_KILL_TIMEOUT_S = 5.0  # close(): after SIGKILL, give up waiting (process stuck in the kernel, USB)
 
@@ -63,9 +63,10 @@ def rtl_gain_arg(gain_db: float) -> str:
     """Value of `rtl_sdr -g`. The real tool computes `(int)(atof(arg) * 10)` and switches to AGC when
     it is 0, so a manual 0 dB is sent as 0.1 (nearest_gain then selects 0 dB)."""
     g = float(gain_db)
-    if g < RTL_MIN_MANUAL_GAIN:
+    arg = f"{g:g}"
+    if not g >= RTL_MIN_MANUAL_GAIN or int(float(arg) * 10) <= 0:  # same truncation as rtl_sdr
         return "0.1"
-    return f"{g:g}"
+    return arg
 
 
 # ---- simulator ------------------------------------------------------------------------

@@ -262,6 +262,18 @@ def test_build_command_zero_gain_is_manual_not_agc(cfg):
     assert cmd[cmd.index("-g") + 1] == "0.9"
 
 
+@pytest.mark.parametrize("gain,arg", [(0.05, "0.1"), (0.09, "0.1"), (0.0999, "0.1"), (0.0, "0.1"),
+                                      (-3.0, "0.1"), (0.1, "0.1"), (0.15, "0.15"), (20.7, "20.7")])
+def test_rtl_gain_arg_never_selects_agc(gain, arg):
+    """Review F5: rtl_sdr computes (int)(atof(arg) * 10) and selects AGC when it is 0, so every
+    gain below 0.1 dB (0.05, 0.09 included) must go out as -g 0.1 (manual, nearest_gain -> 0 dB)."""
+    from radar.sources import rtl_gain_arg
+
+    out = rtl_gain_arg(gain)
+    assert out == arg
+    assert int(float(out) * 10) != 0  # what the real tool (and tools/fake_rtl_sdr.py) computes
+
+
 def test_rtl_source_uses_cfg_sample_rate(cfg):
     # `legal`: at 1.2 MS/s the 1 MHz spacing of `wide` wraps to 200 kHz, a refused CIC fold (F2)
     c = RadarConfig.from_profile("legal", rx_sample_rate=1_200_000)
