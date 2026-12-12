@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Live chain (RUNBOOK §4): pf-fusion + pf-detect --source rsa (RSA306B). Ctrl-C stops both.
 # Usage: scripts/run_live.sh [--new-ref] [extra pf-detect options, e.g. --margin 8 --ignore 2400:2480]
-#   without runs/reference.npz (or with --new-ref): learns a 30 s reference, NO drone or remote switched on.
+#   without runs/reference-<source>.npz (or with --new-ref, anywhere): learns a 30 s reference, NO drone on.
 # Ports: PF_PORT (5005), PF_TELEMETRY_PORT (5006), PF_HTTP_PORT (8000). PF_SOURCE=hackrf for the fallback.
 set -euo pipefail
 
@@ -12,12 +12,23 @@ PORT="${PF_PORT:-5005}"
 TELEMETRY_PORT="${PF_TELEMETRY_PORT:-5006}"
 HTTP_PORT="${PF_HTTP_PORT:-8000}"
 SOURCE="${PF_SOURCE:-rsa}"
-REF="runs/reference.npz"
+REF="runs/reference-${SOURCE}.npz"   # one per source: RSA dBm and HackRF dBFS do not compare
 CAL="runs/calibration.json"
 
-NEW_REF=0
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then sed -n '2,5p' "$0" | sed 's/^# //'; exit 0; fi
-if [[ "${1:-}" == "--new-ref" ]]; then NEW_REF=1; shift; fi
+# --new-ref (at any position) sets NEW_REF=1; every other argument goes to pf-detect through ARGS.
+parse_args() {
+    local arg
+    NEW_REF=0
+    ARGS=()
+    for arg in "$@"; do
+        case "$arg" in
+            -h|--help) sed -n '2,5p' "$0" | sed 's/^# //'; exit 0 ;;
+            --new-ref) NEW_REF=1 ;;
+            *) ARGS+=("$arg") ;;
+        esac
+    done
+}
+parse_args "$@"
 
 # .venv with the console scripts; with argument 1 (RSA306B source) also the rsa extra (tekrsa-api-wrap).
 # A plain `uv sync` (tests, demo_sim.sh) leaves rsa_api out: checked by importing it, not by .venv presence.
@@ -95,16 +106,19 @@ if ! wait_fusion; then
     exit 1
 fi
 
-RECORD="runs/spectra-$(date +%H%M).npz"
+RECORD="runs/spectra-$(date +%Y%m%d-%H%M%S).npz"
 if [[ "$NEW_REF" -eq 1 || ! -f "$REF" ]]; then
     echo ">>> Référence 30 s : AUCUN drone ni radiocommande allumé <<<"
     REF_ARGS=(--baseline 30 --save-ref "$REF")
+    if [[ "$NEW_REF" -eq 0 && -f runs/reference.npz ]]; then
+        echo "Ancienne runs/reference.npz ignorée (source inconnue). Si elle vient de « $SOURCE » : mv runs/reference.npz $REF"
+    fi
 else
     echo "Référence existante : $REF (--new-ref pour la refaire)"
     REF_ARGS=(--ref "$REF")
 fi
 "$BIN/pf-detect" --source "$SOURCE" "${REF_ARGS[@]}" --cal "$CAL" --record "$RECORD" \
-    --port "$PORT" --telemetry-port "$TELEMETRY_PORT" "$@" &
+    --port "$PORT" --telemetry-port "$TELEMETRY_PORT" "${ARGS[@]}" &
 DETECT=$!; PIDS+=("$DETECT")
 echo "Tableau de bord : http://localhost:${HTTP_PORT}    Enregistrement : ${RECORD}    Ctrl-C pour arrêter"
 code=0

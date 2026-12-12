@@ -51,13 +51,14 @@ case "$MODE" in
     live)
         mkdir -p runs
         CAL="runs/calibration.json"
-        if [[ -f runs/reference.npz ]]; then
-            REF="--ref runs/reference.npz"
+        REF_FILE="runs/reference-${PF_SOURCE:-rsa}.npz"   # one per source, as run_live.sh
+        if [[ -f "$REF_FILE" ]]; then
+            REF="--ref $REF_FILE"
         else
-            REF="--baseline 30 --save-ref runs/reference.npz"
+            REF="--baseline 30 --save-ref $REF_FILE"
         fi
         DETECT="$BIN/pf-detect --source ${PF_SOURCE:-rsa} $REF --cal $CAL"
-        DETECT="$DETECT --record runs/spectra-$(date +%H%M).npz $PORTS"
+        DETECT="$DETECT --record runs/spectra-$(date +%Y%m%d-%H%M%S).npz $PORTS"
         OTHER="echo 'Radar réel attendu sur UDP $PORT. Sans radar : $BIN/pf-sim --only radar --scenario demo $PORTS'"
         ;;
     *) echo "Mode inconnu : $MODE (sim|live)" >&2; exit 2 ;;

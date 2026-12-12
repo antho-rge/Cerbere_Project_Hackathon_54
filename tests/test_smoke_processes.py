@@ -412,3 +412,36 @@ def test_demo_sim_uses_isolated_calibration(checks, request):
 
 def test_sim_scripts_never_use_field_calibration(checks, request):
     _wait_check(checks, request.node.name)
+
+
+# --------------------------------------------------------------------------- final review #9: run_live.sh
+
+
+@pytest.mark.parametrize(("args", "new_ref", "rest"), [
+    (["--new-ref"], 1, []),
+    (["--margin", "8", "--new-ref"], 1, ["--margin", "8"]),
+    (["--margin", "8", "--new-ref", "--ignore", "2400:2480"], 1, ["--margin", "8", "--ignore", "2400:2480"]),
+    (["--margin", "8"], 0, ["--margin", "8"]),
+    ([], 0, []),
+])  # fmt: skip
+def test_run_live_new_ref_at_any_position(args, new_ref, rest):
+    snippet = _extract("run_live.sh", "parse_args") + """
+parse_args "$@"
+echo "NEW_REF=$NEW_REF"
+printf '[%s]\\n' "${ARGS[@]}"
+"""
+    r = subprocess.run(["bash", "-uc", snippet, "_", *args], check=False, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    lines = r.stdout.splitlines()
+    assert lines[0] == f"NEW_REF={new_ref}"
+    assert [x[1:-1] for x in lines[1:] if x != "[]"] == rest
+
+
+def test_live_scripts_reference_per_source_and_second_timestamps():
+    live = (SCRIPTS_DIR / "run_live.sh").read_text()
+    assert 'REF="runs/reference-${SOURCE}.npz"' in live
+    assert 'RECORD="runs/spectra-$(date +%Y%m%d-%H%M%S).npz"' in live
+    assert '"${ARGS[@]}" &' in live and '"$@" &' not in live
+    tmux = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
+    assert 'REF_FILE="runs/reference-${PF_SOURCE:-rsa}.npz"' in tmux
+    assert "spectra-$(date +%Y%m%d-%H%M%S).npz" in tmux and "%H%M)" not in tmux
