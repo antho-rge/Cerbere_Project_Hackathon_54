@@ -130,3 +130,26 @@ def test_help() -> None:
     with pytest.raises(SystemExit) as e:
         report.main(["--help"])
     assert e.value.code == 0
+
+
+def test_normal_log_has_no_skipped_gap(demo_report: report.Report) -> None:
+    assert demo_report.gaps == []
+    assert "Trou" not in report.render(demo_report)
+
+
+def test_clock_jump_is_skipped_not_sampled() -> None:
+    """Review #20: one line at t_rx = 0 before a 2025 log must not make the 5 Hz grid span 55 years."""
+    import threading
+
+    lines = [json.dumps({"t_rx": 0.0, "port": 5005, "raw": '{"src":"rsa","t":0,"detected":false}\n'}),
+             *demo_lines()]  # fmt: skip
+    result: list = []
+    th = threading.Thread(target=lambda: result.append(report.make_report(lines, path="saut.jsonl")), daemon=True)
+    th.start()
+    th.join(20)
+    assert not th.is_alive(), "pf-report samples the whole clock jump"
+    r = result[0]
+    assert r.n_samples < 2 * report.SAMPLE_HZ * (DEMO.duration_s + 120)
+    assert len(r.gaps) == 1 and r.gaps[0][1] - r.gaps[0][0] > 1e9
+    assert len(r.periods) == 1 and r.periods[0].verdict in ("passive", "confirmed")
+    assert "Trou" in report.render(r)

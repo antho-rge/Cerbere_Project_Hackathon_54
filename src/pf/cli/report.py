@@ -21,6 +21,8 @@ SAMPLE_HZ = 5.0
 ANNEX_SOURCES = ("truth", "rsa_spectrum")
 TRUTH_MAX_AGE_S = 0.5  # a truth sample older than this does not describe the current state
 DEFAULT_MERGE_GAP_S = 2.0
+MAX_GAP_S = 60.0  # silences longer than this are skipped, not sampled (review #20)
+GAP_TAIL_S = 10.0  # ... after this much sampling past the last message (> FusionConfig.drop_s)
 VERDICT_TEXT = {
     "none": "RAS",
     "passive": "passif seul",
@@ -65,6 +67,7 @@ class Report:
     truth_errors: list[float] = field(default_factory=list)  # |fused − truth| per sample
     truth_rel_errors: list[float] = field(default_factory=list)
     n_samples: int = 0
+    gaps: list[tuple[float, float]] = field(default_factory=list)  # skipped silences (start, end)
 
     @property
     def duration(self) -> float:
@@ -177,6 +180,14 @@ def replay(events: Sequence[Event], engine: FusionEngine, report: Report, *, tel
         while i < len(events) and events[i].t_rx <= tg:
             rp.feed(events[i])
             i += 1
+        if (i < len(events) and events[i].t_rx - tg > MAX_GAP_S
+                and i > 0 and tg - events[i - 1].t_rx >= GAP_TAIL_S):
+            # Long silence (clock jump, corrupted t_rx, restart): once the track had GAP_TAIL_S to coast
+            # and drop, jump to the next message instead of sampling an empty (maybe huge) gap.
+            k_next = math.floor((events[i].t_rx - report.t_first) / dt)
+            report.gaps.append((tg, report.t_first + k_next * dt))
+            k = k_next
+            continue
         st = engine.state(tg)
         states.append(st)
         if st.range_m is not None:
@@ -254,6 +265,9 @@ def render(r: Report) -> str:
         out.append(f"- Début : {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(r.t_first))}")
         out.append(f"- Durée : {_fr(r.duration)} s")
         out.append(f"- États échantillonnés : {r.n_samples} (à {_fr(SAMPLE_HZ, 0)} Hz)")
+        for a, b in r.gaps:
+            out.append(f"- Trou de {_fr(b - a, 0)} s sans message, sauté : de {_when(a, r)} à {_when(b, r)} "
+                       "(saut d'horloge ou ligne corrompue ?)")
         out.append("")
     out += ["## Messages", "", "| Source | Messages | Erreurs |", "|---|---:|---:|"]
     for src in ("rsa", "radar", "truth", "rsa_spectrum"):
