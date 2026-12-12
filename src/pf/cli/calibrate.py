@@ -16,10 +16,11 @@ from typing import Any, TextIO
 from pf import calibration
 from pf.contract import ContractError, RsaMsg, decode
 from pf.model import DEFAULT_MODELS
-from pf.ui.calibration_api import NotEnoughSamples, point_from_messages
+from pf.ui.calibration_api import MAX_SECONDS, NotEnoughSamples, point_from_messages
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 HTTP_MARGIN_S = 15.0  # timeout = collection time + this margin
+MAX_LOOKBACK_S = 60.0  # PointRequest.lookback_s upper bound (pf.ui.calibration_api)
 
 
 class CliError(Exception):
@@ -119,8 +120,8 @@ def cmd_show(args: argparse.Namespace, out: TextIO) -> int:
 
 def cmd_add(args: argparse.Namespace, out: TextIO) -> int:
     _check_distances(args.ground, args.alt)
-    if args.seconds < 0:
-        raise CliError("--seconds doit être positif")
+    _check_duration("--seconds", args.seconds, MAX_SECONDS)
+    _check_duration("--lookback", args.lookback, MAX_LOOKBACK_S)
     rng = calibration.slant_range(args.ground, args.alt)
     print(f"Collecte pendant {_fr(args.seconds, 0)} s, distance oblique {_fr(rng)} m… garder le drone immobile.",
           file=out, flush=True)
@@ -205,6 +206,12 @@ def _check_distances(ground: float, alt: float) -> None:
             raise CliError(f"distance invalide : {name} {v} (il faut un nombre de mètres ≥ 0)")
     if ground == 0 and alt == 0:
         raise CliError("distance nulle : --ground et --alt valent 0")
+
+
+def _check_duration(name: str, v: float, vmax: float) -> None:
+    """Same bounds as the HTTP API's PointRequest, checked before sending anything."""
+    if not math.isfinite(v) or not 0 <= v <= vmax:
+        raise CliError(f"durée invalide : {name} {v} (il faut un nombre de secondes entre 0 et {vmax:g})")
 
 
 def cmd_fit_log(args: argparse.Namespace, out: TextIO) -> int:

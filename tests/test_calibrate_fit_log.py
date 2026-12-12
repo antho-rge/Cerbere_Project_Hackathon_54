@@ -49,3 +49,33 @@ def test_non_finite_time_rejected(tmp_path, capsys, bad):
     assert _fit(tmp_path, "20", "10", t_to=bad) == 1
     assert "heure invalide" in capsys.readouterr().err
     assert not (tmp_path / "cal.json").exists()
+
+
+# --- add: --seconds / --lookback checked before any HTTP request (final review #15) ---
+
+
+@pytest.mark.parametrize(("opt", "bad"), [("--seconds", "nan"), ("--seconds", "inf"), ("--seconds", "-1"),
+                                          ("--seconds", "150"), ("--lookback", "nan"), ("--lookback", "-5"),
+                                          ("--lookback", "61"), ("--lookback", "inf")])  # fmt: skip
+def test_add_rejects_bad_durations_without_request(monkeypatch, capsys, opt, bad):
+    def no_request(*a, **k):
+        raise AssertionError("no HTTP request expected")
+
+    monkeypatch.setattr(calibrate, "_request", no_request)
+    assert calibrate.main(["add", "--ground", "20", "--alt", "10", f"{opt}={bad}"]) == 1
+    err = capsys.readouterr().err
+    assert opt in err and "invalide" in err
+
+
+@pytest.mark.parametrize("args", [["--seconds", "0", "--lookback", "0"], ["--seconds", "120", "--lookback", "60"]])
+def test_add_accepts_duration_bounds(monkeypatch, args):
+    sent = {}
+
+    def fake_request(url, method="GET", body=None, timeout=10.0):
+        sent.update(body=body, timeout=timeout)
+        return {"band": "5g8", "point": {"range_m": 22.4, "p_dbm": -60.0, "p_std_db": 1.0, "n_samples": 10},
+                "model": {"p0_dbm": -40.0, "d0_m": 1.0, "n": 2.0, "sigma_db": 6.0}}  # fmt: skip
+
+    monkeypatch.setattr(calibrate, "_request", fake_request)
+    assert calibrate.main(["add", "--ground", "20", "--alt", "10", *args]) == 0
+    assert sent["body"]["seconds"] == float(args[1]) and sent["body"]["lookback_s"] == float(args[3])
