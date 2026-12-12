@@ -299,3 +299,24 @@ def test_rsa_check_device_failure(monkeypatch, capsys):
     monkeypatch.setattr(rsa_check, "FakeRsaDevice", lambda *a, **k: Broken())
     assert rsa_check.main(["--fake", "--sweeps", "1"]) == 2
     assert "boom" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ review fixes (R2)
+
+
+def test_non_finite_trace_points_give_finite_frame():
+    """Review #4: a NaN/Inf trace point must not reach the frame (np.maximum lets NaN through)."""
+
+    class Dev(FakeRsaDevice):
+        def acquire(self, center_hz):
+            trace, ovr = super().acquire(center_hz)
+            trace[10] = np.nan
+            trace[20:24] = np.nan  # a whole bin of invalid points
+            trace[30] = np.inf
+            trace[40] = -np.inf
+            return trace, ovr
+
+    fr = RsaSource(Dev(noise_jitter_db=0.0)).sweep()
+    assert np.all(np.isfinite(fr.power_dbm))
+    # a bin with one bad point keeps the level of its valid points
+    assert float(fr.power_dbm[2]) == pytest.approx(-105.0, abs=0.01)

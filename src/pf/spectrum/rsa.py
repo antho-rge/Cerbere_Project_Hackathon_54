@@ -33,6 +33,7 @@ REQUIRED_LIBS = ("libRSA_API.so", "libcyusb_shared.so")
 RUNBOOK_HINT = "voir INSTALL-passive-fusion.md (étape 1) et docs/RUNBOOK.md §10.2"
 WAIT_POLL_MS = 50
 WAIT_TOTAL_S = 2.0
+LIN_FLOOR_MW = 1e-30  # floor for empty/invalid bins before log10 (-300 dBm)
 
 
 class RsaError(RuntimeError):
@@ -119,7 +120,7 @@ class FakeRsaDevice:
         step = span / (n - 1)
         f = center_hz - span / 2 + np.arange(n) * step
         jitter = self._rng.normal(0.0, self.noise_jitter_db, n) if self.noise_jitter_db > 0 else 0.0
-        lin = 10.0 ** ((self.noise_dbm + jitter) / 10.0)
+        lin = 10.0 ** ((self.noise_dbm + jitter) / 10.0) * np.ones(n)  # array even without jitter
         lo_cell, hi_cell = f - step / 2, f + step / 2
         for fc, bw, p_dbm in self.emitters:
             lo, hi = fc - bw / 2, fc + bw / 2
@@ -329,7 +330,8 @@ class RsaSource:
             overrange |= ovr
             parts.append(self._reduce(trace))
         lin = np.concatenate(parts)[self._keep][self._order]
-        power = (10.0 * np.log10(np.maximum(lin, 1e-30))).astype(np.float32)
+        lin = np.where(np.isfinite(lin), np.maximum(lin, LIN_FLOOR_MW), LIN_FLOOR_MW)
+        power = (10.0 * np.log10(lin)).astype(np.float32)
         return SpectrumFrame(
             t=time.time(),
             freqs_hz=self.freqs_hz,
@@ -365,6 +367,14 @@ class RsaSource:
         raise RsaError(f"acquisition impossible à {center / 1e6:.1f} MHz après une nouvelle tentative : {last}")
 
     def _reduce(self, trace_dbm: np.ndarray) -> np.ndarray:
-        """Linear mean of `per_bin` consecutive points -> one value per bin (linear mW)."""
-        used = trace_dbm[: self.n_bins * self.per_bin]
-        return (10.0 ** (used / 10.0)).reshape(self.n_bins, self.per_bin).mean(axis=1)
+        """Linear mean of `per_bin` consecutive points -> one value per bin (linear mW).
+
+        Non-finite trace points (corrupted trace) are left out of the mean; a bin without
+        any valid point is NaN here and floored by `sweep()`.
+        """
+        used = trace_dbm[: self.n_bins * self.per_bin].reshape(self.n_bins, self.per_bin)
+        valid = np.isfinite(used)
+        lin = np.where(valid, 10.0 ** (np.where(valid, used, 0.0) / 10.0), 0.0)
+        count = valid.sum(axis=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return lin.sum(axis=1) / count
