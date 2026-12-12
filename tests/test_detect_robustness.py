@@ -17,6 +17,7 @@ from test_detector import Emitter as Src
 from pf.cli.detect import Pipeline, build_parser, decimate_max, run
 from pf.contract import RsaMsg
 from pf.detect.detector import Detector, DetectorConfig, Reference
+from pf.spectrum.rsa import FakeRsaDevice
 
 # ------------------------------------------------------------------ #2 reference on another grid
 
@@ -353,3 +354,51 @@ def test_14_pipeline_keeps_sending_after_clock_steps_back():
     assert len(after) >= 7  # heartbeat every 0.5 s right after the jump
     assert after[0] - (T0 + 8.0 - JUMP_S) < 0.2
     np.testing.assert_allclose(np.diff(after), 0.5, atol=1e-6)
+
+
+# ------------------------------------------------------------------ #6 out-of-focus bins at slow rates
+
+
+SLOW_SEG_S = 1.0 / 24.0  # 24 segments/s: 4 full sweeps/s, 1.7 full sweeps/s once locked
+DRONE_58 = (5.800e9, 10e6, -60.0)
+DRONE_24 = (2.440e9, 10e6, -40.0)
+
+
+class _SlowRsa(FakeRsaDevice):
+    """Fake RSA at 24 segments/s: drone at 5800 MHz from 6 s, second drone at 2440 MHz from 12 s."""
+
+    def __init__(self) -> None:
+        super().__init__((), seed=4)
+
+    def now(self) -> float:
+        return T0 + self.calls * SLOW_SEG_S
+
+    def acquire(self, center_hz: float):
+        t = self.now() - T0
+        self.emitters = tuple(e for e, on in ((DRONE_58, t >= 6.0), (DRONE_24, t >= 12.0)) if on)
+        return super().acquire(center_hz)
+
+
+def test_06_second_drone_seen_outside_the_locked_band_at_slow_rates():
+    devs: list[_SlowRsa] = []
+
+    def factory():
+        devs.append(_SlowRsa())
+        return devs[-1]
+
+    args = build_parser().parse_args(
+        ["--source", "rsa", "--baseline", "4", "--max-seconds", "20", "--cal", "/nonexistent/c.json"]
+    )
+    msgs: list[RsaMsg] = []
+    tel: list[dict] = []
+    logs: list[str] = []
+    clock = lambda: devs[-1].now() if devs else T0
+    assert run(args, msgs, tel, clock=clock, device_factory=factory, log=logs.append) == 0
+    assert any(s.startswith("Verrou de bande : ") for s in logs)
+    late = [x for x in tel if x["t"] - T0 > 16.0]
+    assert late
+    for x in late:  # the contract stays on the locked drone, the other one is listed
+        others = [e for e in x["emitters"] if not e["primary"]]
+        assert any(abs(e["f_center_hz"] - 2.44e9) < 1e6 for e in others), x["emitters"]
+    on = [m for m in msgs if m.t - T0 > 10.0]
+    assert on and all(m.detected and abs(m.f_center_hz - 5.8e9) < 0.5e6 for m in on)

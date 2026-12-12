@@ -54,6 +54,10 @@ class DetectorConfig:
     lock_margin_hz: float = 2e6
     lock_max_bw_hz: float = 40e6  # the locked emitter (core) never widens beyond this (review-final #7)
     min_samples: int = 3  # a bin with fewer samples in the window has no statistic (NaN)
+    # Bins with fewer than min_samples samples in the window (outside the focus of a band-locked
+    # RSA, swept once in five) take their statistics over this longer window (review-final #6).
+    slow_window_s: float = 5.0
+    slow_extra_margin_db: float = 3.0  # extra excess required from those bins
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +181,7 @@ class Detector:
         self._outside_cache: tuple[tuple, np.ndarray] | None = None
 
         self._window: deque[tuple[float, np.ndarray]] = deque()
+        self._slow: deque[tuple[float, np.ndarray]] = deque()  # last slow_window_s of frames
         self._t_start: float | None = None  # first frame time (start of learning)
         self._next_eval: float | None = None
         self._last_t: float | None = None  # time of the previous frame (clock steps back)
@@ -287,6 +292,7 @@ class Detector:
             # "future" frames that would never age out and the next evaluation is far ahead.
             # Start the window again, evaluate as soon as possible, keep the learning progress.
             self._window.clear()
+            self._slow.clear()
             self._next_eval = None
             self._t_start += t - self._last_t
         self._last_t = t
@@ -299,6 +305,10 @@ class Detector:
         while win and t - win[0][0] >= w - _EPS_T and (len(win) >= 3 or t - win[0][0] >= _MAX_STRETCH * w - _EPS_T):
             win.popleft()
         win.append((t, power))
+        slow = self._slow
+        while slow and t - slow[0][0] >= self.cfg.slow_window_s - _EPS_T:
+            slow.popleft()
+        slow.append((t, power))
 
         if self.state == "baseline":
             elapsed = t - self._t_start
@@ -321,6 +331,22 @@ class Detector:
         frames_db = np.stack([p for _, p in self._window])  # (W, N), NaN = missing sample
         finite = not np.isnan(frames_db).any()
         stats = _window_stats(frames_db, finite, self.cfg.min_samples)
+        slow = None
+        if not finite and len(self._slow) > len(self._window):
+            # Under-sampled bins (review-final #6): at 2-5 full sweeps/s, a band-locked RSA
+            # sweeps the bins outside its focus only 1-2 times per window; the longer window
+            # still gives them a statistic (min_samples applies there too) instead of NaN.
+            n_short = np.sum(~np.isnan(frames_db), axis=0)
+            cols = np.flatnonzero(n_short < max(1, self.cfg.min_samples))
+            if cols.size:
+                # Only the last min_samples samples of each bin: the p95 of more samples than a
+                # learning window holds would sit above the reference (Wi-Fi false alarms).
+                k = max(1, self.cfg.min_samples)
+                rev = np.stack([p[cols] for _, p in reversed(self._slow)])
+                fin = ~np.isnan(rev)
+                slow_db = np.where(fin & (np.cumsum(fin, axis=0) <= k), rev, np.nan)
+                stats[:, cols] = _window_stats(slow_db, False, k)
+                slow = (cols, slow_db)
         self._stats = stats
 
         if self.state == "baseline":
@@ -337,7 +363,15 @@ class Detector:
         else:
             n = np.sum(~np.isnan(lin), axis=0)
             mean_lin = np.nansum(lin, axis=0) / np.maximum(n, 1)  # 0 where no sample at all
+        if slow is not None:  # same samples as their statistic
+            cols, slow_db = slow
+            slin = 10.0 ** (slow_db / 10.0)
+            mean_lin[cols] = np.nansum(slin, axis=0) / np.maximum(np.sum(~np.isnan(slin), axis=0), 1)
         excess = stats - self._thr
+        if slow is not None:
+            # 3 samples spread over several windows are noisier than the learning windows: these
+            # bins need slow_extra_margin_db more (no Wi-Fi false alarm at 12-24 segments/s).
+            excess[:, slow[0]] -= self.cfg.slow_extra_margin_db
         groups = self._all_groups(excess, mean_lin)
         group = _best(groups)
         self._hysteresis(group is not None)
