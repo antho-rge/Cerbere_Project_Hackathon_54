@@ -250,3 +250,77 @@ def test_cli_meta_with_complex_dc(tmp_path):
         simmod.scenario = orig
     meta = json.loads((tmp_path / "d.cu8.json").read_text())
     assert meta["params"]["dc_offset_lsb"] == [1.5, 0.5]
+
+
+# ---- B5: LoRa interferer -------------------------------------------------------------
+
+def _lora_only(**changes):
+    """LoRa bursts alone (no tones' impairments): difference with the same sim without bursts."""
+    base = dict(quantize=False, noise_rms_lsb=0.0, phase_noise_rw=0.0, seed=5)
+    p, _, _ = scenario("empty")
+    on = IQSimulator(RadarConfig(), replace(p, lora_bursts=True, **base, **changes), [])
+    off = IQSimulator(RadarConfig(), replace(p, **base, **changes), [])
+    return on, off
+
+
+def test_lora_off_by_default_and_params_ignored_when_off():
+    assert SimParams().lora_bursts is False
+    a = _sim(seed=2).read(48_000)
+    b = _sim(seed=2, lora_dbfs=0.0, lora_bw_hz=250e3, lora_sf=7).read(48_000)
+    assert np.array_equal(a, b)
+
+
+def test_lora_deterministic_and_chunking_independent():
+    one = _sim("lora", seed=1).read(1_200_000)
+    s = _sim("lora", seed=1)
+    sizes = [1, 2399, 7, 600_000, 100_000, 497_593]
+    assert np.array_equal(one, np.concatenate([s.read(n) for n in sizes]))
+    assert not np.array_equal(one, _sim("lora", seed=2).read(1_200_000))
+    assert not np.array_equal(one, _sim("approach", seed=1, echo_dbc_override=-60.0).read(1_200_000))
+
+
+def test_lora_level_duty_and_band():
+    on, off = _lora_only(lora_dbfs=-20.0, lora_period_s=1.0, lora_burst_s=0.3, lora_start_s=0.25)
+    d = on.read(2 * FS).astype(np.complex128) - off.read(2 * FS).astype(np.complex128)
+    active = np.abs(d) > 1e-3
+    assert active.mean() == pytest.approx(0.3, abs=1e-3)
+    t_on = np.flatnonzero(active) / FS
+    assert t_on[0] == pytest.approx(0.25, abs=1e-5) and t_on[-1] == pytest.approx(1.55, abs=1e-5)
+    assert 20 * np.log10(np.abs(d[active]).mean()) == pytest.approx(-20.0, abs=0.01)  # constant envelope
+    # instantaneous frequency sweeps 75 kHz +- 62.5 kHz, with continuous phase
+    seg = d[int(0.4 * FS) : int(0.5 * FS)]
+    step = np.angle(seg[1:] * np.conj(seg[:-1]))
+    f_inst = step * FS / (2 * np.pi)
+    assert f_inst.min() >= 75e3 - 62.5e3 - 100 and f_inst.max() <= 75e3 + 62.5e3 + 100
+    assert f_inst.min() < 75e3 - 60e3 and f_inst.max() > 75e3 + 60e3
+    # no phase jump: the sample-to-sample step never changes by more than one sweep wrap
+    assert np.abs(np.diff(step)).max() <= 2 * np.pi * 125e3 / FS + 1e-6
+
+
+def test_lora_preamble_upchirps_then_data_symbols():
+    sf, bw = 9, 125e3
+    on, off = _lora_only(lora_sf=sf, lora_bw_hz=bw, lora_start_s=0.0, lora_offset_hz=0.0)
+    d = on.read(FS // 5).astype(np.complex128) - off.read(FS // 5).astype(np.complex128)
+    ts = (1 << sf) / bw
+    f_inst = np.angle(d[1:] * np.conj(d[:-1])) * FS / (2 * np.pi)
+    starts = np.round(np.arange(12) * ts * FS).astype(int) + 5
+    f0 = f_inst[starts]
+    assert np.all(f0[:8] < -bw / 2 + 2000)  # preamble: each symbol starts at -BW/2
+    assert np.any(f0[8:] > -bw / 2 + 5000)  # data: cyclically shifted chirps
+
+
+@pytest.mark.parametrize("bad", [
+    dict(lora_sf=0), dict(lora_bw_hz=0.0), dict(lora_burst_s=2.0), dict(lora_start_s=1.0),
+    dict(lora_offset_hz=1.15e6),
+])
+def test_lora_invalid_params(bad):
+    p, tg, _ = scenario("lora")
+    with pytest.raises(ValueError):
+        IQSimulator(RadarConfig(), replace(p, **bad), tg)
+
+
+def test_cli_lora_flag(tmp_path):
+    out = tmp_path / "x.cu8"
+    assert main(["--scenario", "empty", "--seconds", "0.5", "--lora", "--out", str(out)]) == 0
+    meta = json.loads((tmp_path / "x.cu8.json").read_text())
+    assert meta["params"]["lora_bursts"] is True
