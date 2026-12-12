@@ -18,6 +18,7 @@ bash scripts/demo_sim.sh          # puis ouvrir http://localhost:8000 ; Ctrl-C a
 - `--scenario approach|hover|far|none` : autres histoires.
 - Ports occupés ? `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scripts/demo_sim.sh`.
 - Variante en volets tmux : `bash scripts/demo_tmux.sh` (arrêt : `tmux kill-session -t pf-demo`).
+- Calibration isolée : les démos simulées (`demo_sim.sh`, `demo_full.sh`, `demo_tmux.sh sim`) utilisent un fichier de calibration temporaire (dans `$TMPDIR`, supprimé à l'arrêt sauf pour tmux), **jamais** `runs/calibration.json` : la calibration du vol réel ne fausse pas le plan B, et un point pris pendant la démo simulée ne touche pas la calibration réelle.
 
 ### Démo complète avec le vrai simulateur radar
 
@@ -27,7 +28,7 @@ PF_RADAR_DIR=/chemin/vers/radar bash scripts/demo_full.sh   # si le dépôt rada
 ```
 
 Un seul drone pour les deux chaînes. Dans l'ordre :
-1. référence du détecteur apprise **sans drone**, hors ligne en moins d'une seconde, sur le scénario `none` (`pf-detect --no-realtime --baseline 10 --save-ref`, dans un dossier temporaire supprimé à l'arrêt) ;
+1. référence du détecteur apprise **sans drone**, hors ligne en moins d'une seconde, sur le scénario `none` (`pf-detect --no-realtime --baseline 10 --save-ref`, appelé en processus : rien n'est envoyé sur les ports de démo ; dossier temporaire supprimé à l'arrêt, qui contient aussi la calibration isolée) ;
 2. `pf-fusion` ;
 3. depuis le dépôt radar, `uv run --no-sync radar fake --scenario flyby --loop --stdout --host 127.0.0.1 --port $PF_PORT` (jamais `uv sync` ni rien qui émet de la RF côté radar) ; la copie stdout ne sert qu'à lire le `t` du premier message, qui est l'instant 0 du scénario radar ;
 4. `pf-detect --source sim --scenario radar_flyby --loop --t0 <ce t> --ref <référence>` : même trajectoire, même origine de temps, même bouclage (`t mod 18,6 s`).
@@ -88,11 +89,15 @@ En une commande (fusion + écoute, Ctrl-C arrête les deux) :
 
 ```bash
 bash scripts/run_live.sh              # 1re fois : référence de 30 s, AUCUN drone ni radiocommande allumé
-bash scripts/run_live.sh              # ensuite : réutilise runs/reference.npz
-bash scripts/run_live.sh --new-ref    # refaire la référence
+bash scripts/run_live.sh              # ensuite : réutilise runs/reference-rsa.npz
+bash scripts/run_live.sh --new-ref    # refaire la référence (--new-ref accepté à n'importe quelle position)
 bash scripts/run_live.sh --margin 8 --ignore 2400:2480   # options en plus, passées à pf-detect
 bash scripts/demo_tmux.sh live        # même chose dans des volets tmux
 ```
+
+- Une référence **par source** : `runs/reference-rsa.npz`, `runs/reference-hackrf.npz` (`PF_SOURCE=hackrf`). Les dBm du RSA et les dBFS du HackRF ne se comparent pas : le repli HackRF apprend sa propre référence. Une ancienne `runs/reference.npz` est ignorée (le script indique la commande `mv` pour la reprendre).
+- Enregistrements horodatés à la seconde : `runs/spectra-AAAAMMJJ-HHMMSS.npz` (deux lancements dans la même minute ne s'écrasent plus).
+- Si `.venv` existe mais que `rsa_api` n'y est pas (après un simple `uv sync`), le script lance `uv sync --extra rsa` (réseau nécessaire) ; sinon il s'arrête avec un message clair.
 
 À la main, en deux terminaux :
 
@@ -100,9 +105,9 @@ bash scripts/demo_tmux.sh live        # même chose dans des volets tmux
 # Terminal A — fusion et affichage (à lancer en premier)
 uv run pf-fusion --cal runs/calibration.json
 # Terminal B — écoute passive. AUCUN drone ni radiocommande allumé pendant les 30 s de référence.
-uv run pf-detect --source rsa --baseline 30 --save-ref runs/reference.npz --record runs/spectra-$(date +%H%M).npz
+uv run pf-detect --source rsa --baseline 30 --save-ref runs/reference-rsa.npz --record runs/spectra-$(date +%Y%m%d-%H%M%S).npz
 # Relances suivantes, sans refaire la référence :
-uv run pf-detect --source rsa --ref runs/reference.npz --record runs/spectra-$(date +%H%M).npz
+uv run pf-detect --source rsa --ref runs/reference-rsa.npz --record runs/spectra-$(date +%Y%m%d-%H%M%S).npz
 ```
 
 `pf-detect` (et `pf-sim`) envoient le contrat vers `--host` (défaut `127.0.0.1`), mais le canal annexe (spectre, vérité, port 5006) part toujours vers `127.0.0.1`, la seule adresse où `pf-fusion` l'écoute : `--host <IP_DU_PC>` ne fait donc pas perdre le spectre. `--telemetry-host` ne sert que si on écoute l'annexe ailleurs.
@@ -114,7 +119,7 @@ Laisser tourner 5 minutes sans drone : il ne doit y avoir aucune alerte. Sinon, 
 Régler les seuils à froid sur un enregistrement de spectres :
 
 ```bash
-uv run pf-detect --source replay --replay-file runs/spectra-HHMM.npz --ref runs/reference.npz --margin 8 --no-realtime
+uv run pf-detect --source replay --replay-file runs/spectra-AAAAMMJJ-HHMMSS.npz --ref runs/reference-rsa.npz --margin 8 --no-realtime
 ```
 
 ## 5. Premier vol : regarder avant de calibrer
