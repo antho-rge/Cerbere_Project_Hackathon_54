@@ -106,6 +106,43 @@ def test_fake_loop_with_duration():
     msgs = run_fake(["--scenario", "approach", "--loop", "--duration", "20", "--no-realtime", "--stdout",
                      "--port", str(free_udp_port())])
     assert len(msgs) == 156
+    # #25.5: the kinematics really restart every 7.8 s (without --loop they freeze at
+    # 6 m / 0 m/s after 7.8 s, so nothing would be detected afterwards)
+    t0 = msgs[0]["t"]
+    rel = [(m["t"] - t0, m) for m in msgs]
+    det = [(t, m) for t, m in rel if m["detected"]]
+    for cycle in (0, 1):
+        start = cycle * 7.8
+        assert not any(start + 0.05 <= t < start + 1.5 for t, _ in det)  # far again: 45 → 37.5 m
+        late = [m for t, m in det if start + 5.5 <= t < start + 7.75]  # close: < 17.5 m, approaching
+        assert len(late) >= 10
+        assert all(m["doppler_hz"] > 0 for m in late)
+    ranges = [m["range_m"] for t, m in det if 7.8 + 5.5 <= t < 15.55 and m["range_m"] is not None]
+    assert ranges and float(np.median(ranges)) < 17.5
+
+
+def test_fake_duplicate_tones_refused(capsys):
+    """#13: duplicate tones used to crash with ZeroDivisionError (Δf = 0)."""
+    rc = fake_udp.main(["--tones", "868.95e6,868.95e6", "--scenario", "approach", "--no-realtime",
+                        "--port", str(free_udp_port())])
+    assert rc == 2
+    assert "dupliqu" in capsys.readouterr().err
+
+
+def test_fake_pacing_ignores_wall_clock_jumps(monkeypatch):
+    """#24: pacing on time.monotonic(): a wall clock stepping back 5 s must not freeze emission."""
+    real_time = time.time
+    calls = {"n": 0}
+
+    def stepped_back():
+        calls["n"] += 1
+        return real_time() - (5.0 if calls["n"] > 1 else 0.0)
+
+    monkeypatch.setattr(fake_udp.time, "time", stepped_back)
+    t0 = time.monotonic()
+    msgs = run_fake(["--duration", "0.3", "--rate", "10", "--stdout", "--port", str(free_udp_port())])
+    assert len(msgs) == 3
+    assert time.monotonic() - t0 < 3.0
 
 
 def test_fake_realtime_pacing():
@@ -204,3 +241,39 @@ def test_numpy_rng_seeded_isolated():
     np.random.seed(0)
     run_fake(["--scenario", "approach", "--no-realtime", "--seed", "1", "--port", str(free_udp_port())])
     assert np.random.rand() == a
+
+
+def test_listen_broken_pipe_exits_cleanly():
+    """`radar listen | grep -m1 …`: the reader exits, listen must stop without a traceback."""
+    import subprocess
+    import sys
+
+    port = free_udp_port()
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "radar", "listen", "--port", str(port), "--bind", "127.0.0.1", "--timeout", "20"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    try:
+        line = b'{"src":"rsa","t":1}\n'
+        deadline = time.monotonic() + 15
+        first = b""
+        while not first and time.monotonic() < deadline:  # wait until listen is bound
+            _send(port, [line])
+            import select
+            if select.select([proc.stdout], [], [], 0.2)[0]:
+                first = proc.stdout.readline()
+        assert first
+        proc.stdout.close()  # like grep -m1 exiting
+        for _ in range(20):
+            if proc.poll() is not None:
+                break
+            _send(port, [line])
+            time.sleep(0.1)
+        rc = proc.wait(timeout=15)
+        err = proc.stderr.read().decode()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    assert "Traceback" not in err and "BrokenPipe" not in err, err
+    assert rc == 0

@@ -10,6 +10,7 @@ import time
 import numpy as np
 
 from radar.config import C, RadarConfig, add_common_args, config_from_args
+from radar.listen import silence_stdout
 from radar.messages import UdpSender, detection_to_message, encode
 from radar.types import Detection
 
@@ -130,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         file=sys.stderr,
     )
     t0 = time.time()
+    t0_mono = time.monotonic()  # pacing clock: immune to wall-clock steps (chrony, date -s)
     i = 0
     try:
         while i < n_total:
@@ -137,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.no_realtime:
                 t_unix = t0 + t_elapsed
             else:
-                delay = t0 + t_elapsed - time.time()
+                delay = t0_mono + t_elapsed - time.monotonic()
                 if delay > 0:
                     time.sleep(delay)
                 t_unix = time.time()
@@ -150,6 +152,8 @@ def main(argv: list[str] | None = None) -> int:
             i += 1
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:  # e.g. `radar fake --stdout | head -1`
+        silence_stdout()
     finally:
         sender.close()
     print(f"radar fake : {i} message(s) émis, {sender.errors} erreur(s) réseau", file=sys.stderr)

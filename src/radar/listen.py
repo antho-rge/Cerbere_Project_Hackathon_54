@@ -3,11 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import io
+import os
 import socket
 import sys
 import time
 
 from radar.messages import parse, validate
+
+
+def silence_stdout() -> None:
+    """After a BrokenPipeError (reader gone, e.g. `| grep -m1`), point stdout at /dev/null
+    so that the interpreter's exit-time flush does not raise again."""
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        os.close(devnull)
+    except (OSError, ValueError, AttributeError, io.UnsupportedOperation):
+        pass
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"radar listen : message invalide : {err}", file=sys.stderr)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:  # stdout reader exited (`radar listen | grep -m1 …`): clean stop
+        silence_stdout()
     finally:
         sock.close()
     print(f"radar listen : {received} message(s) reçu(s), {invalid} invalide(s)", file=sys.stderr)
