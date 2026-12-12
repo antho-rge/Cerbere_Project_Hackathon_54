@@ -6,7 +6,9 @@ Received signal, per tone k (receive offset o_k = tone_k - rx_center):
     echo   : B(t) * exp(j(2*pi*o_k*t + phi(t) - 2*pi*f_k*2R(t)/c))     (one per active target)
 
 phi(t) is common to everything: frequency offset (cfo + drift) plus a random-walk phase
-noise. Then Gaussian noise per I/Q rail and an optional cu8 quantization round trip.
+noise. Optional receiver impairments (tests): a DC residual and a CW spur at a fixed offset
+from the RX centre (neither shares the TX frequency offset), and a TX switched on only after
+`tx_on_s`. Then Gaussian noise per I/Q rail and an optional cu8 quantization round trip.
 
 The signal is produced in fixed internal blocks (10 slow samples) whose random draws depend
 only on (seed, block index), so the output does not depend on how `read` is chunked.
@@ -23,7 +25,7 @@ from dataclasses import asdict, dataclass, replace
 import numpy as np
 
 from radar.config import C, RadarConfig, add_common_args, config_from_args
-from radar.iqformat import complex_to_cu8, cu8_to_complex
+from radar.iqformat import complex_to_cu8
 from radar.link import _echo_constant_db
 
 SLOW_PER_BLOCK = 10  # internal block = 10 slow samples (24 000 samples at 2.4 MS/s)
@@ -49,7 +51,11 @@ class Target:
         return np.maximum(r, MIN_RANGE_M)
 
     def velocity_at(self, t):
-        return self.v_mps + self.accel_mps2 * (np.asarray(t, dtype=np.float64) - self.t_start)
+        """dR/dt; 0 while the range is clamped at 1 m (the target is then still in the IQ)."""
+        tau = np.asarray(t, dtype=np.float64) - self.t_start
+        r = self.r0_m + self.v_mps * tau + 0.5 * self.accel_mps2 * tau * tau
+        v = self.v_mps + self.accel_mps2 * tau
+        return np.where(r > MIN_RANGE_M, v, 0.0)
 
 
 @dataclass
@@ -63,6 +69,10 @@ class SimParams:
     quantize: bool = True
     echo_dbc_override: float | None = None  # forces the echo level (tests)
     seed: int = 0
+    dc_offset_lsb: complex = 0j  # receiver DC residual (I + jQ), in quantization steps
+    spur_offset_hz: float | None = None  # CW spur, offset from the RX centre (no TX CFO)
+    spur_dbfs: float = -60.0
+    tx_on_s: float = 0.0  # TX tones (direct + echoes) present only from this time
 
 
 class IQSimulator:
@@ -90,9 +100,16 @@ class IQSimulator:
         ]
         i = np.arange(self._block, dtype=np.float64)
         self._tau = i / self.sample_rate
+        self._tau2pi = 2.0 * np.pi * self._tau
+        self._tau2pi_sq = 2.0 * np.pi * self._tau * self._tau
         self._w = (np.arange(self._spb, dtype=np.float64) / self._spb)[None, :]
         # per-tone carrier over one block, relative to the block start
-        self._carrier = [np.exp(2j * np.pi * o * self._tau) for o in self._offsets]
+        self._carrier = [np.exp(2j * np.pi * o * self._tau).astype(np.complex64) for o in self._offsets]
+        p = self.params
+        if p.spur_offset_hz is not None:
+            self._spur_carrier = np.exp(2j * np.pi * p.spur_offset_hz * self._tau).astype(np.complex64)
+            self._spur_amp = 10.0 ** (p.spur_dbfs / 20.0)
+        self._dc = np.complex64(complex(p.dc_offset_lsb) / 127.5)
         self.reset()
 
     def reset(self) -> None:
@@ -150,44 +167,65 @@ class IQSimulator:
         tau = self._tau
         rng = np.random.default_rng([p.seed, b])
 
-        # common phase phi(t): cfo + drift (cycles) + random walk (rad)
+        # common phase phi(t): cfo + drift (cycles) + random walk (rad); float64, reduced
+        # modulo 2*pi before the float32 cos/sin
+        # (|phi| stays below ~2*pi*250 rad: the float32 rounding is < 1e-4 rad, and common to
+        # every path, so invisible in the envelope)
         cyc0 = math.fmod(p.cfo_hz * t0 + 0.5 * p.cfo_drift_hz_s * t0 * t0, 1.0)
-        phi = 2.0 * np.pi * (cyc0 + (p.cfo_hz + p.cfo_drift_hz_s * t0) * tau + 0.5 * p.cfo_drift_hz_s * tau * tau)
+        f0 = p.cfo_hz + p.cfo_drift_hz_s * t0
+        phi = self._tau2pi * f0
+        if p.cfo_drift_hz_s:
+            phi += self._tau2pi_sq * (0.5 * p.cfo_drift_hz_s)
+        phi += 2.0 * np.pi * cyc0
         if p.phase_noise_rw > 0:
-            rw = np.cumsum(rng.standard_normal(self._block)) * p.phase_noise_rw + self._rw_phase
+            rw = rng.standard_normal(self._block)
+            rw[0] += self._rw_phase / p.phase_noise_rw
+            rw = np.cumsum(rw, out=rw)
+            rw *= p.phase_noise_rw
             self._rw_phase = float(rw[-1])
             phi += rw
+        phi32 = phi.astype(np.float32)
+        common = np.empty(self._block, dtype=np.complex64)
+        common.real = np.cos(phi32)
+        common.imag = np.sin(phi32)
 
         # slow echo factor on the 1 kHz grid (block edges included), linearly interpolated
         s0 = b * SLOW_PER_BLOCK
         t_slow = np.arange(s0, s0 + SLOW_PER_BLOCK + 1, dtype=np.float64) / self.cfg.slow_rate
         echo = self._echo_slow(t_slow)
 
-        x = np.zeros(self._block, dtype=np.complex128)
+        x = np.zeros(self._block, dtype=np.complex64)
         for k, o in enumerate(self._offsets):
             c0 = np.exp(2j * np.pi * self._carrier_cycles0(o, n0))
             if echo is None:
-                x += (self._direct[k] * c0) * self._carrier[k]
+                x += np.complex64(self._direct[k] * c0) * self._carrier[k]
             else:
                 e = echo[k]
                 env = self._direct[k] + (e[:-1, None] * (1.0 - self._w) + e[1:, None] * self._w).ravel()
-                x += (c0 * env) * self._carrier[k]
-        x *= np.exp(1j * phi)
+                x += (c0 * env).astype(np.complex64) * self._carrier[k]
+        x *= common
+        if p.tx_on_s > t0:  # TX still off for (part of) this block
+            x[t0 + tau < p.tx_on_s] = 0
 
+        if p.spur_offset_hz is not None:
+            c0 = np.exp(2j * np.pi * math.fmod(p.spur_offset_hz * n0 / fs, 1.0))
+            x += np.complex64(self._spur_amp * c0) * self._spur_carrier
+        if self._dc:
+            x += self._dc
+
+        v = x.view(np.float32)  # interleaved I/Q
         if p.noise_rms_lsb > 0:
-            sigma = p.noise_rms_lsb / 127.5
-            nz = rng.standard_normal((2, self._block)) * sigma
-            x.real += nz[0]
-            x.imag += nz[1]
+            sigma = np.float32(p.noise_rms_lsb / 127.5)
+            v += rng.standard_normal(2 * self._block, dtype=np.float32) * sigma
 
         if p.quantize:
-            out = cu8_to_complex(complex_to_cu8(x))
+            # same as cu8_to_complex(complex_to_cu8(x)), without the uint8/float64 round trip
+            q = np.clip(np.round(v * np.float32(127.5) + np.float32(127.5)), 0, 255)
+            v[:] = (q - np.float32(127.5)) / np.float32(127.5)
         else:
-            out = np.empty(self._block, dtype=np.complex64)
-            out.real = np.clip(x.real, -1.0, 1.0)
-            out.imag = np.clip(x.imag, -1.0, 1.0)
+            np.clip(v, -1.0, 1.0, out=v)
         self._block_index += 1
-        return out
+        return x
 
     def read(self, n: int) -> np.ndarray:
         """Next n samples (complex64), continuous from one call to the next."""
@@ -293,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         "n_samples": total,
         "seconds": total / cfg.rx_sample_rate,
         "t0": None,
-        "params": asdict(params),
+        "params": {k: [v.real, v.imag] if isinstance(v, complex) else v for k, v in asdict(params).items()},
         "targets": [
             {**asdict(tg), "t_end": tg.t_end if math.isfinite(tg.t_end) else None} for tg in targets
         ],

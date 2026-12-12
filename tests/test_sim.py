@@ -167,10 +167,86 @@ def test_cli_writes_file(tmp_path, monkeypatch):
 
 @pytest.mark.slow
 def test_speed_at_least_twice_realtime():
+    # CPU time of this process (not wall clock): insensitive to the load of other processes
     sim = _sim()
     sim.read(24_000)
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     for _ in range(30):
         sim.read(240_000)
-    elapsed = time.perf_counter() - t0
-    assert elapsed < 3.0 / 2.0, f"3 s de signal en {elapsed:.2f} s"
+    elapsed = time.process_time() - t0
+    assert elapsed < 3.0 / 2.0, f"3 s de signal en {elapsed:.2f} s CPU"
+
+
+def test_common_phase_exact_with_drift():
+    # cfo + drift, far from t = 0: the float32 common phase must still match the model
+    cfg = RadarConfig.from_profile("cw")
+    p = SimParams(noise_rms_lsb=0.0, quantize=False, phase_noise_rw=0.0, cfo_hz=19_000.0, cfo_drift_hz_s=200.0)
+    sim = IQSimulator(cfg, p, [])
+    sim.read(int(3.0 * FS))
+    x = sim.read(48_000).astype(np.complex128)
+    t = 3.0 + np.arange(48_000) / FS
+    o = cfg.rx_offsets_hz[0]
+    ref = np.exp(2j * np.pi * (o * t + p.cfo_hz * t + 0.5 * p.cfo_drift_hz_s * t * t))
+    ref *= 10 ** (p.direct_dbfs / 20) * np.exp(-2j * np.pi * cfg.tones_hz[0] * cfg.baseline_m / C)
+    assert np.max(np.abs(x - ref)) < 1e-3 * np.abs(ref[0])
+
+
+def test_velocity_zero_while_range_clamped():
+    t = Target(2.0, -5.0)
+    assert float(t.velocity_at(0.1)) == -5.0
+    assert float(t.velocity_at(10.0)) == 0.0
+    assert t.velocity_at(np.array([0.0, 0.5])).tolist() == [-5.0, 0.0]
+    p, tg, _ = scenario("approach")
+    sim = IQSimulator(RadarConfig(), p, tg)
+    assert sim.truth(10.0) == [(1.0, 0.0)]
+
+
+def test_new_params_default_off():
+    p = SimParams()
+    assert p.dc_offset_lsb == 0 and p.spur_offset_hz is None and p.tx_on_s == 0.0
+
+
+def _line_dbfs(x, f):
+    t = np.arange(len(x)) / FS
+    return 20 * np.log10(abs(np.mean(x.astype(np.complex128) * np.exp(-2j * np.pi * f * t))))
+
+
+def test_dc_offset_and_spur():
+    cfg = RadarConfig.from_profile("legal")
+    p = SimParams(dc_offset_lsb=2 - 1j, spur_offset_hz=5_000.0, spur_dbfs=-50.0, seed=1)
+    x = IQSimulator(cfg, p, []).read(240_000)
+    dc = x.astype(np.complex128).mean() * 127.5
+    assert abs(dc - (2 - 1j)) < 0.05
+    assert _line_dbfs(x, 5_000.0) == pytest.approx(-50.0, abs=0.3)
+    # the spur does not share the TX frequency offset; the tones still do
+    assert _line_dbfs(x, cfg.rx_offsets_hz[0] + p.cfo_hz) == pytest.approx(p.direct_dbfs, abs=0.5)
+
+
+def test_tx_on_delay():
+    cfg = RadarConfig()
+    p = SimParams(tx_on_s=0.0355, noise_rms_lsb=0.0, quantize=False, spur_offset_hz=3_000.0)
+    x = IQSimulator(cfg, p, [Target(10.0, -5.0)]).read(240_000)
+    n_on = int(0.0355 * FS)
+    spur = 1e-3 * np.exp(2j * np.pi * 3_000.0 * np.arange(n_on) / FS)
+    assert np.max(np.abs(x[:n_on] - spur)) < 1e-6  # only the spur before the TX is on
+    a = 10 ** (p.direct_dbfs / 20)
+    assert np.mean(np.abs(x[n_on + 1 :]) ** 2) == pytest.approx(2 * a * a, rel=0.01)  # two tones on
+
+
+def test_cli_meta_with_complex_dc(tmp_path):
+    from radar import sim as simmod
+
+    out = tmp_path / "d.cu8"
+    orig = simmod.scenario
+
+    def with_dc(name):
+        p, tg, d = orig(name)
+        return replace(p, dc_offset_lsb=1.5 + 0.5j), tg, d
+
+    simmod.scenario = with_dc
+    try:
+        assert main(["--scenario", "empty", "--seconds", "0.01", "--out", str(out)]) == 0
+    finally:
+        simmod.scenario = orig
+    meta = json.loads((tmp_path / "d.cu8.json").read_text())
+    assert meta["params"]["dc_offset_lsb"] == [1.5, 0.5]
