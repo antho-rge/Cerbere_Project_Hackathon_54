@@ -518,3 +518,40 @@ def test_measurements_finite_when_linear_power_underflows():
         assert np.isfinite([d.f_center_hz, d.bw_hz, d.p_dbm, d.excess_db]).all()
         lo, hi = BANDS_HZ[0] if d.f_center_hz < 4e9 else BANDS_HZ[1]
         assert lo < d.f_center_hz < hi
+
+
+# ------------------------------------------------------- reference file (review #22)
+
+
+def _small_reference(level: float) -> Reference:
+    freqs = make_grid()
+    return Reference(freqs, np.full((2, freqs.size), level, dtype=np.float32), BIN_HZ, {"level": level})
+
+
+def test_reference_save_creates_parent_directory(tmp_path):
+    path = tmp_path / "runs" / "sub" / "reference.npz"
+    _small_reference(-100.0).save(path)
+    assert Reference.load(path).meta == {"level": -100.0}
+
+
+def test_reference_save_is_atomic(tmp_path, monkeypatch):
+    path = tmp_path / "reference.npz"
+    _small_reference(-100.0).save(path)
+
+    def broken_savez(fh, **arrays):
+        fh.write(b"partial garbage")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(np, "savez", broken_savez)
+    with pytest.raises(OSError, match="disk full"):
+        _small_reference(-90.0).save(path)
+    monkeypatch.undo()
+    # the previous file is intact and no temporary file is left behind
+    back = Reference.load(path)
+    assert back.meta == {"level": -100.0} and np.all(back.levels_db == -100.0)
+    assert [p.name for p in tmp_path.iterdir()] == ["reference.npz"]
+
+    # a successful save replaces it
+    _small_reference(-90.0).save(path)
+    assert Reference.load(path).meta == {"level": -90.0}
+    assert [p.name for p in tmp_path.iterdir()] == ["reference.npz"]

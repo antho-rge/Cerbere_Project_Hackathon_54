@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
+import tempfile
 import warnings
 from collections import deque
 from dataclasses import dataclass, field
@@ -51,15 +53,30 @@ class Reference:
     meta: dict = field(default_factory=dict)  # backend, gains, reference level, date, duration
 
     def save(self, path: Path) -> None:
-        """Write a ``.npz`` (exactly at ``path``) with ``meta`` stored as a JSON string."""
-        with open(Path(path), "wb") as fh:
-            np.savez(
-                fh,
-                freqs_hz=np.asarray(self.freqs_hz, dtype=np.float64),
-                levels_db=np.asarray(self.levels_db, dtype=np.float32),
-                bin_hz=np.float64(self.bin_hz),
-                meta=np.array(json.dumps(self.meta)),
-            )
+        """Write a ``.npz`` (exactly at ``path``) with ``meta`` stored as a JSON string.
+
+        The parent directory is created if needed. The file is written next to its destination
+        then renamed: an interrupted save never leaves a truncated reference behind.
+        """
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                np.savez(
+                    fh,
+                    freqs_hz=np.asarray(self.freqs_hz, dtype=np.float64),
+                    levels_db=np.asarray(self.levels_db, dtype=np.float32),
+                    bin_hz=np.float64(self.bin_hz),
+                    meta=np.array(json.dumps(self.meta)),
+                )
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
 
     @staticmethod
     def load(path: Path) -> Reference:
