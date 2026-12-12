@@ -179,6 +179,7 @@ class Detector:
         self._window: deque[tuple[float, np.ndarray]] = deque()
         self._t_start: float | None = None  # first frame time (start of learning)
         self._next_eval: float | None = None
+        self._last_t: float | None = None  # time of the previous frame (clock steps back)
         self._n_baseline_evals = 0
         self.window_span_s = 0.0  # time span of the window at the last evaluation
         self._last_frame: SpectrumFrame | None = None
@@ -281,6 +282,14 @@ class Detector:
         self._last_frame = frame
         if self._t_start is None:
             self._t_start = t
+        elif self._last_t is not None and t < self._last_t - _EPS_T:
+            # Frame clock stepped back (NTP on time.time(), review-final #14): the window holds
+            # "future" frames that would never age out and the next evaluation is far ahead.
+            # Start the window again, evaluate as soon as possible, keep the learning progress.
+            self._window.clear()
+            self._next_eval = None
+            self._t_start += t - self._last_t
+        self._last_t = t
 
         win = self._window
         # Slow sweeps (review-final #5): the window keeps at least 3 frames (the minimum of an

@@ -323,6 +323,7 @@ class Pipeline:
         self._eval_t: float | None = None  # frame time of the last detector evaluation
         self._slow_warn_t: float | None = None
         self._stretch_logged = False
+        self._last_t: float | None = None  # time of the previous frame (clock steps back)
 
     # -------------------------------------------------------------- source info
 
@@ -396,6 +397,16 @@ class Pipeline:
         if self.t_first is None:
             self.t_first = t
             self.next_msg_t = t
+        elif self._last_t is not None and t < self._last_t - _EPS_T:
+            # Frame clock stepped back (review-final #14): message grid restarted from now (else
+            # no heartbeat for the size of the step), stale detection forgotten, durations kept.
+            self.log(f"Attention : l'horloge des trames a reculé de {_fr(self._last_t - t)} s (NTP ?)")
+            self.next_msg_t = t
+            self.t_first += t - self._last_t
+            self.last_det = None
+            self._recent.clear()
+            self._eval_t = t
+        self._last_t = t
         if self.recorder is not None:
             self.recorder.write(frame)
         self.n_frames += 1

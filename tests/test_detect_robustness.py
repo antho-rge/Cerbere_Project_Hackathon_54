@@ -308,3 +308,48 @@ def test_13_lone_drone_switching_off_stays_primary_while_stale():
             assert all(e.primary for e in det.last_emitters), det.last_emitters  # never "other"
             stale_seen |= any(e.stale for e in det.last_emitters)
     assert stale_seen and det.last_emitters == ()
+
+
+# ------------------------------------------------------------------ #14.1 clock stepping back
+
+
+JUMP_S = 600.0  # NTP step back of the frame clock (RsaSource stamps frames with time.time())
+
+
+def _shifted(gen: FrameGen, after_s: float):
+    """Frames of `gen`, with t stepped back by JUMP_S from `after_s` (seconds since T0) on."""
+    while True:
+        fr = gen.next()
+        if fr.t - T0 >= after_s:
+            fr = type(fr)(fr.t - JUMP_S, fr.freqs_hz, fr.power_dbm, fr.bin_hz, fr.rbw_hz, True)
+        yield fr
+
+
+def test_14_detector_resumes_after_clock_steps_back():
+    drone = Src(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 12.0, t_on=21.0)
+    det = Detector(DetectorConfig(baseline_s=20.0))
+    out = []
+    for fr in _shifted(FrameGen(seed=12, emitters=[drone]), 26.0):
+        if fr.t - T0 > 30.0 - JUMP_S and fr.t < T0:
+            break
+        d = det.push(fr)
+        if d is not None:
+            out.append(d)
+    after = [d for d in out if d.t < T0]
+    assert len(after) >= 6  # evaluations resume within ~1 s, every period_s
+    assert after[0].t - (T0 + 26.0 - JUMP_S) < 1.0
+    assert all(d.detected for d in after) and len(det._window) <= 9
+
+
+def test_14_pipeline_keeps_sending_after_clock_steps_back():
+    args = build_parser().parse_args(["--source", "sim", "--baseline", "5", "--cal", "/nonexistent/c.json"])
+    msgs: list[RsaMsg] = []
+    pipe = Pipeline(args, msgs.append, None, lambda _s: None, time.time)
+    for fr in _shifted(FrameGen(seed=13), 8.0):
+        if fr.t < T0 and fr.t - (T0 - JUMP_S) > 12.0:
+            break
+        pipe.push(fr)
+    after = [m.t for m in msgs if m.t < T0]
+    assert len(after) >= 7  # heartbeat every 0.5 s right after the jump
+    assert after[0] - (T0 + 8.0 - JUMP_S) < 0.2
+    np.testing.assert_allclose(np.diff(after), 0.5, atol=1e-6)
