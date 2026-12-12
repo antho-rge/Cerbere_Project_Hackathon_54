@@ -502,3 +502,35 @@ def test_huge_finite_powers_do_not_poison_engine() -> None:
     for x in (s.range_m, s.range_sigma_m, s.passive_range_m, s.passive_range_sigma_m):
         assert x is None or math.isfinite(x)
     json.dumps(state_to_dict(s), allow_nan=False)
+
+
+# ---------------------------------------------------------------------------------------------------- review #10
+def test_p0_not_recalibrated_on_future_radar_reference() -> None:
+    """--use-msg-time with the radar clock 2 s ahead: the radar reference is newer than the passive bucket."""
+    eng = FusionEngine()
+    t = feed_radar(eng, T0 + 2.0, T0 + 4.6, lambda _: 20.0, None)  # radar stamped T0+2 .. T0+4.4
+    assert eng.state(t).range_sigma_m < 5.0
+    for k in range(3):  # passive samples of [T0+3.5, T0+4.5], flushed at T0+4.5 (radar last at T0+4.4: ok)...
+        eng.on_message(rsa(T0 + 3.5 + 0.5 * k, MODEL.power_at(20.0)), T0 + 3.5 + 0.5 * k)
+    assert eng.state(T0 + 4.5).p0_updates == 1
+    eng2 = FusionEngine()
+    feed_radar(eng2, T0 + 2.0, T0 + 4.6, lambda _: 20.0, None)
+    for k in range(3):  # ...but a bucket of [T0+1, T0+2] compares with a radar range from up to 2.4 s later
+        eng2.on_message(rsa(T0 + 1.0 + 0.5 * k, MODEL.power_at(20.0)), T0 + 1.0 + 0.5 * k)
+    assert eng2.state(T0 + 4.5).p0_updates == 0
+
+
+def test_p0_offset_unbiased_on_steady_approach() -> None:
+    """Noise-free approach at 2.4 m/s, exact model: a bucket dated at its end would bias P0 by ~-0.7 dB."""
+    eng = FusionEngine()
+    true_r = lambda t: 30.0 - 2.4 * (t - T0)
+    t = T0
+    while t < T0 + 7.0:
+        eng.on_message(rsa(t, MODEL.power_at(true_r(t))), t)
+        for k in range(3):
+            tr = t + 0.1 + 0.15 * k
+            eng.on_message(radar(tr, true_r(tr), -2.4), tr)
+        t += 0.5
+    s = eng.state(t)
+    assert s.p0_updates >= 5
+    assert s.p0_offset_db == pytest.approx(0.0, abs=0.25)

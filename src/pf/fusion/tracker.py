@@ -12,7 +12,7 @@ from pf.config import band_key
 from pf.contract import Msg, RadarMsg, RsaMsg
 from pf.fusion.kalman import RangeKalman
 from pf.fusion.p0 import P0Recalibrator
-from pf.model import DEFAULT_MODELS, LogDistanceModel
+from pf.model import DEFAULT_MODELS, RANGE_MIN_M, LogDistanceModel
 
 SOURCES = ("rsa", "radar")
 RADAR_DEFAULT_SIGMA_M = 2.5  # SPEC §11.1: radar message without range_sigma_m
@@ -94,6 +94,12 @@ class _Bucket:
     t_start: float
     p_dbm: list[float] = field(default_factory=list)
     ranges: list[tuple[float, float | None]] = field(default_factory=list)  # (range_m, sigma_m) if no p_dbm
+    times: list[float] = field(default_factory=list)  # filtering time of every sample above
+
+    @property
+    def t_mid(self) -> float:
+        """Mean time of the samples: when the bucket's average actually describes the target."""
+        return sum(self.times) / len(self.times) if self.times else self.t_start
 
 
 @dataclass(slots=True)
@@ -320,6 +326,7 @@ class FusionEngine:
             self._bucket.p_dbm.append(p_dbm)
         elif r_m is not None:
             self._bucket.ranges.append((r_m, msg.range_sigma_m))
+        self._bucket.times.append(t)
 
     def _maybe_flush(self, t: float) -> None:
         b = self._bucket
@@ -378,17 +385,28 @@ class FusionEngine:
         kf = self._kf
         if kf is not None:
             kf.predict(t_meas)
+            # The bucket mean describes the target at the mean time of its samples, not at the bucket end, and
+            # the track may already be later than that (radar updates inside the bucket): compare the power with
+            # the track range carried back to that time (review #10; ~-0.7 dB of P0 bias on a 2.4 m/s approach).
+            r_ref = max(kf.r_m + kf.v_mps * (b.t_mid - kf.t), 0.0)
             if (
                 band is not None
                 and math.isfinite(p_mean)
-                and t_meas - self._last_radar_accept_t < cfg.p0_max_radar_age_s
+                and 0.0 <= t_meas - self._last_radar_accept_t < cfg.p0_max_radar_age_s  # never a future reference
                 and kf.sigma_r_m <= cfg.p0_max_radar_sigma_m
-                and kf.r_m >= cfg.p0_min_range_m
+                and r_ref >= cfg.p0_min_range_m
             ):  # rule 5: recalibrate first...
-                self._recalibrator(band).update(t_meas, p_mean, self._model(band), kf.r_m, kf.sigma_r_m)
+                self._recalibrator(band).update(b.t_mid, p_mean, self._model(band), r_ref, kf.sigma_r_m)
         r, sigma = self._passive_range(*meas)  # ...then the range from the recalibrated model
         if r is not None and sigma is not None:
-            self._range_measurement("rsa", r, PASSIVE_SIGMA_INFLATION * sigma, t_meas)
+            sigma *= PASSIVE_SIGMA_INFLATION
+            if kf is not None:
+                # Same dating: the bucket range is the target's at t_mid; carry it to the track time with the track
+                # velocity, its uncertainty added to the measurement's (first-order H = [1, -dt]).
+                dt = max(kf.t - b.t_mid, 0.0)
+                r = max(r + kf.v_mps * dt, RANGE_MIN_M)
+                sigma = math.hypot(sigma, dt * kf.sigma_v_mps)
+            self._range_measurement("rsa", r, sigma, t_meas)
 
     # ------------------------------------------------------------------ radar (rule 3)
     def _on_radar(self, msg: RadarMsg, t: float) -> None:
