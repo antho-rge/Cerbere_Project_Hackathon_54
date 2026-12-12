@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -219,6 +220,60 @@ def _check_script_error_code(script: str) -> None:
     assert "pf-detect s'est arrêté" not in out
 
 
+def _free_ports() -> tuple[int, int, int]:
+    """Two UDP ports and one TCP port, all bound at once (so distinct), released just before use."""
+    socks = [socket.socket(socket.AF_INET, t) for t in (socket.SOCK_DGRAM, socket.SOCK_DGRAM, socket.SOCK_STREAM)]
+    try:
+        for s in socks:
+            s.bind(("127.0.0.1", 0))
+        return tuple(s.getsockname()[1] for s in socks)  # type: ignore[return-value]
+    finally:
+        for s in socks:
+            s.close()
+
+
+def _check_demo_sim_isolated_calibration(tmp_path: Path) -> None:
+    """Final review #8: demo_sim.sh uses a temporary calibration file (never runs/calibration.json), removed on stop."""
+    udp, tel, http = _free_ports()
+    env = {**_env(), "PF_PORT": str(udp), "PF_TELEMETRY_PORT": str(tel), "PF_HTTP_PORT": str(http),
+           "TMPDIR": str(tmp_path)}  # fmt: skip
+    proc = subprocess.Popen(["bash", str(SCRIPTS_DIR / "demo_sim.sh")], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, env=env, stdin=subprocess.DEVNULL)  # fmt: skip
+    try:
+        data = None
+        deadline = time.monotonic() + 20
+        while data is None and time.monotonic() < deadline and proc.poll() is None:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{http}/api/calibration", timeout=1) as r:
+                    data = json.loads(r.read())
+            except OSError:
+                time.sleep(0.1)
+        assert data is not None, f"demo_sim.sh n'a pas démarré (code {proc.poll()})"
+        path = Path(data["path"])
+        assert path.parent.parent == tmp_path and path.parent.name.startswith("pf-demo-sim."), path
+        proc.send_signal(signal.SIGTERM)
+        out, _ = proc.communicate(timeout=15)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate()
+    assert proc.returncode == 0, out
+    assert not path.parent.exists()
+
+
+def _check_sim_scripts_never_use_field_calibration(_arg: str) -> None:
+    for script in ("demo_sim.sh", "demo_full.sh"):
+        text = (SCRIPTS_DIR / script).read_text()
+        assert "runs/calibration.json\"" not in text and "--cal runs/" not in text, script
+        for line in text.splitlines():
+            if line.lstrip().startswith(('"$BIN/pf-fusion"', '"$BIN/pf-detect"')):
+                assert '--cal "$CAL"' in line, (script, line)
+    tmux = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
+    sim = tmux[tmux.index("    sim)"): tmux.index("    live)")]
+    assert "mktemp" in sim and "--cal $CAL" in sim
+    assert '"$BIN/pf-fusion --cal $CAL ' in tmux
+
+
 # --------------------------------------------------------------------------- tests
 #
 # These checks spend most of their time waiting on other processes (start-up, detection, shell
@@ -231,6 +286,8 @@ _CHECKS: dict[str, tuple] = {
     "test_fusion_and_detect_sim_processes_detect_and_stop_cleanly": (_check_fusion_and_detect_sim, "tmp"),
     **{f"test_stop_children_kills_survivors_after_wait[{s}]": (_check_stop_children, s) for s in SCRIPTS},
     **{f"test_script_keeps_error_code_when_fusion_cannot_start[{s}]": (_check_script_error_code, s) for s in SCRIPTS},
+    "test_demo_sim_uses_isolated_calibration": (_check_demo_sim_isolated_calibration, "tmp"),
+    "test_sim_scripts_never_use_field_calibration": (_check_sim_scripts_never_use_field_calibration, ""),
 }  # fmt: skip
 
 
@@ -346,3 +403,11 @@ def test_live_scripts_call_ensure_venv_with_rsa_for_the_rsa_source():
     assert 'ensure_venv "$([[ "$SOURCE" == rsa ]] && echo 1 || echo 0)"' in live
     tmux = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
     assert 'ensure_venv "$([[ "$MODE" == live && "${PF_SOURCE:-rsa}" == rsa ]] && echo 1 || echo 0)"' in tmux
+
+
+def test_demo_sim_uses_isolated_calibration(checks, request):
+    _wait_check(checks, request.node.name)
+
+
+def test_sim_scripts_never_use_field_calibration(checks, request):
+    _wait_check(checks, request.node.name)

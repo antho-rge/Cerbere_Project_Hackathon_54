@@ -43,17 +43,20 @@ BIN="$ROOT/.venv/bin"
 case "$MODE" in
     sim)
         T0="$("$BIN/python" -c 'import time; print(f"{time.time() + 5:.3f}")')"
-        DETECT="$BIN/pf-detect --source sim --scenario demo --baseline 8 --t0 $T0 $PORTS"
+        # Isolated calibration: the simulated demo never reads runs/calibration.json of the real flight.
+        CAL="$(mktemp -d "${TMPDIR:-/tmp}/pf-demo-tmux.XXXXXX")/calibration.json"
+        DETECT="$BIN/pf-detect --source sim --scenario demo --baseline 8 --cal $CAL --t0 $T0 $PORTS"
         OTHER="$BIN/pf-sim --only radar --scenario demo --t0 $T0 $PORTS"
         ;;
     live)
         mkdir -p runs
+        CAL="runs/calibration.json"
         if [[ -f runs/reference.npz ]]; then
             REF="--ref runs/reference.npz"
         else
             REF="--baseline 30 --save-ref runs/reference.npz"
         fi
-        DETECT="$BIN/pf-detect --source ${PF_SOURCE:-rsa} $REF --cal runs/calibration.json"
+        DETECT="$BIN/pf-detect --source ${PF_SOURCE:-rsa} $REF --cal $CAL"
         DETECT="$DETECT --record runs/spectra-$(date +%H%M).npz $PORTS"
         OTHER="echo 'Radar réel attendu sur UDP $PORT. Sans radar : $BIN/pf-sim --only radar --scenario demo $PORTS'"
         ;;
@@ -62,7 +65,7 @@ esac
 
 HOLD="; read -r -p 'Processus terminé. Entrée pour fermer le volet…'"
 tmux new-session -d -s "$SESSION" -n pf -c "$ROOT" \
-    "$BIN/pf-fusion --cal runs/calibration.json $PORTS --http-port $HTTP_PORT$HOLD"
+    "$BIN/pf-fusion --cal $CAL $PORTS --http-port $HTTP_PORT$HOLD"
 tmux split-window -v -t "$SESSION:pf" -c "$ROOT" "sleep 1.5; $DETECT$HOLD"
 tmux split-window -v -t "$SESSION:pf" -c "$ROOT" "sleep 1.5; $OTHER$HOLD"
 tmux select-layout -t "$SESSION:pf" even-vertical

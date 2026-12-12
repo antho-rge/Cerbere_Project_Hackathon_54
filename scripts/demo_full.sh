@@ -58,6 +58,7 @@ fi
 BIN="$ROOT/.venv/bin"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pf-demo-full.XXXXXX")"
 REF="$WORK/reference.npz"
+CAL="$WORK/calibration.json"   # isolated: never runs/calibration.json of the real flight
 FIRST="$WORK/radar_first.jsonl"
 
 PIDS=()
@@ -116,7 +117,7 @@ if ! "$BIN/pf-detect" --source sim --scenario none --no-realtime --baseline "$BA
 fi
 
 # 2. Fusion and dashboard.
-"$BIN/pf-fusion" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
+"$BIN/pf-fusion" --cal "$CAL" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
 FUSION=$!; PIDS+=("$FUSION")
 if ! wait_fusion; then
     echo "pf-fusion n'a pas démarré (port déjà pris ?)" >&2
@@ -126,7 +127,7 @@ fi
 # 3. Real radar simulator, looped. Its stdout copy only serves to read the first message (scenario time 0).
 (
     cd "$RADAR_DIR"
-    exec env -u VIRTUAL_ENV -u PYTHONPATH uv run --no-sync radar fake --scenario "$RADAR_SCENARIO" --loop \
+    exec env -u VIRTUAL_ENV -u PYTHONPATH -u UV_PROJECT_ENVIRONMENT uv run --no-sync radar fake --scenario "$RADAR_SCENARIO" --loop \
         --host 127.0.0.1 --port "$PORT" --stdout
 ) > >({ IFS= read -r line && printf '%s\n' "$line" > "$FIRST.part" && mv "$FIRST.part" "$FIRST"; exec cat >/dev/null; }) &
 RADAR=$!; PIDS+=("$RADAR")
@@ -146,7 +147,7 @@ done
 T0="$("$BIN/python" -c 'import json, sys; print(f"{json.loads(open(sys.argv[1]).readline())["t"]:.3f}")' "$FIRST")"
 
 # 4. Passive chain on the radar's time origin, looped like radar fake (t % duration).
-"$BIN/pf-detect" --source sim --scenario "$SCENARIO" --loop --t0 "$T0" --ref "$REF" \
+"$BIN/pf-detect" --source sim --scenario "$SCENARIO" --loop --t0 "$T0" --ref "$REF" --cal "$CAL" \
     --port "$PORT" --telemetry-port "$TELEMETRY_PORT" &
 DETECT=$!; PIDS+=("$DETECT")
 

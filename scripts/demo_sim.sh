@@ -29,6 +29,9 @@ if [[ ! -x .venv/bin/pf-fusion ]]; then
     uv sync -q
 fi
 BIN="$ROOT/.venv/bin"
+# Isolated calibration: the simulated demo never reads (or writes) runs/calibration.json of the real flight.
+CAL_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pf-demo-sim.XXXXXX")"
+CAL="$CAL_DIR/calibration.json"
 
 PIDS=()
 # SIGTERM to every child, wait at most STOP_WAIT_S, then SIGKILL the survivors.
@@ -71,12 +74,13 @@ cleanup() {
     echo
     echo "Arrêt de la démo…"
     stop_children
+    rm -rf "$CAL_DIR"
     exit "$rc"
 }
 trap 'cleanup 0' INT TERM
 trap 'cleanup $?' EXIT
 
-"$BIN/pf-fusion" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
+"$BIN/pf-fusion" --cal "$CAL" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
 FUSION=$!; PIDS+=("$FUSION")
 if ! wait_fusion; then
     echo "pf-fusion n'a pas démarré (port déjà pris ?)" >&2
@@ -90,7 +94,7 @@ echo "============================================================"
 
 while true; do
     T0="$("$BIN/python" -c "import time; print(f'{time.time() + $LEAD_S:.3f}')")"
-    "$BIN/pf-detect" --source sim --scenario "$SCENARIO" --t0 "$T0" --baseline "$BASELINE" \
+    "$BIN/pf-detect" --source sim --scenario "$SCENARIO" --t0 "$T0" --baseline "$BASELINE" --cal "$CAL" \
         --port "$PORT" --telemetry-port "$TELEMETRY_PORT" &
     DETECT=$!; PIDS+=("$DETECT")
     "$BIN/pf-sim" --only radar --scenario "$SCENARIO" --t0 "$T0" \
