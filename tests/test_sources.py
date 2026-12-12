@@ -163,7 +163,7 @@ def test_rtl_source_with_fake_binary(cfg, fake_rtl):
         # settle discarded: the first block read equals the simulator after 0.5 s
     finally:
         src.close()
-    assert src._proc.poll() is not None
+    assert src.returncode is not None
 
 
 def test_rtl_source_settle_discards_start(cfg, fake_rtl):
@@ -206,7 +206,7 @@ def test_rtl_source_close_stops_realtime_fake(cfg, fake_rtl, monkeypatch):
     t = time.monotonic()
     src.close()
     assert time.monotonic() - t < 2.5
-    assert src._proc.returncode is not None
+    assert src.returncode is not None
     assert any("RTL-SDR Blog V4 Detected" in line for line in src._lines)
 
 
@@ -250,3 +250,81 @@ def test_fake_tool_is_executable():
     assert os.access(FAKE_RTL, os.X_OK)
     assert FAKE_RTL.read_text().startswith("#!/usr/bin/env python3")
     assert shutil.which(str(FAKE_RTL))
+
+
+# ---- review fixes (#1, #6, #22) ----------------------------------------------------------
+
+def test_build_command_zero_gain_is_manual_not_agc(cfg):
+    # real rtl_sdr: gain = (int)(atof(arg) * 10); 0 -> AGC. 0.1 -> nearest_gain -> 0 dB manual.
+    cmd = RtlSdrSource(cfg.replace(rx_gain_db=0.0)).build_command()
+    assert cmd[cmd.index("-g") + 1] == "0.1"
+    cmd = RtlSdrSource(cfg.replace(rx_gain_db=0.9)).build_command()
+    assert cmd[cmd.index("-g") + 1] == "0.9"
+
+
+def test_rtl_source_uses_cfg_sample_rate(cfg):
+    c = cfg.replace(rx_sample_rate=1_200_000)
+    c.validate()
+    src = RtlSdrSource(c)
+    assert src.sample_rate == 1_200_000
+    cmd = src.build_command()
+    assert cmd[cmd.index("-s") + 1] == "1200000"
+
+
+@pytest.fixture
+def hung_rtl(monkeypatch, tmp_path):
+    """rtl_sdr that starts then never delivers a sample (frozen USB)."""
+    b = tmp_path / "rtl_sdr_hung"
+    b.write_text('#!/bin/sh\necho "Found 1 device(s):" >&2\nexec sleep 60\n')
+    b.chmod(0o755)
+    monkeypatch.setenv("RADAR_RTL_SDR_BIN", str(b))
+    return b
+
+
+def test_rtl_source_read_timeout(cfg, hung_rtl):
+    src = RtlSdrSource(cfg, settle_s=0.0, read_timeout_s=0.5, start_timeout_s=0.5)
+    t = time.monotonic()
+    try:
+        with pytest.raises(RuntimeError, match="ne fournit plus d'échantillons.*USB"):
+            src.read(2400)
+    finally:
+        src.close()
+    assert time.monotonic() - t < 6.0
+
+
+def test_rtl_source_own_session(cfg, fake_rtl):
+    src = RtlSdrSource(cfg, settle_s=0.0)
+    try:
+        src.start()
+        # Ctrl-C in the terminal must not reach rtl_sdr directly
+        assert os.getsid(src._proc.pid) != os.getsid(0)
+    finally:
+        src.close()
+
+
+def test_rtl_source_close_resets_state(cfg, fake_rtl):
+    src = RtlSdrSource(cfg, settle_s=0.0)
+    try:
+        assert len(src.read(2400)) == 2400
+        src.close()
+        assert src._proc is None and src.returncode is not None
+        assert len(src.read(2400)) == 2400  # restarted lazily
+    finally:
+        src.close()
+    src.close()  # idempotent
+
+
+def test_truncation_step_follows_slow_rate(tmp_path):
+    c = RadarConfig.from_profile("wide", slow_rate=500)
+    c.validate()
+    unit = c.rx_sample_rate // c.slow_rate  # 4800
+    p = tmp_path / "x.cu8"
+    p.write_bytes(bytes(2 * (unit + 2400)))
+    src = FileSource(p, slow_rate=c.slow_rate)
+    assert len(src.read(10 * unit)) == unit
+    src.close()
+
+    s = SimSource(c, "hover", stop_at_end=True)
+    s._total = 10 * unit + 2400
+    assert len(s.read(10 * unit)) == 10 * unit
+    assert s.read(10 * unit) is None

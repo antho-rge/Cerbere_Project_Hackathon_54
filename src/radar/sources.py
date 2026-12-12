@@ -10,6 +10,7 @@ import argparse
 import collections
 import json
 import os
+import select
 import signal
 import subprocess
 import threading
@@ -24,8 +25,12 @@ from radar.iqformat import clip_fraction, cu8_to_complex
 from radar.sim import SCENARIOS, IQSimulator, SimParams, Target, scenario
 from radar.types import IQSource
 
-RTL_SAMPLE_RATE = 2_400_000
+RTL_SAMPLE_RATE = 2_400_000  # default when a file has no metadata
 SOURCE_KINDS = ("rtl", "sim", "file")
+DEFAULT_SLOW_RATE = 1_000
+RTL_READ_TIMEOUT_S = 3.0  # no byte for this long once streaming: dongle frozen (USB)
+RTL_START_TIMEOUT_S = 15.0  # first byte: device init + settle can be slow on a Pi
+RTL_MIN_MANUAL_GAIN = 0.05  # rtl_sdr: (int)(gain*10) == 0 selects AGC
 
 
 class _Pacer:
@@ -46,9 +51,18 @@ class _Pacer:
             time.sleep(deadline - now)
 
 
-def _slow_step(sample_rate: int) -> int:
-    """Granularity of a truncated last block (one slow sample: 2 400 samples at 2.4 MS/s)."""
-    return max(1, sample_rate // 1000)
+def _slow_step(sample_rate: int, slow_rate: int = DEFAULT_SLOW_RATE) -> int:
+    """Granularity of a truncated last block: one slow sample (2 400 samples at 2.4 MS/s, 1 kHz)."""
+    return max(1, sample_rate // max(1, int(slow_rate)))
+
+
+def rtl_gain_arg(gain_db: float) -> str:
+    """Value of `rtl_sdr -g`. The real tool computes `(int)(atof(arg) * 10)` and switches to AGC when
+    it is 0, so a manual 0 dB is sent as 0.1 (nearest_gain then selects 0 dB)."""
+    g = float(gain_db)
+    if g < RTL_MIN_MANUAL_GAIN:
+        return "0.1"
+    return f"{g:g}"
 
 
 # ---- simulator ------------------------------------------------------------------------
@@ -89,7 +103,7 @@ class SimSource:
         if self.stop_at_end:
             left = self._total - self.sim.samples_read
             if left < n:
-                step = _slow_step(self.sample_rate)
+                step = _slow_step(self.sample_rate, self.cfg.slow_rate)
                 n = (max(left, 0) // step) * step
                 if n == 0:
                     return None
@@ -120,7 +134,7 @@ class FileSource:
     when present. Returns None at end of file; a partial last block is truncated to a multiple of
     one slow sample (None if empty)."""
 
-    def __init__(self, path: str | os.PathLike, realtime: bool = False):
+    def __init__(self, path: str | os.PathLike, realtime: bool = False, slow_rate: int | None = None):
         self.path = Path(path)
         self.meta: dict = {}
         meta_path = _neighbour_json(self.path)
@@ -135,6 +149,11 @@ class FileSource:
         t0 = self.meta.get("t0")
         self.t0: float | None = float(t0) if isinstance(t0, (int, float)) else None
         self.sample_rate = int(self.meta.get("sample_rate") or RTL_SAMPLE_RATE)
+        if slow_rate is None:
+            mcfg = self.meta.get("config")
+            sr = mcfg.get("slow_rate") if isinstance(mcfg, dict) else None
+            slow_rate = int(sr) if isinstance(sr, (int, float)) and sr > 0 else DEFAULT_SLOW_RATE
+        self.slow_rate = int(slow_rate)
         try:
             self._f = open(self.path, "rb")
         except OSError as e:
@@ -148,7 +167,7 @@ class FileSource:
             return None
         buf = self._f.read(2 * n)
         if len(buf) < 2 * n:
-            step = 2 * _slow_step(self.sample_rate)
+            step = 2 * _slow_step(self.sample_rate, self.slow_rate)
             buf = buf[: (len(buf) // step) * step]
             if not buf:
                 return None
@@ -165,26 +184,37 @@ class FileSource:
 # ---- rtl_sdr subprocess -------------------------------------------------------------
 
 class RtlSdrSource:
-    """`rtl_sdr ... -` subprocess. Started lazily on the first `read` (or by `start()`)."""
+    """`rtl_sdr ... -` subprocess. Started lazily on the first `read` (or by `start()`).
 
-    def __init__(self, cfg: RadarConfig, settle_s: float = 0.5):
+    rtl_sdr runs in its own session: a Ctrl-C in the terminal reaches only Python, which then stops
+    rtl_sdr through `close()` (so the shutdown stays clean). Reads time out: no byte for
+    `read_timeout_s` (`start_timeout_s` before the first byte) raises `RuntimeError` instead of
+    blocking forever on a frozen USB dongle. After `close()`, a new `read` restarts rtl_sdr.
+    """
+
+    def __init__(self, cfg: RadarConfig, settle_s: float = 0.5, read_timeout_s: float = RTL_READ_TIMEOUT_S,
+                 start_timeout_s: float = RTL_START_TIMEOUT_S):
         self.cfg = cfg
         self.settle_s = settle_s
-        self.sample_rate = RTL_SAMPLE_RATE
+        self.read_timeout_s = float(read_timeout_s)
+        self.start_timeout_s = float(start_timeout_s)
+        self.sample_rate = int(cfg.rx_sample_rate)
         self.t0: float | None = None
         self.clip_fraction = 0.0
+        self.returncode: int | None = None
         self._proc: subprocess.Popen | None = None
         self._lines: collections.deque[str] = collections.deque(maxlen=200)
         self._reader: threading.Thread | None = None
         self._settled = False
+        self._got_data = False
 
     def build_command(self) -> list[str]:
         binary = os.environ.get("RADAR_RTL_SDR_BIN") or "rtl_sdr"
         return [
             binary,
             "-f", str(int(round(self.cfg.rx_center_hz))),
-            "-s", str(RTL_SAMPLE_RATE),
-            "-g", f"{self.cfg.rx_gain_db:g}",
+            "-s", str(self.sample_rate),
+            "-g", rtl_gain_arg(self.cfg.rx_gain_db),
             "-p", str(int(self.cfg.rx_ppm)),
             "-",
         ]
@@ -194,39 +224,54 @@ class RtlSdrSource:
             return
         cmd = self.build_command()
         self._lines.clear()
+        self.returncode = None
+        self._settled = False
+        self._got_data = False
         try:
             self._proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                          stderr=subprocess.PIPE, bufsize=0)
+                                          stderr=subprocess.PIPE, bufsize=0, start_new_session=True)
         except FileNotFoundError:
             raise RuntimeError(
                 f"binaire introuvable : {cmd[0]!r} (installer rtl-sdr — paquet rtl-sdr — ou définir RADAR_RTL_SDR_BIN)"
             ) from None
         except PermissionError:
             raise RuntimeError(f"binaire non exécutable : {cmd[0]!r}") from None
-        self._reader = threading.Thread(target=self._read_stderr, name="rtl_sdr-stderr", daemon=True)
+        self._reader = threading.Thread(target=self._read_stderr, args=(self._proc,), name="rtl_sdr-stderr",
+                                        daemon=True)
         self._reader.start()
 
-    def _read_stderr(self) -> None:
-        proc = self._proc
-        assert proc is not None and proc.stderr is not None
-        for raw in iter(proc.stderr.readline, b""):
-            self._lines.append(raw.decode("utf-8", "replace").rstrip())
+    def _read_stderr(self, proc: subprocess.Popen) -> None:
+        assert proc.stderr is not None
+        try:
+            for raw in iter(proc.stderr.readline, b""):
+                self._lines.append(raw.decode("utf-8", "replace").rstrip())
+        except (OSError, ValueError):
+            pass
 
     def stderr_tail(self, n: int = 10) -> str:
         return "\n".join(list(self._lines)[-n:])
 
-    def _failure(self) -> RuntimeError:
+    def _failure(self, stalled: bool = False) -> RuntimeError:
         proc = self._proc
         code = None
-        if proc is not None:
+        if proc is not None and not stalled:
             try:
                 code = proc.wait(timeout=2.0)
             except subprocess.TimeoutExpired:
                 code = None
-        if self._reader is not None:
+        elif proc is not None:
+            code = proc.poll()
+        if self._reader is not None and code is not None:
             self._reader.join(timeout=1.0)
         tail = self.stderr_tail()
-        msg = f"rtl_sdr s'est arrêté (code {code})" if code is not None else "rtl_sdr ne fournit plus d'échantillons"
+        if code is not None:
+            msg = f"rtl_sdr s'est arrêté (code {code})"
+        elif stalled:
+            wait = self.read_timeout_s if self._got_data else self.start_timeout_s
+            msg = (f"rtl_sdr ne fournit plus d'échantillons depuis {wait:g} s (USB ? débrancher/rebrancher "
+                   "le RTL-SDR, vérifier l'alimentation, puis `rtl_test`)")
+        else:
+            msg = "rtl_sdr ne fournit plus d'échantillons"
         if tail:
             msg += " ; fin de sa sortie d'erreur :\n" + tail
         else:
@@ -238,13 +283,19 @@ class RtlSdrSource:
     def _read_exact(self, nbytes: int) -> bytes:
         proc = self._proc
         assert proc is not None and proc.stdout is not None
+        fd = proc.stdout.fileno()
         buf = bytearray(nbytes)
         view = memoryview(buf)
         got = 0
         while got < nbytes:
+            timeout = self.read_timeout_s if self._got_data else self.start_timeout_s
+            ready, _, _ = select.select([fd], [], [], timeout)
+            if not ready:
+                raise self._failure(stalled=True)
             k = proc.stdout.readinto(view[got:])  # type: ignore[attr-defined]
             if not k:
                 raise self._failure()
+            self._got_data = True
             got += k
         return bytes(buf)
 
@@ -283,6 +334,11 @@ class RtlSdrSource:
             self._reader.join(timeout=1.0)
         if proc.stderr is not None:
             proc.stderr.close()
+        self.returncode = proc.returncode
+        self._proc = None
+        self._reader = None
+        self._settled = False
+        self._got_data = False
 
     def __del__(self):  # best effort, never leave rtl_sdr running
         try:
@@ -316,5 +372,5 @@ def make_source(cfg: RadarConfig, args: argparse.Namespace) -> IQSource:
         path = getattr(args, "file", None)
         if not path:
             raise ValueError("--source file demande --file CHEMIN.cu8")
-        return FileSource(path, realtime=bool(realtime))
+        return FileSource(path, realtime=bool(realtime), slow_rate=cfg.slow_rate)
     raise ValueError(f"source inconnue : {kind!r} (choix : {', '.join(SOURCE_KINDS)})")
