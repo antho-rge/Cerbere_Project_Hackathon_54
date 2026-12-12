@@ -136,6 +136,12 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as e:
         print(f"radar calibrate : {e}", file=sys.stderr)
         return 2
+    except OSError as e:
+        name = getattr(e, "filename", None)
+        reason = e.strerror or str(e)
+        print(f"radar calibrate : fichier de configuration illisible : {name + ' : ' if name else ''}{reason}",
+              file=sys.stderr)
+        return 2
 
     existing = float(cfg.range_offset_m)
     # processing config: the simulated bias shifts the measured ranges like fixed clutter would

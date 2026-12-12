@@ -88,3 +88,10 @@ def test_calibrate_uses_run_pipeline(monkeypatch, in_tmp):
     monkeypatch.setattr(pipeline, "run_pipeline", spy)
     assert _run("--seconds", "5") == 0
     assert calls and calls[0]["max_seconds"] == 5.0
+
+
+def test_calibrate_missing_config(in_tmp, capsys):
+    assert calibrate.main(["--true-range", "10", "--source", "sim", "--config", str(in_tmp / "absent.json")]) == 2
+    err = capsys.readouterr().err
+    assert "absent.json" in err and "Traceback" not in err
+    assert not (in_tmp / "radar_calib.json").exists()
