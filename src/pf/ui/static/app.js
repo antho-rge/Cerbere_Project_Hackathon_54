@@ -458,7 +458,11 @@
     return p0 - 10 * n * Math.log10(r / d0);
   }
 
-  function signed(v, digits) { return isNum(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), digits) : "—"; }
+  function signed(v, digits) {
+    if (!isNum(v)) return "—";
+    const r = Number(v.toFixed(digits));   // no "−0,0"
+    return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt(Math.abs(r), digits);
+  }
   function dbm(v) { return isNum(v) ? (v < 0 ? "−" : "") + fmt(Math.abs(v), 1) + " dBm" : "—"; }
 
   function setCalMsg(text, kind) {
@@ -502,8 +506,11 @@
     const bands = calBands();
     const keys = Object.keys(bands);
     if (!cal.band || !(cal.band in bands)) {
-      // prefer a band that already has points
-      cal.band = keys.find((k) => (get(bands[k], "points") || []).length) || keys[0] || null;
+      // prefer the band currently detected, then a band that already has points
+      const f = get(get(last, "state"), "f_center_hz");
+      const live = isNum(f) ? (f < 4e9 ? "2g4" : "5g8") : null;   // same split as pf.config.band_key
+      cal.band = (live in bands ? live : null) ||
+        keys.find((k) => (get(bands[k], "points") || []).length) || keys[0] || null;
     }
 
     const tabs = $("cal-tabs");
