@@ -54,67 +54,111 @@ def _get_state(url: str) -> dict:
         return json.loads(r.read())
 
 
+def _start_fusion(tmp_path: Path, procs: list[subprocess.Popen]) -> tuple[subprocess.Popen, list[str], str, int, int]:
+    """pf-fusion on ephemeral ports; returns (proc, output lines so far, url, contract port, annex port)."""
+    fusion = subprocess.Popen(
+        [*_cmd("pf-fusion", "pf.cli.fusion"), "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
+         "--http-port", "0", "--cal", str(tmp_path / "calibration.json"), "--log-dir", str(tmp_path / "runs"),
+         "--max-seconds", "60"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=_env(),
+    )  # fmt: skip
+    procs.append(fusion)
+    q: queue.Queue = queue.Queue()
+    threading.Thread(target=_reader, args=(fusion.stdout, q), daemon=True).start()
+
+    lines: list[str] = []
+    url = udp = tel = None
+    deadline = time.monotonic() + 20
+    while (url is None or udp is None) and time.monotonic() < deadline:
+        try:
+            line = q.get(timeout=0.5)
+        except queue.Empty:
+            continue
+        assert line is not None, "pf-fusion s'est arrêté :\n" + "".join(lines)
+        lines.append(line)
+        if m := re.search(r"Tableau de bord : (http://\S+?)/?$", line.strip()):
+            url = m.group(1).replace("localhost", "127.0.0.1")
+        if m := re.search(r"contrat [\d.]+:(\d+), annexe [\d.]+:(\d+)", line):
+            udp, tel = int(m.group(1)), int(m.group(2))
+    assert url and udp and tel, "".join(lines)
+    http_port = int(url.rsplit(":", 1)[1])
+    assert not {udp, tel, http_port} & FIXED_PORTS
+    return fusion, lines, url, udp, tel
+
+
+def _wait_detection(url: str, timeout: float, *, with_range: bool = False) -> dict:
+    t_start = time.monotonic()
+    while time.monotonic() - t_start < timeout:
+        st = _get_state(url)["state"]
+        if st["detected"] and (not with_range or st["range_m"] is not None):
+            return st
+        time.sleep(0.2)
+    raise AssertionError(f"pas de détection en {timeout:.0f} s : {_get_state(url)}")
+
+
+def _close_all(procs: list[subprocess.Popen]) -> None:
+    for p in procs:
+        _stop(p)
+        for stream in (p.stdout, p.stderr):
+            if stream is not None:
+                stream.close()
+
+
 def test_fusion_and_sim_processes_detect_and_stop_cleanly(tmp_path):
     procs: list[subprocess.Popen] = []
     try:
-        fusion = subprocess.Popen(
-            [*_cmd("pf-fusion", "pf.cli.fusion"), "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
-             "--http-port", "0", "--cal", str(tmp_path / "calibration.json"), "--log-dir", str(tmp_path / "runs"),
-             "--max-seconds", "60"],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=_env(),
-        )
-        procs.append(fusion)
-        q: queue.Queue = queue.Queue()
-        threading.Thread(target=_reader, args=(fusion.stdout, q), daemon=True).start()
-
-        lines: list[str] = []
-        url = udp = tel = None
-        deadline = time.monotonic() + 20
-        while (url is None or udp is None) and time.monotonic() < deadline:
-            try:
-                line = q.get(timeout=0.5)
-            except queue.Empty:
-                continue
-            assert line is not None, "pf-fusion s'est arrêté :\n" + "".join(lines)
-            lines.append(line)
-            if m := re.search(r"Tableau de bord : (http://\S+?)/?$", line.strip()):
-                url = m.group(1).replace("localhost", "127.0.0.1")
-            if m := re.search(r"contrat [\d.]+:(\d+), annexe [\d.]+:(\d+)", line):
-                udp, tel = int(m.group(1)), int(m.group(2))
-        assert url and udp and tel, "".join(lines)
-        http_port = int(url.rsplit(":", 1)[1])
-        assert not {udp, tel, http_port} & FIXED_PORTS
-
+        fusion, lines, url, udp, tel = _start_fusion(tmp_path, procs)
         sim = subprocess.Popen(
             [*_cmd("pf-sim", "pf.cli.sim"), "--scenario", "approach", "--speed", "10",
              "--port", str(udp), "--telemetry-port", str(tel)],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=_env(),
-        )
+        )  # fmt: skip
         procs.append(sim)
 
-        t_start = time.monotonic()
-        detected = None
-        while time.monotonic() - t_start < 15:
-            st = _get_state(url)["state"]
-            if st["detected"]:
-                detected = st
-                break
-            time.sleep(0.2)
-        assert detected is not None, f"pas de détection en 15 s : {_get_state(url)}"
-        assert detected["verdict"] in ("passive", "confirmed", "radar_only")
+        detected = _wait_detection(url, 15)
+        # the passive chain speaks first (150 m, radar range 30 m): never radar alone
+        assert detected["verdict"] in ("passive", "confirmed"), detected
 
         # the server logs what it received
         logs = list((tmp_path / "runs").glob("msgs-*.jsonl"))
         assert len(logs) == 1 and logs[0].stat().st_size > 0
 
-        assert _stop(sim) is not None
+        assert sim.poll() is None, "pf-sim s'est arrêté trop tôt"
+        assert _stop(sim) == 0, sim.stderr.read() if sim.stderr else ""  # SIGTERM: clean exit 0
         assert _stop(fusion) == 0, "".join(lines)
     finally:
-        for p in procs:
-            _stop(p)
-            for stream in (p.stdout, p.stderr):
-                if stream is not None:
-                    stream.close()
+        _close_all(procs)
+    assert all(p.poll() is not None for p in procs)
+
+
+def test_fusion_and_detect_sim_processes_detect_and_stop_cleanly(tmp_path):
+    """pf-detect --source sim (spectra -> detector -> contract) into a real pf-fusion (review #16.5)."""
+    procs: list[subprocess.Popen] = []
+    try:
+        fusion, lines, url, udp, tel = _start_fusion(tmp_path, procs)
+        # demo: drone on at t = 10 s. With t0 8 s in the past, the 2 s reference is learned at once
+        # (elapsed frames are processed but not sent) and the drone appears about 2 s after start.
+        t0 = time.time() - 8.0
+        detect = subprocess.Popen(
+            [*_cmd("pf-detect", "pf.cli.detect"), "--source", "sim", "--scenario", "demo", "--baseline", "2",
+             "--t0", f"{t0:.3f}", "--cal", str(tmp_path / "calibration.json"),
+             "--port", str(udp), "--telemetry-port", str(tel)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=_env(),
+        )  # fmt: skip
+        procs.append(detect)
+
+        detected = _wait_detection(url, 20, with_range=True)
+        assert detected["verdict"] == "passive", detected
+        assert 50 < detected["range_m"] < 800, detected
+
+        assert detect.poll() is None, "pf-detect s'est arrêté trop tôt"
+        rc = _stop(detect)
+        err = detect.stderr.read() if detect.stderr else ""
+        assert rc == 0, err
+        assert "DRONE" in err and "Traceback" not in err
+        assert _stop(fusion) == 0, "".join(lines)
+    finally:
+        _close_all(procs)
     assert all(p.poll() is not None for p in procs)
 
 
