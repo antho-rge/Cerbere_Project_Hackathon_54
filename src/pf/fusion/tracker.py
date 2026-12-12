@@ -59,6 +59,7 @@ class FusionConfig:
     radar_max_range_m: float = 25.0  # coverage: the constraint needs range + 2 sigma below this; 0 disables F1
     radar_min_speed_mps: float = 2.0  # Doppler blind speed (v_min)
     radar_blind_after_s: float = 0.5  # no radar detection for that long (radar still sending) -> constraint
+    radar_lock_max_age_s: float = 10.0  # ...only if the radar locked this track (accepted update) that recently
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +158,8 @@ class FusionEngine:
         self._last_passive: tuple[str | None, float, float | None, float | None] | None = None
         self._blind = False  # Doppler-blind constraint active since the last confirmed radar detection
         self._last_blind_t = -math.inf  # last application of the constraint
+        self._blind_v0 = 0.0  # |v| of the track when the episode started (undone on release)
+        self._blind_spent_t = -math.inf  # radar lock whose blind episode was released: no new one until a newer lock
 
     # ------------------------------------------------------------------ public API
     def reset(self) -> None:
@@ -409,6 +412,8 @@ class FusionEngine:
                 and r_ref >= cfg.p0_min_range_m
             ):  # rule 5: recalibrate first...
                 self._recalibrator(band).update(b.t_mid, p_mean, self._model(band), r_ref, kf.sigma_r_m)
+            if self._blind and self._passive_contradicts_blind(band, p_mean, r_ref, kf.sigma_r_m):
+                self._release_blind(t_meas)  # before the update, so that it can pull the track (final review #1)
         r, sigma = self._passive_range(*meas)  # ...then the range from the recalibrated model
         if r is not None and sigma is not None:
             sigma *= PASSIVE_SIGMA_INFLATION
@@ -469,8 +474,13 @@ class FusionEngine:
         blind_s = t - self._last_radar_det_t
         if blind_s < cfg.radar_blind_after_s:
             return
+        # Only a track the radar has locked recently (final review #1): a radar that never saw it (mute, shorter real
+        # coverage) says nothing about its speed. One episode per radar lock: once released, wait for a new lock.
+        if not self._last_radar_accept_t > self._blind_spent_t:
+            return
         r, _, sigma_r, _ = kf.peek(t)
-        if r + 2.0 * sigma_r > cfg.radar_max_range_m:
+        if t - self._last_radar_accept_t > cfg.radar_lock_max_age_s or r + 2.0 * sigma_r > cfg.radar_max_range_m:
+            self._release_blind(t)
             return
         kf.predict(t)
         if not self._blind:
@@ -478,10 +488,33 @@ class FusionEngine:
             # Model that maneuver (std = current speed) so the constraint also takes back the range extrapolated since.
             # When the radar has been silent for long (track entering coverage), the timing is unknown: velocity only.
             recent = blind_s <= cfg.radar_blind_after_s + BLIND_CONSTRAINT_PERIOD_S
-            kf.add_velocity_change(abs(kf.v_mps), blind_s if recent else 0.0)
+            self._blind_v0 = abs(kf.v_mps)
+            kf.add_velocity_change(self._blind_v0, blind_s if recent else 0.0)
             self._blind = True
         kf.constrain_velocity(cfg.radar_min_speed_mps)
         self._last_blind_t = t
+
+    def _release_blind(self, t: float) -> None:
+        """End a Doppler-blind episode whose premise failed (track leaving coverage, lock too old, passive power saying
+        the target is well beyond): the target may as well have kept its speed since the last detection, so give the
+        track back that uncertainty (the constraint had shrunk it), and allow no new episode before a new radar lock.
+        """
+        kf = self._kf
+        if not self._blind or kf is None:
+            return
+        kf.predict(t)
+        elapsed = max(t - self._last_radar_det_t, 0.0) if math.isfinite(self._last_radar_det_t) else 0.0
+        kf.add_velocity_change(max(self._blind_v0, self.cfg.radar_min_speed_mps), elapsed)
+        self._blind = False
+        self._blind_spent_t = self._last_radar_accept_t
+
+    def _passive_contradicts_blind(self, band: str | None, p_mean: float, r_track: float, sigma_r: float) -> bool:
+        """The bucket power puts the target clearly beyond the constrained track: even 2 sigma (power) closer than
+        the passive range, it is still farther than the track's r + 2 sigma_r."""
+        if band is None or not math.isfinite(p_mean):
+            return False
+        c = self._corrected(band)
+        return p_mean < c.power_at(r_track + 2.0 * sigma_r) - 2.0 * c.sigma_db
 
     # ------------------------------------------------------------------ range updates (rules 6, 7)
     def _range_measurement(self, src: str, z_m: float, sigma_m: float, t: float) -> None:

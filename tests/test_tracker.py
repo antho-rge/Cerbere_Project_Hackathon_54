@@ -661,3 +661,57 @@ def test_new_track_leaves_doppler_blind_episode() -> None:
         eng.on_message(radar(tk, 60.0, None, sigma=0.5), tk)
     assert eng.state(tk).range_m == pytest.approx(60.0, abs=1.0)
     assert not eng._blind and eng._last_blind_t == -math.inf
+
+
+# F1 traps (final review #1), on the message simulator: the radar's real coverage is 15 m (fading to 0 at 20 m) and the
+# target recedes at 5 m/s after a turn at 6 m; and a radar that keeps sending non-detections but never detects.
+def _sim_run(waypoints, sim_cfg, seed: int, cfg: FusionConfig | None = None):
+    from pf.scenario import Scenario
+    from pf.sim_msgs import Truth, generate
+
+    sc = Scenario(name="f1", waypoints=waypoints, t_on_s=0.0, t_off_s=waypoints[-1][0])
+    eng, out = FusionEngine(cfg or FusionConfig()), []
+    for t, item in generate(sc, sim_cfg, seed=seed):
+        if isinstance(item, Truth):
+            out.append((item, eng.state(t)))
+        else:
+            eng.on_message(item, t)
+    return out
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_doppler_blind_released_when_radar_coverage_is_shorter(seed: int) -> None:
+    from pf.sim_msgs import SimConfig
+
+    out = _sim_run(((0.0, 45.0), (7.8, 6.0), (27.8, 106.0)), SimConfig(radar_max_range_m=15.0), seed)
+    late = [(tr, st) for tr, st in out if tr.t >= 22.0]
+    assert late and all(st.range_m is not None and st.range_sigma_m is not None for _, st in late)
+    for tr, st in late:  # before the fix: 14-17 m +- 4 m while the target is at 72-106 m
+        assert abs(st.range_m - tr.range_m) <= 3.0 * st.range_sigma_m  # type: ignore[operator]
+    assert all(st.range_m > 30.0 for tr, st in late if tr.t >= 24.0)  # type: ignore[operator]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_doppler_blind_never_applied_without_radar_lock(seed: int) -> None:
+    """A radar that never detected the target says nothing about its speed: same track as with F1 disabled."""
+    from pf.sim_msgs import SimConfig
+
+    wp = ((0.0, 40.0), (10.0, 10.0), (20.0, 10.0), (30.0, 40.0))
+    mute = SimConfig(radar_min_speed_mps=1e9)  # non-detections only
+    out = _sim_run(wp, mute, seed)
+    ref = _sim_run(wp, mute, seed, FusionConfig(radar_max_range_m=0.0))
+    assert [st.range_m for _, st in out] == [st.range_m for _, st in ref]
+    assert [st.v_sigma_mps for _, st in out] == [st.v_sigma_mps for _, st in ref]
+
+
+def test_doppler_blind_stops_after_lock_age() -> None:
+    """Constraint only within radar_lock_max_age_s of the last accepted radar update (final review #1)."""
+    cfg = FusionConfig()
+    eng, states = _approach_then_blind(blind_s=2.5)
+    assert eng._blind
+    t = states[-1].t
+    while t < eng._last_radar_accept_t + cfg.radar_lock_max_age_s + 1.0:  # passive keeps the track alive
+        t += 0.5
+        eng.on_message(rsa(t, MODEL.power_at(8.0)), t)
+        eng.on_message(_blind(t), t)
+    assert not eng._blind
