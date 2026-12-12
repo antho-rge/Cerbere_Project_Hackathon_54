@@ -8,7 +8,8 @@ Received signal, per tone k (receive offset o_k = tone_k - rx_center):
 phi(t) is common to everything: frequency offset (cfo + drift) plus a random-walk phase
 noise. Optional receiver impairments (tests): a DC residual and a CW spur at a fixed offset
 from the RX centre (neither shares the TX frequency offset), and a TX switched on only after
-`tx_on_s`. Then Gaussian noise per I/Q rail and an optional cu8 quantization round trip.
+`tx_on_s`. Optional LoRa interferer (spec §8 B5, off by default): bursts of chirps from an
+independent transmitter (own carrier, no common phase). Then Gaussian noise per I/Q rail and an optional cu8 quantization round trip.
 
 The signal is produced in fixed internal blocks (10 slow samples) whose random draws depend
 only on (seed, block index), so the output does not depend on how `read` is chunked.
@@ -73,6 +74,16 @@ class SimParams:
     spur_offset_hz: float | None = None  # CW spur, offset from the RX centre (no TX CFO)
     spur_dbfs: float = -60.0
     tx_on_s: float = 0.0  # TX tones (direct + echoes) present only from this time
+    # LoRa interferer (spec §8 B5), off by default: constant-envelope chirp bursts
+    lora_bursts: bool = False
+    lora_dbfs: float = -20.0  # burst power
+    lora_offset_hz: float = 75_000.0  # channel centre, offset from the RX centre
+    lora_bw_hz: float = 125_000.0  # 125 or 250 kHz (Meshtastic LongFast: 250 kHz, SF11)
+    lora_sf: int = 9  # spreading factor; symbol period 2**sf / bw
+    lora_period_s: float = 1.0  # one burst per period
+    lora_burst_s: float = 0.3  # burst duration (duty cycle = burst / period)
+    lora_start_s: float = 0.25  # start of the first burst, in [0, period)
+    lora_preamble: int = 8  # unshifted upchirps at the start of each burst
 
 
 class IQSimulator:
@@ -110,6 +121,8 @@ class IQSimulator:
             self._spur_carrier = np.exp(2j * np.pi * p.spur_offset_hz * self._tau).astype(np.complex64)
             self._spur_amp = 10.0 ** (p.spur_dbfs / 20.0)
         self._dc = np.complex64(complex(p.dc_offset_lsb) / 127.5)
+        if p.lora_bursts:
+            self._init_lora()
         self.reset()
 
     def reset(self) -> None:
@@ -129,6 +142,80 @@ class IQSimulator:
         return [
             (float(tg.range_at(t)), float(tg.velocity_at(t))) for tg in self.targets if bool(tg.active(t))
         ]
+
+    # ---- LoRa interferer -----------------------------------------------------------
+
+    def _init_lora(self) -> None:
+        p = self.params
+        fs = self.sample_rate
+        if not 1 <= p.lora_sf <= 16:
+            raise ValueError("lora_sf doit être entre 1 et 16")
+        if p.lora_bw_hz <= 0 or p.lora_bw_hz > fs:
+            raise ValueError("lora_bw_hz doit être > 0 et ≤ la fréquence d'échantillonnage")
+        if not 0 < p.lora_burst_s <= p.lora_period_s:
+            raise ValueError("il faut 0 < lora_burst_s ≤ lora_period_s")
+        if not 0 <= p.lora_start_s < p.lora_period_s:
+            raise ValueError("il faut 0 ≤ lora_start_s < lora_period_s")
+        if abs(p.lora_offset_hz) + p.lora_bw_hz / 2 > fs / 2:
+            raise ValueError("le canal LoRa sort de la bande reçue")
+        self._lora_n = 1 << p.lora_sf  # chips per symbol
+        self._lora_ts = self._lora_n / p.lora_bw_hz  # symbol period (s)
+        self._lora_amp = 10.0 ** (p.lora_dbfs / 20.0)
+        self._lora_period_n = int(round(p.lora_period_s * fs))
+        self._lora_burst_n = int(round(p.lora_burst_s * fs))
+        self._lora_start_n = int(round(p.lora_start_s * fs))
+        self._lora_nsym = int(math.ceil(self._lora_burst_n / fs / self._lora_ts)) + 1
+        self._lora_cache: dict[int, tuple[np.ndarray, float]] = {}
+
+    def _lora_symbols(self, m: int) -> tuple[np.ndarray, float]:
+        """Burst m: per-symbol cyclic shifts (s/N) and a random start phase, from (seed, m) only."""
+        got = self._lora_cache.get(m)
+        if got is None:
+            rng = np.random.default_rng([self.params.seed, 0x10A, m])
+            shifts = rng.integers(0, self._lora_n, size=self._lora_nsym)
+            shifts[: self.params.lora_preamble] = 0
+            got = (shifts / self._lora_n, float(rng.uniform(0.0, 2.0 * np.pi)))
+            if len(self._lora_cache) > 4:
+                self._lora_cache.clear()
+            self._lora_cache[m] = got
+        return got
+
+    def _lora_add(self, x: np.ndarray, n0: int) -> None:
+        """Adds the LoRa bursts overlapping samples [n0, n0 + len(x)) to x.
+
+        Symbol with shift a = s/N, local time u = x*Ts: f = BW*(frac(x + a) - 1/2) around the
+        channel centre; phase = 2*pi*N*(G(x + a) - G(a) - x/2) with G(z) = floor(z)/2 + frac(z)^2/2,
+        which is 0 at x = 1: the phase is continuous over a burst, whatever the shifts.
+        """
+        p = self.params
+        fs = self.sample_rate
+        nb = len(x)
+        P, D, S = self._lora_period_n, self._lora_burst_n, self._lora_start_n
+        m_first = max(0, (n0 - S - D) // P)
+        m_last = (n0 + nb - 1 - S) // P
+        for m in range(m_first, m_last + 1):
+            b0 = S + m * P
+            lo, hi = max(b0, n0), min(b0 + D, n0 + nb)
+            if lo >= hi:
+                continue
+            shifts, ph0 = self._lora_symbols(m)
+            n = np.arange(lo, hi, dtype=np.int64)
+            sym_t = (n - b0) / fs / self._lora_ts  # time in symbols since the burst start
+            k = np.floor(sym_t)
+            xs = sym_t - k
+            a = shifts[k.astype(np.int64)]
+            z = xs + a
+            fz = z - np.floor(z)
+            g = 0.5 * np.floor(z) + 0.5 * fz * fz - 0.5 * a * a - 0.5 * xs
+            cyc = np.fmod(self._lora_n * g, 1.0)
+            # channel carrier, on the absolute sample index (exact for integer offsets)
+            oi = round(p.lora_offset_hz)
+            if abs(p.lora_offset_hz - oi) < 1e-9:
+                cyc += ((oi * n) % fs) / fs
+            else:
+                cyc += np.fmod(p.lora_offset_hz * n / fs, 1.0)
+            ph = 2.0 * np.pi * cyc + ph0
+            x[lo - n0 : hi - n0] += (self._lora_amp * np.exp(1j * ph)).astype(np.complex64)
 
     # ---- generation ---------------------------------------------------------------
 
@@ -210,6 +297,8 @@ class IQSimulator:
         if p.spur_offset_hz is not None:
             c0 = np.exp(2j * np.pi * math.fmod(p.spur_offset_hz * n0 / fs, 1.0))
             x += np.complex64(self._spur_amp * c0) * self._spur_carrier
+        if p.lora_bursts:
+            self._lora_add(x, n0)
         if self._dc:
             x += self._dc
 
@@ -248,7 +337,7 @@ class IQSimulator:
 
 # ---- scenarios --------------------------------------------------------------------
 
-SCENARIOS = ("approach", "recede", "flyby", "hover", "empty", "walker", "weak")
+SCENARIOS = ("approach", "recede", "flyby", "hover", "empty", "walker", "weak", "lora")
 
 
 def scenario(name: str) -> tuple[SimParams, list[Target], float]:
@@ -274,6 +363,10 @@ def scenario(name: str) -> tuple[SimParams, list[Target], float]:
         return p, [Target(10.0, -1.4, rcs_m2=0.5)], 5.0
     if name == "weak":
         return replace(p, echo_dbc_override=-70.0), [Target(30.0, -5.0)], 5.0
+    if name == "lora":
+        # approach at -60 dBc under strong LoRa bursts (-20 dBFS, 30 % of the time), spec §8 B5
+        return replace(p, echo_dbc_override=-60.0, lora_bursts=True, lora_dbfs=-20.0,
+                       lora_period_s=1.0, lora_burst_s=0.3), [Target(40.0, -5.0)], 7.0
     raise ValueError(f"scénario inconnu : {name!r} (choix : {', '.join(SCENARIOS)})")
 
 
@@ -286,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=True, help="fichier de sortie .cu8 (métadonnées dans <out>.json)")
     ap.add_argument("--seed", type=int, default=0, help="graine (défaut 0)")
     ap.add_argument("--echo-dbc", type=float, default=None, help="force le niveau d'écho (dBc)")
+    ap.add_argument("--lora", action="store_true", help="ajoute les rafales LoRa simulées (bonus B5)")
     ap.add_argument("--noise", type=float, default=None, help="bruit efficace par voie, en pas (défaut 0,7)")
     add_common_args(ap)
     args = ap.parse_args(argv)
@@ -303,6 +397,8 @@ def main(argv: list[str] | None = None) -> int:
         params = replace(params, echo_dbc_override=args.echo_dbc)
     if args.noise is not None:
         params = replace(params, noise_rms_lsb=args.noise)
+    if args.lora:
+        params = replace(params, lora_bursts=True)
     seconds = duration if args.seconds is None else args.seconds
     if seconds <= 0:
         print("radar sim : --seconds doit être > 0", file=sys.stderr)
