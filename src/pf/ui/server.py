@@ -101,6 +101,7 @@ class _Hub:
         self.cfg = cfg
         self.state_to_dict = state_to_dict
         self.recent_rsa: deque[tuple[float, RsaMsg]] = deque()
+        self.max_msg_t = -math.inf  # --use-msg-time: latest filtering time fed to the engine (final review #14)
         self.history: deque[dict] = deque()
         self.last_state: dict | None = None
         self.spectrum: dict | None = None
@@ -173,6 +174,8 @@ class _Hub:
                 while self.recent_rsa and self.recent_rsa[0][0] < t_rx - RECENT_RSA_S:
                     self.recent_rsa.popleft()
             t = msg.t if (self.cfg.use_msg_time and msg.t is not None) else t_rx
+            if self.cfg.use_msg_time and math.isfinite(t):
+                self.max_msg_t = max(self.max_msg_t, t)
             self._call(self.engine.on_message, msg, t)
 
     def on_telemetry(self, data: bytes, t_rx: float, port: int) -> None:
@@ -207,8 +210,14 @@ class _Hub:
             return None
 
     # --- state ---------------------------------------------------------------------------------
+    def eval_time(self, now: float) -> float:
+        """Time at which the state is evaluated. With --use-msg-time, a sender clock slightly ahead of this PC would
+        otherwise put every recent message "in the future" (no radar presence, no P0 recalibration): use
+        max(now, latest message time) (final review #14)."""
+        return max(now, self.max_msg_t) if self.cfg.use_msg_time else now
+
     def compute_state(self, now: float) -> dict | None:
-        st = self._call(self.engine.state, now)
+        st = self._call(self.engine.state, self.eval_time(now))
         if st is None:
             return None
         d = self._call(self.state_to_dict, st)
