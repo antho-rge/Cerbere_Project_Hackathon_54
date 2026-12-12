@@ -52,6 +52,7 @@ class DetectorConfig:
     band_lock: bool = True
     lock_after: int = 4
     lock_margin_hz: float = 2e6
+    lock_max_bw_hz: float = 40e6  # the locked emitter (core) never widens beyond this (review-final #7)
     min_samples: int = 3  # a bin with fewer samples in the window has no statistic (NaN)
 
 
@@ -449,31 +450,48 @@ class Detector:
                 self._n_measured = 0
             return best  # measured elsewhere (or nothing) while the frozen band is empty
         self._lock_miss = 0
-        ref = _best(over)
+        c_lo, c_hi = self._core
+        on_core = [g for g in over if g.lo <= c_hi and g.hi >= c_lo]
+        ref = _best(on_core) or _best(over)
         assert ref is not None
-        if ref.kind == self._lock_kind or ref.kind == "continuous":
+        n_lo, n_hi = min(c_lo, ref.lo), max(c_hi, ref.hi)
+        if (
+            ref in on_core
+            and (ref.kind == self._lock_kind or ref.kind == "continuous")
+            and self._freqs[n_hi] - self._freqs[n_lo] + self._bin_hz <= self.cfg.lock_max_bw_hz + 1e-3
+        ):
             # The band only widens: a group partly hidden in the noise at lock time (far
             # emitter) must not keep the band narrower than the emitter once it gets closer.
             # A "continuous" group outranks a "bursty" lock (often a partial view of the same
             # emitter while its statistics settle), never the reverse (Wi-Fi next door).
-            c_lo, c_hi = self._core
-            self._set_lock(min(c_lo, ref.lo), max(c_hi, ref.hi), ref.kind)
+            # Only a group overlapping the emitter itself (the core, not just the margin)
+            # widens it, and never beyond lock_max_bw_hz (review-final #7).
+            self._set_lock(n_lo, n_hi, ref.kind)
             lo, hi = self._lock
+        # Bins of other emitters that only touch the margin are not the locked emitter's power.
+        others = np.zeros(self._freqs.shape, dtype=bool)
+        for g in over:
+            if g not in on_core:
+                others[g.lo : g.hi + 1] = True
         row = _KINDS.index(ref.kind)
-        m = self._measure(ref.kind, lo, hi, excess[row], mean_lin)
+        m = self._measure(ref.kind, lo, hi, excess[row], mean_lin, exclude=others)
         c_lo, c_hi = self._core
         bw = float(self._freqs[c_hi] - self._freqs[c_lo] + self._bin_hz)
         return _Group(ref.kind, lo, hi, m.f_center_hz, bw, m.p_dbm, ref.excess_db)
 
     def _set_lock(self, lo: int, hi: int, kind: Kind) -> None:
-        """Lock on bins [lo, hi] widened by `lock_margin_hz`, never across a jump between bands."""
+        """Lock on bins [lo, hi] widened by `lock_margin_hz`, never across a jump between bands
+        nor into an ignored band (``ignore_hz``, review-final #7)."""
         f, seg = self._freqs, self._segment
         margin = max(0.0, self.cfg.lock_margin_hz)
-        same = seg == seg[lo]
-        inside = same & (f >= f[lo] - margin - 1e-3) & (f <= f[hi] + margin + 1e-3)
-        idx = np.flatnonzero(inside)
+        ok = (seg == seg[lo]) & ~self._ignore
+        a, b = lo, hi
+        while a > 0 and ok[a - 1] and f[a - 1] >= f[lo] - margin - 1e-3:
+            a -= 1
+        while b < f.size - 1 and ok[b + 1] and f[b + 1] <= f[hi] + margin + 1e-3:
+            b += 1
         self._core = (lo, hi)
-        self._lock = (int(idx[0]), int(idx[-1]))
+        self._lock = (int(a), int(b))
         self._lock_kind = kind
         self._lock_miss = 0
 
@@ -557,9 +575,24 @@ class Detector:
                 out.append((lo, hi))
         return out
 
-    def _measure(self, kind: Kind, lo: int, hi: int, excess: np.ndarray, mean_lin: np.ndarray) -> _Group:
+    def _measure(
+        self,
+        kind: Kind,
+        lo: int,
+        hi: int,
+        excess: np.ndarray,
+        mean_lin: np.ndarray,
+        exclude: np.ndarray | None = None,
+    ) -> _Group:
+        """Barycentre and integrated power of bins [lo, hi]; ignored bins (``ignore_hz``) and
+        ``exclude`` bins count for nothing (review-final #7)."""
         f = self._freqs[lo : hi + 1]
-        w = mean_lin[lo : hi + 1]
+        drop = self._ignore[lo : hi + 1]
+        if exclude is not None:
+            drop = drop | exclude[lo : hi + 1]
+        w = np.where(drop, 0.0, mean_lin[lo : hi + 1])
+        ex = excess[lo : hi + 1][~drop]
+        ex = ex[np.isfinite(ex)]
         rbw = self._rbw_hz()
         total = float(np.sum(w))
         if total > 0.0:
@@ -574,7 +607,7 @@ class Detector:
             f_center_hz=f_center,
             bw_hz=float(f[-1] - f[0] + self._bin_hz),
             p_dbm=float(10.0 * np.log10(total * self._bin_hz / rbw)),
-            excess_db=float(np.nanmax(excess[lo : hi + 1])),
+            excess_db=float(np.max(ex)) if ex.size else float("nan"),
         )
 
     def _rbw_hz(self) -> float:

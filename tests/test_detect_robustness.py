@@ -207,3 +207,52 @@ def test_05_too_slow_says_so_and_progress_stays_below_100():
     stretched = [s for s in logs if "fenêtre du détecteur élargie" in s]
     assert len(stretched) == 1 and "2,0 balayage" in stretched[0], logs
     assert pipe.detector.state == "armed" and not any("aucune évaluation" in s for s in logs)
+
+
+# ------------------------------------------------------------------ #7 band lock vs --ignore
+
+
+def _locked_run(emitters, until_s: float, **cfg):
+    det = Detector(DetectorConfig(baseline_s=20.0, **cfg))
+    dets = FrameGen(seed=9, emitters=emitters).run(det, until_s)
+    return det, [d for d in dets if d.t - T0 > 26.0]
+
+
+def test_07_lock_margin_stops_at_ignored_band():
+    """Strong jammer at 5752-5755 MHz masked by --ignore 5725:5755, drone at 5756-5766 MHz: the
+    lock margin must not swallow the jammer (+30 dB on p_dbm, centre inside the ignored band)."""
+    drone = Src(f_center_hz=5.761e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 15.0, t_on=21.0)
+    jammer = Src(f_center_hz=5.7535e9, bw_hz=3e6, bin_dbm=-50.0)
+    det, late = _locked_run([drone, jammer], 30.0, ignore_hz=((5.725e9, 5.755e9),))
+    assert det.locked_band_hz is not None and det.locked_band_hz[0] >= 5.755e9
+    true_p = drone.total_dbm(make_grid())
+    assert late and all(d.detected for d in late)
+    for d in late:
+        assert abs(d.p_dbm - true_p) < 1.5, (d.p_dbm, true_p)
+        assert abs(d.f_center_hz - 5.761e9) < 0.5e6
+
+
+def test_07_core_widens_only_on_groups_overlapping_it():
+    """Locked on a 10 MHz drone at 5800 MHz; a stronger emitter appears just outside the core,
+    inside the 2 MHz margin: the core (bw) does not grow onto it and its power is not counted."""
+    drone = Src(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 15.0, t_on=21.0)
+    # 5806.5-5826.5 MHz: 1.5 MHz hole after the drone (separate group), overlaps the margin.
+    other = Src(f_center_hz=5.8165e9, bw_hz=20e6, bin_dbm=NOISE_DBM + 30.0, t_on=27.0)
+    _det, late = _locked_run([drone, other], 32.0)
+    after = [d for d in late if d.t - T0 > 29.0]
+    true_p = drone.total_dbm(make_grid())
+    assert after and all(d.detected for d in after)
+    for d in after:
+        assert d.bw_hz < 11e6 and abs(d.f_center_hz - 5.8e9) < 0.5e6, d
+        assert abs(d.p_dbm - true_p) < 1.5, (d.p_dbm, true_p)
+
+
+def test_07_core_widening_is_bounded():
+    """A wide emitter merging with the locked drone does not grow the core beyond lock_max_bw_hz."""
+    drone = Src(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 15.0, t_on=21.0)
+    wide = Src(f_center_hz=5.8302e9, bw_hz=50e6, bin_dbm=NOISE_DBM + 15.0, t_on=27.0)  # touches the drone
+    det, late = _locked_run([drone, wide], 32.0)
+    after = [d for d in late if d.t - T0 > 29.0]
+    assert after and all(d.detected and d.bw_hz <= 40e6 + 1 for d in after), after
+    lo, hi = det.locked_band_hz
+    assert hi - lo <= 40e6 + 2 * 2e6 + 1
