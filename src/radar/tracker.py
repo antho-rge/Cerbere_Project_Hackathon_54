@@ -2,7 +2,8 @@
 
 A detection is published only if at least M of the last N frames (current one included) have a
 detected peak within ±tol_hz of the current Doppler. Otherwise the frame goes out as
-`detected=False`, `reason="unconfirmed"`, Doppler/speed 0.0, range None, SNR unchanged.
+`detected=False`, `reason="unconfirmed"`, Doppler/speed 0.0, range None, `sign_source="none"`
+(as every other non-detection), SNR unchanged.
 
 Doppler matching: signed `doppler_hz` values are compared; if either of the two frames has a
 weak sign (`sign_source` in {"prev", "default"}), equality in absolute value is accepted too
@@ -67,7 +68,7 @@ class MOfNConfirmer:
             if hits < self.m:
                 self.suppressed += 1
                 out = replace(det, detected=False, doppler_hz=0.0, v_radial_mps=0.0,
-                              range_m=None, range_sigma_m=None, reason="unconfirmed")
+                              range_m=None, range_sigma_m=None, sign_source="none", reason="unconfirmed")
         if self.n > 1:
             self._hist.append(cur)
         return out

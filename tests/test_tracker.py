@@ -57,6 +57,7 @@ def test_isolated_false_alarm_suppressed():
     assert fa.reason == "unconfirmed"
     assert fa.doppler_hz == 0.0 and fa.v_radial_mps == 0.0
     assert fa.range_m is None and fa.range_sigma_m is None
+    assert fa.sign_source == "none"  # review F10: as every other non-detection
     assert fa.snr_db == 12.0
     msg = detection_to_message(fa)
     assert msg["detected"] is False and "reason" not in msg
@@ -167,3 +168,13 @@ def test_cli_replay_rejects_bad_confirm(tmp_path, capsys):
         main_replay([str(tmp_path), "--confirm", "6/5"])
     assert e.value.code == 2
     assert "M doit être ≤ N" in capsys.readouterr().err
+
+
+def test_unconfirmed_resets_sign_source_but_history_keeps_raw_sign():
+    """Review F10: the published unconfirmed frame says sign_source="none"; the history still
+    holds the raw detection (with its weak sign), so it can confirm the next frames."""
+    c = MOfNConfirmer(2, 3)
+    first = c(Detection(0.0, True, 29.0, -5.0, 20.0, 25.0, 1.5, sign_source="prev"))
+    assert not first.detected and first.sign_source == "none" and first.reason == "unconfirmed"
+    second = c(Detection(0.128, True, -29.5, 5.0, 20.0, 25.0, 1.5, sign_source="mt"))
+    assert second.detected and second.sign_source == "mt"  # matched in magnitude via the weak sign
