@@ -30,6 +30,9 @@ P0_SIGMA_MEAS_DB = 5.0
 HEALTH_RATE_WINDOW_S = 5.0
 SKEW_SAMPLES = 20
 ETA_MAX_S = 999.0
+# Doppler-blind constraint (F1): applied at most this often, so that its strength does not depend on the radar
+# message rate (successive non-detections of a slow target are not independent velocity information).
+BLIND_CONSTRAINT_PERIOD_S = 0.5
 UNKNOWN_SRC = "unknown"
 
 
@@ -50,6 +53,12 @@ class FusionConfig:
     approach_min_mps: float = 0.5
     sigma_a_mps2: float = 2.0
     radar_v_sign: float = 1.0  # -1 if the radar chain counts velocity the other way
+    # F1 — Doppler-blind radar. A live radar that stops detecting a track well inside its coverage tells us the
+    # target is slower than the radar's minimum speed (no Doppler line): |v| <= radar_min_speed_mps. This is a
+    # constraint derived from the absence of detections, not a velocity read from the detected:false message.
+    radar_max_range_m: float = 25.0  # coverage: the constraint needs range + 2 sigma below this
+    radar_min_speed_mps: float = 2.0  # Doppler blind speed (v_min)
+    radar_blind_after_s: float = 0.5  # no radar detection for that long (radar still sending) -> constraint
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +145,7 @@ class FusionEngine:
         self._radar_seen_until = -math.inf
         self._last_radar_range: tuple[float, float, float] | None = None  # (t, range, sigma)
         self._band: str | None = None  # band of the last detected rsa message
+        self._last_radar_det_t = -math.inf  # last radar detected:true message (confirmed or not)
 
     def _clear_track(self) -> None:
         self._kf: RangeKalman | None = None
@@ -145,6 +155,8 @@ class FusionEngine:
         self._rejects: dict[str, deque[float]] = {s: deque() for s in SOURCES}
         self._bucket: _Bucket | None = None
         self._last_passive: tuple[str | None, float, float | None, float | None] | None = None
+        self._blind = False  # Doppler-blind constraint active since the last confirmed radar detection
+        self._last_blind_t = -math.inf  # last application of the constraint
 
     # ------------------------------------------------------------------ public API
     def reset(self) -> None:
@@ -411,8 +423,10 @@ class FusionEngine:
     # ------------------------------------------------------------------ radar (rule 3)
     def _on_radar(self, msg: RadarMsg, t: float) -> None:
         if not msg.detected:  # rule 3: a non-detection carries no measurement (v = 0.0 is not a velocity)
+            self._doppler_blind(t)  # ...but a live radar that sees nothing in its coverage bounds |v| (F1)
             return
         cfg = self.cfg
+        self._last_radar_det_t = max(self._last_radar_det_t, t)
         dets = self._radar_det_times
         dets.append(t)
         while dets and dets[0] <= t - RADAR_CONFIRM_WINDOW_S:
@@ -433,7 +447,39 @@ class FusionEngine:
             self._range_measurement("radar", r_m, sigma, t)
         if _finite(v_mps) and self._kf is not None:  # Doppler-only: velocity of an existing track
             self._kf.predict(t)
-            self._kf.update_velocity(cfg.radar_v_sign * v_mps, cfg.radar_v_sigma_mps, cfg.gate)
+            v = cfg.radar_v_sign * v_mps
+            if self._blind and confirmed:
+                # End of a Doppler-blind episode: the target has just accelerated out of |v| <= v_min, a maneuver the
+                # constant-velocity model cannot foresee (its velocity would otherwise be gated out for a while).
+                self._kf.add_velocity_change(abs(v))
+            self._kf.update_velocity(v, cfg.radar_v_sigma_mps, cfg.gate)
+        if confirmed:
+            self._blind = False
+
+    def _doppler_blind(self, t: float) -> None:
+        """Negative information (F1): no radar detection for radar_blind_after_s while the radar keeps sending and the
+        track is well inside its coverage -> the target is slower than radar_min_speed_mps. Nothing is read from the
+        detected:false message itself (rule 3): only the fact that the radar, alive, sees no Doppler line.
+        """
+        cfg, kf = self.cfg, self._kf
+        if kf is None or t - self._last_blind_t < BLIND_CONSTRAINT_PERIOD_S:
+            return
+        blind_s = t - self._last_radar_det_t
+        if blind_s < cfg.radar_blind_after_s:
+            return
+        r, _, sigma_r, _ = kf.peek(t)
+        if r + 2.0 * sigma_r > cfg.radar_max_range_m:
+            return
+        kf.predict(t)
+        if not self._blind:
+            # Onset: if the track believed |v| > v_min, the target braked, most likely right after the last detection.
+            # Model that maneuver (std = current speed) so the constraint also takes back the range extrapolated since.
+            # When the radar has been silent for long (track entering coverage), the timing is unknown: velocity only.
+            recent = blind_s <= cfg.radar_blind_after_s + BLIND_CONSTRAINT_PERIOD_S
+            kf.add_velocity_change(abs(kf.v_mps), blind_s if recent else 0.0)
+            self._blind = True
+        kf.constrain_velocity(cfg.radar_min_speed_mps)
+        self._last_blind_t = t
 
     # ------------------------------------------------------------------ range updates (rules 6, 7)
     def _range_measurement(self, src: str, z_m: float, sigma_m: float, t: float) -> None:

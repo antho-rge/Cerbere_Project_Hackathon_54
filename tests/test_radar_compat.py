@@ -18,7 +18,8 @@ Velocity convention: v_radial_mps < 0 when approaching, doppler_hz > 0 then (sam
 Findings (see NOTES.md, H1): the lines decode with no error; they carry 2 decimals on range/doppler (the strict
 writer rule says 0.1 m / 0.1 Hz) — harmless for the tolerant reader. During the flyby hover the radar is blind and
 the track keeps extrapolating the last radar velocity (-5 m/s) down to RANGE_MIN_M, even with passive messages:
-test `test_flyby_hover_track_stays_near_target` is a strict xfail documenting that behaviour.
+test `test_flyby_hover_track_stays_near_target` documented it as a strict xfail until F1 (Doppler-blind constraint
+in the fusion engine).
 """
 
 from __future__ import annotations
@@ -271,12 +272,9 @@ def test_flyby_with_rsa_reaches_confirmed(seed: int) -> None:
     assert any(st.verdict == "passive" for ts, _, st in samples if ts < 3.5)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="H1 finding (NOTES.md): Doppler-blind hover; the track extrapolates the last radar velocity "
-    "(-5 m/s) down to RANGE_MIN_M although the target hovers at 6 m and passive messages keep arriving",
-)
 def test_flyby_hover_track_stays_near_target() -> None:
+    """H1 finding, fixed by F1: during the Doppler-blind hover the track no longer extrapolates -5 m/s down to
+    RANGE_MIN_M (FusionConfig.radar_min_speed_mps constraint)."""
     samples = run_combined(0)
     hover = [st for ts, _, st in samples if LEG_S + 1.0 < ts < LEG_S + HOVER_S and st.range_m is not None]
     assert hover

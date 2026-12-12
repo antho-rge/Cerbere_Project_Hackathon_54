@@ -6,6 +6,15 @@ import math
 
 RANGE_FLOOR_M = 0.5
 MAX_DT_S = 10.0
+_TRUNC_MIN_MASS = 1e-12  # below, the Gaussian tail inside the interval is meaningless: fall back to a uniform
+
+
+def _phi(x: float) -> float:
+    return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)
+
+
+def _cdf(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
 
 class RangeKalman:
@@ -120,3 +129,48 @@ class RangeKalman:
     def update_velocity(self, z_mps: float, sigma_mps: float, gate: float = 4.0) -> bool:
         """Radial velocity measurement (dR/dt). False (state untouched) if outside the gate."""
         return self._update(1, z_mps, sigma_mps, gate)
+
+    # --- maneuvers and constraints (F1: Doppler-blind radar) --------------------------------------
+    def add_velocity_change(self, sigma_dv_mps: float, elapsed_s: float = 0.0) -> None:
+        """Account for an unknown, sudden velocity change of std sigma_dv that happened elapsed_s ago.
+
+        The change dv also moved the range by dv * elapsed_s: P += sigma_dv^2 * [[e^2, e], [e, 1]]. A later velocity
+        update then corrects the range accordingly (through p_rv). Non-finite or negative inputs are ignored.
+        """
+        if not (math.isfinite(sigma_dv_mps) and math.isfinite(elapsed_s)) or sigma_dv_mps <= 0.0 or elapsed_s < 0.0:
+            return
+        q = float(sigma_dv_mps) ** 2
+        e = float(elapsed_s)
+        self._p_rr += q * e * e
+        self._p_rv += q * e
+        self._p_vv += q
+
+    def constrain_velocity(self, v_max_mps: float) -> bool:
+        """Impose |v| <= v_max: the velocity estimate becomes the moments of N(v, p_vv) truncated to the interval
+        (constrained Kalman filter by estimate truncation, Simon & Simon 2010).
+
+        Applied as the equivalent scalar pseudo-measurement so the range follows through the covariance. No value
+        is measured: only the interval is known. Returns False (state untouched) when nothing changes.
+        """
+        if not (math.isfinite(v_max_mps) and v_max_mps > 0.0):
+            return False
+        p = self._p_vv
+        if not (math.isfinite(p) and p > 0.0):
+            return False
+        sd = math.sqrt(p)
+        lo, hi = -float(v_max_mps), float(v_max_mps)
+        a, b = (lo - self._v) / sd, (hi - self._v) / sd
+        mass = _cdf(b) - _cdf(a)
+        if mass > _TRUNC_MIN_MASS:
+            ratio = (_phi(a) - _phi(b)) / mass
+            mean = self._v + sd * ratio
+            var = p * (1.0 + (a * _phi(a) - b * _phi(b)) / mass - ratio * ratio)
+        else:  # interval far in the tail: the only thing left is the interval itself
+            mean = min(max(self._v, lo), hi)
+            var = min(p, (hi - lo) ** 2 / 12.0)
+        if not (math.isfinite(mean) and math.isfinite(var)) or var <= 0.0 or var >= p * (1.0 - 1e-9):
+            return False
+        # Measurement (z, R) whose scalar update gives exactly the truncated moments.
+        r_meas = var * p / (p - var)
+        z = self._v + (mean - self._v) * (p + r_meas) / p
+        return self._update(1, z, math.sqrt(r_meas), 1e300)  # a constraint is never gated out
