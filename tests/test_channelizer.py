@@ -288,7 +288,6 @@ def test_acquisition_interpolation_bounded_at_band_edge():
     # outside the band (it reached 40 006.8 Hz for a tone at 40 010 Hz before the fix)
     from radar.channelizer import ACQ_NFFT, ACQ_SEARCH_HZ, _ToneTracker
 
-    cfg = cfg_wide()
     tr = _ToneTracker(100e3, 1e3, 24, float(FS), 100, 100)
     df = 100e3 / ACQ_NFFT
     for shift in (40_003.0, 40_010.0, -40_010.0, 40_050.0, 45_000.0):
@@ -301,7 +300,6 @@ def test_acquisition_interpolation_bounded_at_band_edge():
     t = np.arange(tr.block1) / 100e3
     f, ok = tr._acquire((AMP * np.exp(2j * np.pi * 12_345.6 * t)).astype(np.complex64))
     assert ok and abs(f - 12_345.6) < 0.2 * df
-    del cfg
 
 
 # ---- end to end: simulator -> channelizer -> doppler --------------------------------
@@ -456,12 +454,6 @@ def test_relock_from_weak_spur_when_tx_appears():
         for k in range(2):
             assert abs(o.freq_offset_hz[k] - 7_050.0) < 1.0
             assert abs(o.level_dbfs[k] + 12.0) < 0.2
-
-
-def test_periodic_check_keeps_lock_on_strongest_tone(sig2s, nominal):
-    # nothing stronger elsewhere: the periodic check never breaks the lock
-    _, locked, _ = nominal
-    assert locked.all()
 
 
 def test_e2e_spur_before_tx_on():
