@@ -76,6 +76,7 @@
       return;
     }
     last = msg;
+    try { alertOnVerdict(get(get(msg, "state"), "verdict")); } catch (e) { console.error(e); }
     try { wfIngest(get(msg, "spectrum")); } catch (e) { console.error(e); }
     const p = lightFrom(msg);
     if (p && (!history.length || p.t > history[history.length - 1].t)) {
@@ -1012,6 +1013,127 @@
     if (cal.confirming) hideConfirm();
     else if (cal.open) setCalOpen(false);
   });
+
+  // ---------------------------------------------------------- alarm, B5 ---
+  // Fires on the *transition* to verdict "confirmed": full-screen blinking banner for ~5 s plus a
+  // WebAudio beep (oscillator, no audio file). A soft single beep on the first "passive".
+  // Re-armed only after verdict "none" has held for REARM_NONE_S. Toggle remembered in localStorage.
+  const ALERT_OVERLAY_S = 5;
+  const REARM_NONE_S = 10;
+  const alertSt = {
+    enabled: storeGet("pf.alert") !== "0",
+    armedConfirmed: true,     // next "confirmed" fires the full alert
+    armedPassive: true,       // next "passive" fires the soft beep
+    noneSince: null,          // performance.now() when verdict became "none"
+    overlayTimer: null,
+  };
+  let audioCtx = null;
+
+  function audio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { audioCtx = new AC(); } catch (e) { return null; }
+      audioCtx.onstatechange = renderAlertToggle;
+    }
+    return audioCtx;
+  }
+  function audioBlocked() {
+    const ctx = audio();
+    return !!ctx && ctx.state !== "running";
+  }
+  function unlockAudio() {
+    const ctx = audio();
+    if (ctx && ctx.state !== "running") {
+      ctx.resume().then(renderAlertToggle, renderAlertToggle);
+    }
+  }
+  // beeps: [[start_s, duration_s, freq_hz], ...] relative to now
+  function beep(pattern, volume) {
+    const ctx = audio();
+    if (!ctx || ctx.state !== "running") return;
+    const t0 = ctx.currentTime + 0.02;
+    for (const [dt, dur, f] of pattern) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.value = f;
+      const a = t0 + dt, b = a + dur;
+      g.gain.setValueAtTime(0, a);
+      g.gain.linearRampToValueAtTime(volume, a + 0.01);
+      g.gain.setValueAtTime(volume, b - 0.02);
+      g.gain.linearRampToValueAtTime(0, b);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(a);
+      osc.stop(b + 0.01);
+    }
+  }
+  const BEEP_CONFIRMED = [[0, 0.18, 1046], [0.25, 0.18, 1046], [0.5, 0.18, 1046], [0.9, 0.35, 1318]];
+  const BEEP_PASSIVE = [[0, 0.12, 784]];
+
+  function showOverlay() {
+    $("alert-overlay").classList.remove("hidden");
+    clearTimeout(alertSt.overlayTimer);
+    alertSt.overlayTimer = setTimeout(hideOverlay, ALERT_OVERLAY_S * 1000);
+  }
+  function hideOverlay() {
+    clearTimeout(alertSt.overlayTimer);
+    alertSt.overlayTimer = null;
+    $("alert-overlay").classList.add("hidden");
+  }
+
+  function alertOnVerdict(v) {
+    const now = performance.now();
+    if (v === "none") {
+      if (alertSt.noneSince === null) alertSt.noneSince = now;
+      if (now - alertSt.noneSince >= REARM_NONE_S * 1000) {
+        alertSt.armedConfirmed = true;
+        alertSt.armedPassive = true;
+      }
+      return;
+    }
+    alertSt.noneSince = null;
+    if (v === "confirmed" && alertSt.armedConfirmed) {
+      alertSt.armedConfirmed = false;
+      alertSt.armedPassive = false;     // no soft beep once the full alarm has fired
+      if (alertSt.enabled) {
+        showOverlay();
+        beep(BEEP_CONFIRMED, 0.25);
+      }
+    } else if (v === "passive" && alertSt.armedPassive) {
+      alertSt.armedPassive = false;
+      if (alertSt.enabled) beep(BEEP_PASSIVE, 0.15);
+    }
+  }
+
+  function renderAlertToggle() {
+    const btn = $("alert-toggle");
+    btn.textContent = alertSt.enabled ? "Alerte : activée" : "Alerte : coupée";
+    btn.setAttribute("aria-pressed", alertSt.enabled ? "true" : "false");
+    setClass(btn, "alert-toggle", alertSt.enabled ? "on" : "off");
+    $("alert-hint").classList.toggle("hidden", !(alertSt.enabled && audioBlocked()));
+  }
+
+  $("alert-toggle").addEventListener("click", () => {
+    if (alertSt.enabled && audioBlocked()) {
+      unlockAudio();                    // first click with sound blocked: just unlock
+    } else {
+      alertSt.enabled = !alertSt.enabled;
+      storeSet("pf.alert", alertSt.enabled ? "1" : "0");
+      if (alertSt.enabled) unlockAudio();
+      else hideOverlay();
+    }
+    renderAlertToggle();
+  });
+  $("alert-overlay").addEventListener("click", hideOverlay);
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") hideOverlay(); });
+  // any user gesture on the page may unlock audio (browsers require one)
+  for (const evName of ["pointerdown", "keydown"]) {
+    document.addEventListener(evName, (ev) => {
+      // the toggle handles its own clicks: unlocking here first would make that click mute instead
+      if (alertSt.enabled && !$("alert-toggle").contains(ev.target)) unlockAudio();
+    }, { capture: true });
+  }
+  renderAlertToggle();
 
   // ----------------------------------------------------------- bootstrap ---
 

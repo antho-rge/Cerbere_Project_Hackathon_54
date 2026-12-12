@@ -12,8 +12,15 @@
   <div class="pills">
     <span id="pill-rsa" class="pill off">Passif</span>
     <span id="pill-radar" class="pill off">Radar</span>
+    <button id="alert-toggle" class="alert-toggle on" type="button" aria-pressed="true">Alerte : activée</button>
+    <span id="alert-hint" class="alert-hint hidden">cliquer pour activer le son</span>
   </div>
 </header>
+
+<div id="alert-overlay" class="alert-overlay hidden" role="alert" aria-live="assertive">
+  <div class="alert-overlay-text">DRONE CONFIRMÉ</div>
+  <div class="alert-overlay-sub">passif + radar — cliquer pour fermer</div>
+</div>
 
 <main>
   <section class="range-box">
