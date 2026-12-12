@@ -1,0 +1,19 @@
+Tu es le worker `pf-r3-cli`, lancé par un orchestrateur Claude, pour un morceau d'une tâche plus large répartie entre plusieurs workers.
+Tu tournes dans ton propre worktree git sur la branche `worktree-pf-r3-cli`, partie de `main` (toute la spec et les bonus B1, B2, B4, B5 y sont fusionnés). D'autres workers modifient d'autres fichiers du dépôt en parallèle : reste dans ce worktree et dans tes fichiers.
+
+**Lis d'abord `/home/nathan/hackdrone/passive-fusion/.claude/orchestra/briefs/_common.md` (règles communes, obligatoires).**
+
+## Objectif d'ensemble
+Implémenter la chaîne PASSIVE + FUSION de `docs/SPEC.md` (détection RSA306B, fusion Kalman, tableau de bord web), entièrement testée sur mocks cette nuit. Le socle (contrat, modèle, scénarios, types) est déjà sur `main` : lis `src/pf/` avant de commencer et réutilise-le.
+
+
+## Contexte : correctifs de la revue adversariale
+Une revue adversariale (agent agy) a produit `/home/nathan/hackdrone/passive-fusion/.claude/orchestra/review-mvp.md` (22 constats numérotés). L'orchestrateur a vérifié les principaux. **Lis les constats qui te sont attribués ci-dessous.** Pour chacun : écris d'abord un test qui reproduit le défaut (il doit échouer), corrige, vérifie que le test passe. Si un constat s'avère faux ou si le correctif proposé est mauvais, ne le fais pas : explique pourquoi en une ligne en fin de `NOTES.md` et dans ton résumé. Ne casse aucun test existant (en particulier `tests/test_e2e_engine.py`, `tests/test_detector.py`) ; ne relâche aucune tolérance existante. Commite après chaque constat corrigé.
+
+## Ton lot R3 — commandes et scripts
+Fichiers exclusifs : `src/pf/cli/detect.py`, `src/pf/cli/sim.py`, `src/pf/cli/fusion.py`, `src/pf/cli/calibrate.py`, `src/pf/cli/report.py`, `src/pf/cli/replay.py`, `scripts/*.sh`, `tests/test_cli_detect.py`, `tests/test_sim_msgs.py`, `tests/test_cli_fusion.py` (seulement les tests de démarrage/arrêt de `pf-fusion`), `tests/test_smoke_processes.py`, `tests/test_report.py`, `tests/test_replay_cli.py`, `docs/RUNBOOK.md` et `README.md` si une commande change.
+Constats : **#1** (gestionnaire SIGTERM/SIGHUP dans `pf-detect` et `pf-sim` qui déclenche les `finally` : `close()` des sources, du `FrameRecorder` ; dans les scripts : TERM puis attente ≤ 5 s puis `kill -9` des survivants ; test en sous-processus : SIGTERM sur `pf-detect --source sim --record F` écrit bien le `.npz`), **#2** (course au démarrage de `pf-fusion` : `stop` testé avant/après le démarrage d'uvicorn, `serve_task` nettoyée dans `finally`, minuterie `--max-seconds` annulée, accès protégé à `server.servers` ; test `--max-seconds 0` et SIGINT immédiat), **#12** (`_restrict` : masque vide → erreur claire « aucune case dans --bands pour cette source » ; cache par forme + bornes au lieu de `id()`), **#13** (télémétrie : tous les champs numériques passés par un arrondi « fini ou null » ; `decimate_max` borné), **#14** (codes de sortie des scripts conservés, PID ajoutés tout de suite, `kill -0` dans `run_live.sh`, `--extra rsa` en mode live dans `demo_tmux.sh`), **#16.5** (`test_smoke_processes` : vérifier le code de sortie de `pf-sim`, et ajouter `pf-detect --source sim` au test de fumée), **#20** (`pf-report` : trous de temps aberrants → saut ou erreur claire, pas d'OOM), **#21** (`pf-calibrate fit-log` : distances négatives / non finies et `--from nan` refusés), **#22** dernier point (`pf-detect`/`pf-sim` : canal annexe envoyé à `127.0.0.1` par défaut, option `--telemetry-host` ; le documenter dans le runbook).
+Ports : tests sur ports éphémères uniquement ; vérifications manuelles sur 5148/5149/8148.
+
+## Terminé quand
+- Chaque constat attribué est corrigé avec un test, ou rejeté avec justification. `uv run pytest`, `bash -n scripts/*.sh` et `uv run ruff check src tests` verts ; suite complète < 60 s. `scripts/demo_sim.sh` relancé une fois sur 5148/5149/8148 et arrêté par SIGTERM sans orphelin (`pgrep -f pf-` vide après). Tout est commité.

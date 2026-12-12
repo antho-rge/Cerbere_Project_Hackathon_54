@@ -1,0 +1,4 @@
+{"src":"radar","t":1765500000.15,"detected":true,"range_m":18.2,"range_sigma_m":2.5,"doppler_hz":12.4,"v_radial_mps":-2.1,"snr_db":14.0}
+{"src":"radar","t":1765500000.278,"detected":true,"range_m":17.61,"range_sigma_m":1.9,"doppler_hz":29.3,"v_radial_mps":-5.05,"snr_db":21.4}
+{"src":"radar","t":1765500000.406,"detected":true,"range_m":null,"range_sigma_m":null,"doppler_hz":-34.8,"v_radial_mps":6.0,"snr_db":13.6}
+{"src":"radar","t":1765500000.534,"detected":false,"range_m":null,"range_sigma_m":null,"doppler_hz":0.0,"v_radial_mps":0.0,"snr_db":4.2}
