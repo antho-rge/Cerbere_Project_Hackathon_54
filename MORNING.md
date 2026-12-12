@@ -1,6 +1,6 @@
 # MORNING — chaîne RADAR (état au fil de la nuit)
 
-Dernière mise à jour : 12/12 02:50 — orchestrateur `orch-radar`.
+Dernière mise à jour : 12/12 03:00 — orchestrateur `orch-radar`.
 
 ## Décisions à valider par Nathan
 - (aucune pour l'instant)
@@ -26,9 +26,13 @@ Dernière mise à jour : 12/12 02:50 — orchestrateur `orch-radar`.
 - **Chaîne temps réel (MVP-3)** : `radar run` (sources `rtl`/`sim`/`file`, `--tx`, `--record`, `--record-iq`, `--mirror`), `radar replay` (`.cu8` ou `runs/…/slow_*.npz`). Arrêt propre sur Ctrl-C.
 - **Mise en route** : `radar gain-scan [--save]`, `radar check` (« isolomètre » : niveau direct, accrochage, écrêtage, plancher en dBc, portée), `radar calibrate --true-range R`.
 
+- **Documentation** : `README.md` et `docs/RUNBOOK.md` (aide-mémoire, étapes 0–7 vérifiées avec les faux binaires, dépannage).
+- **Figures** : `radar plot runs/<dossier>` (`uv sync --extra plot`) ; exemples dans `docs/figures/`.
+
 ## En cours
-- L10 intégration de bout en bout (tests e2e, Python 3.11), L11 docs (README, RUNBOOK), B2 figures (`radar plot`), revue adversariale (agy).
-- Ensuite : corrections de la revue, bonus (confirmation M-sur-N, réjection 50/100 Hz, trois tons, brouilleur LoRa simulé).
+- L10 intégration de bout en bout (tests e2e, Python 3.11).
+- Corrections de la revue adversariale (`.claude/orchestra/review-mvp.md`, 25 constats) en 4 lots : réception (`-g 0` = AGC chez rtl_sdr !), émission (arrêt sûr), channelizer (résidu continu, dérive forte, parasite), divers.
+- Ensuite : bonus (confirmation M-sur-N, réjection 50/100 Hz, trois tons, brouilleur LoRa simulé).
 
 ## Comment lancer
 ```bash
@@ -60,7 +64,9 @@ FAKE_RTL_FAST=1 RADAR_RTL_SDR_BIN=$PWD/tools/fake_rtl_sdr.py RADAR_HACKRF_BIN=$P
 Voir `docs/SPEC.md` §7 et §9 (le runbook définitif sera `docs/RUNBOOK.md`).
 
 ## Problèmes connus
-- (aucun pour l'instant)
+- **(en cours de correction) Sécurité émission** : un `kill PID` (SIGTERM) ou une coupure SSH sur `radar tx` / `radar run --tx` peut laisser `hackrf_transfer` émettre. Arrêter avec **Ctrl-C** et vérifier `pgrep -a hackrf_transfer` ; lancer dans `tmux`.
+- **(en cours de correction)** `rtl_sdr -g 0` active l'AGC : ne pas forcer `--rx-gain 0`.
+- Tests de performance sensibles à la charge machine (un échec isolé de `test_speed_at_least_twice_realtime` sous forte charge n'est pas un bug).
 
 ## Décisions de la nuit
 Voir `docs/DECISIONS.md`.
