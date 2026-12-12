@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 from config import CAMERAS, DETECT_CFG, OUTPUT_DIR, apply_rotation
+from scipy.optimize import linear_sum_assignment
 
 
 class SimpleTracker:
@@ -16,31 +17,46 @@ class SimpleTracker:
         self.tracks = {}
 
     def update(self, detections: list[dict]) -> list[dict]:
+        tids = list(self.tracks.keys())
         assigned_t, assigned_d = set(), set()
 
-        for tid, tr in self.tracks.items():
-            best_i, best_d = None, self.max_dist
-            for i, det in enumerate(detections):
-                if i in assigned_d:
-                    continue
-                d = np.hypot(det["u"] - tr["u"], det["v"] - tr["v"])
-                if d < best_d:
-                    best_d, best_i = d, i
+        if tids and detections:
+            # Matrice de coût : distance entre position prédite (u+vu, v+vv) et détection
+            cost = np.full((len(tids), len(detections)), 1e6, dtype=float)
+            for r, tid in enumerate(tids):
+                tr = self.tracks[tid]
+                pred_u = tr["u"] + tr["vu"]
+                pred_v = tr["v"] + tr["vv"]
+                for c, det in enumerate(detections):
+                    d = np.hypot(det["u"] - pred_u, det["v"] - pred_v)
+                    if d < self.max_dist:
+                        cost[r, c] = d
 
-            if best_i is not None:
-                det = detections[best_i]
-                tr.update({
-                    "u": det["u"], "v": det["v"], "w": det["w"], "h": det["h"],
-                    "conf": det["conf"], "source": det["source"],
-                    "hits": tr["hits"] + 1, "missed": 0
-                })
-                assigned_t.add(tid)
-                assigned_d.add(best_i)
+            row_ind, col_ind = linear_sum_assignment(cost)
+            for r, c in zip(row_ind, col_ind):
+                if cost[r, c] < self.max_dist:
+                    tid = tids[r]
+                    tr = self.tracks[tid]
+                    det = detections[c]
+                    # Lissage simple de la vitesse
+                    tr["vu"] = 0.5 * tr["vu"] + 0.5 * (det["u"] - tr["u"])
+                    tr["vv"] = 0.5 * tr["vv"] + 0.5 * (det["v"] - tr["v"])
+                    tr.update({
+                        "u": det["u"], "v": det["v"], "w": det["w"], "h": det["h"],
+                        "conf": det["conf"], "source": det["source"],
+                        "hits": tr["hits"] + 1, "missed": 0
+                    })
+                    assigned_t.add(tid)
+                    assigned_d.add(c)
 
-        for tid in list(self.tracks):
+        for tid in tids:
             if tid not in assigned_t:
-                self.tracks[tid]["missed"] += 1
-                if self.tracks[tid]["missed"] > self.max_missed:
+                tr = self.tracks[tid]
+                tr["missed"] += 1
+                # Fait avancer la position prédite pendant les frames ratées
+                tr["u"] += tr["vu"]
+                tr["v"] += tr["vv"]
+                if tr["missed"] > self.max_missed:
                     del self.tracks[tid]
 
         for i, det in enumerate(detections):
@@ -48,6 +64,7 @@ class SimpleTracker:
                 self.tracks[self.next_id] = {
                     "track_id": self.next_id, "hits": 1, "missed": 0,
                     "start_u": det["u"], "start_v": det["v"],
+                    "vu": 0.0, "vv": 0.0,
                     **det
                 }
                 self.next_id += 1
@@ -59,7 +76,6 @@ class SimpleTracker:
                 if "yolo" in t["source"] or disp >= self.min_disp:
                     valid.append(t.copy())
         return valid
-
 
 def has_local_contrast(gray: np.ndarray, box: tuple[int, int, int, int], min_contrast: float) -> bool:
     H, W = gray.shape
