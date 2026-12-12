@@ -1,0 +1,188 @@
+.detail-camera .detail-titre h2 {
+  color: var(--camera);
+}
+
+.detail-camera.actif .detail-titre h2 {
+  color: var(--camera-actif-texte);
+}
+
+.detail-camera .detail-titre em[data-statut="actif"] {
+  color: var(--camera-actif-texte);
+}
+
+.detail-camera .detail-titre em[data-statut="a-regler"] {
+  color: var(--encre);
+}
+
+.camera-a-recuperer {
+  margin: 0;
+  font-size: var(--t-m);
+  font-weight: 700;
+  color: var(--camera-actif-texte);
+}
+
+.camera-a-recuperer::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--e2);
+  border-radius: 50%;
+  background: var(--camera-actif);
+  transform: translateY(-1px);
+}
+
+.camera-dans-le-champ .releves li {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--e3);
+}
+
+.camera-dans-le-champ .releves span {
+  color: var(--encre-2);
+  font-size: var(--t-s);
+}
+
+.camera-reglages {
+  gap: var(--e2);
+}
+
+.camera-curseur {
+  margin: 0;
+}
+
+.camera-curseur input {
+  accent-color: var(--camera);
+  height: var(--cible);
+}
+
+.camera-curseur input.sans-valeur {
+  opacity: 0.45;
+}
+
+.camera-presets {
+  gap: 0 var(--e4);
+}
+
+.camera-presets button {
+  font-size: var(--t-s);
+}
+
+.camera-erreur:empty {
+  display: none;
+}
+
+.piste-cameras {
+  display: grid;
+  gap: 2px;
+}
+
+.piste-cameras .lien {
+  font-weight: 600;
+  color: var(--camera-actif-texte);
+}
+
+.cameras {
+  margin-top: var(--e6);
+}
+
+.cameras-table th:nth-child(1) { width: 26%; }
+.cameras-table th:nth-child(2) { width: 30%; }
+.cameras-table th:nth-child(3) { width: 24%; }
+.cameras-table th:nth-child(4) { width: 20%; }
+
+.cameras-table td > span {
+  display: block;
+}
+
+.cameras-table tr[data-etat="actif"] .camera-identite b,
+.cameras-table tr[data-etat="actif"] .camera-etat-cellule b {
+  color: var(--camera-actif-texte);
+}
+
+.cameras-table tr[data-etat="actif"] .camera-identite b::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--e2);
+  border-radius: 50%;
+  background: var(--camera-actif);
+  transform: translateY(-1px);
+}
+
+.cameras-table .camera-etat-cellule span {
+  color: var(--encre-3);
+}
+
+.cameras-table tr[data-etat="a-regler"] td:nth-child(2) > span {
+  font-weight: 600;
+}
+
+.cameras-ajout {
+  display: grid;
+  gap: var(--e3);
+  margin-top: var(--e3);
+  max-width: 640px;
+}
+
+.cameras-ajout > button {
+  justify-self: start;
+}
+
+.camera-formulaire {
+  display: grid;
+  gap: var(--e2);
+}
+
+.camera-formulaire .aide {
+  margin: 0;
+}
+
+.camera-formulaire input[aria-invalid="true"],
+.camera-reglages input[aria-invalid="true"] {
+  border-bottom-color: var(--menace);
+}
+
+.camera-boutons {
+  gap: 0 var(--e5);
+}
+
+.camera-placement {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--e4);
+  margin: 0;
+  max-width: min(480px, 90%);
+  padding: 0 var(--e3);
+  font-size: var(--t-s);
+  font-weight: 600;
+  background: var(--voile);
+  border-bottom: var(--indic) solid var(--camera);
+}
+
+.legende-camera {
+  min-height: 36px;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .cameras-table td:nth-child(3) {
+    display: none;
+  }
+
+  .cameras-table .camera-etat-cellule {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .cameras-table td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}

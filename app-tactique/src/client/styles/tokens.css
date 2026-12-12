@@ -1,0 +1,94 @@
+@font-face {
+  font-family: "Satoshi";
+  src: url("../../../public/fonts/satoshi/Satoshi-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../../../public/fonts/satoshi/Satoshi-VariableItalic.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --fond: #f2f3f3;
+  --surface: #fafafa;
+  --encre: #14171a;
+  --encre-2: #586067;
+  --encre-3: #899097;
+  --filet: #d8dbde;
+  --filet-fort: #a9afb5;
+  --ami: #55653a;
+  --menace: #cf2f17;
+  --menace-voile: #cf2f1714;
+  --camera: #2456c8;
+  --camera-actif: #e39400;
+  --camera-actif-texte: #9a5f00;
+  --voile: color-mix(in srgb, var(--fond) 86%, transparent);
+
+  --papier: var(--fond);
+  --feuille: var(--surface);
+  --trait: var(--filet);
+  --hydro: var(--ami);
+  --ok: var(--ami);
+  --alerte: var(--encre);
+  --attention: var(--encre-2);
+  --courbe: var(--filet-fort);
+  --halo: var(--fond);
+  --eteint: var(--filet);
+  --menace-fond: var(--menace-voile);
+  --spectre-fond: var(--surface);
+  --spectre-trace: var(--encre);
+  --spectre-grille: var(--filet);
+
+  --police: "Satoshi", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: var(--police);
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --t-xs: 11.5px;
+  --t-s: 13px;
+  --t-m: 15px;
+  --t-l: 18px;
+  --t-xl: 24px;
+  --t-xxl: 34px;
+  --texte: var(--t-m);
+  --petit: var(--t-s);
+
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e5: 24px;
+  --e6: 32px;
+  --e7: 48px;
+
+  --fin: 1px;
+  --indic: 2px;
+  --epais: var(--fin);
+  --cadre: var(--fin);
+  --cible: 44px;
+  --rayon: 2px;
+
+  color-scheme: light;
+}
+
+:root[data-version="nuit"] {
+  --fond: #0d0f11;
+  --surface: #131619;
+  --encre: #e2e4e6;
+  --encre-2: #8c939a;
+  --encre-3: #5b6369;
+  --filet: #23282c;
+  --filet-fort: #3a4146;
+  --ami: #a3b37d;
+  --menace: #ff5a3c;
+  --menace-voile: #ff5a3c1c;
+  --camera: #7fa8ff;
+  --camera-actif: #ffc23a;
+  --camera-actif-texte: #ffc23a;
+  color-scheme: dark;
+}

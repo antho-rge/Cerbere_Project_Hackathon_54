@@ -1,0 +1,17 @@
+{
+  "name": "Repérage drone, carte tactique",
+  "short_name": "Repérage",
+  "description": "Localise un drone par ses émissions radio et guide les opérateurs à pied.",
+  "lang": "fr",
+  "start_url": "/?vue=operateur",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f3f3",
+  "theme_color": "#f2f3f3",
+  "icons": [
+    { "src": "/icons/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

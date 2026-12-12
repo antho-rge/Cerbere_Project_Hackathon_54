@@ -1,0 +1,2336 @@
+[
+ {
+  "prefix": "1596F3348945804F6041",
+  "makerCode": "1596",
+  "vendor": "A2Z",
+  "model": "Longtail"
+ },
+ {
+  "prefix": "216546",
+  "makerCode": "2165",
+  "vendor": "A2Z",
+  "model": "Longtail"
+ },
+ {
+  "prefix": "A2ZD46",
+  "makerCode": "A2ZD",
+  "vendor": "A2Z",
+  "model": "Longtail"
+ },
+ {
+  "prefix": "1759FABZ0000000000",
+  "makerCode": "1759",
+  "vendor": "ABZ Innovation",
+  "model": "L30"
+ },
+ {
+  "prefix": "1634FS0TEN2112A000",
+  "makerCode": "1634",
+  "vendor": "ACSL",
+  "model": "SOTEN"
+ },
+ {
+  "prefix": "1620A10",
+  "makerCode": "1620",
+  "vendor": "Aero Systems West",
+  "model": "Heavy Lift Multirotor"
+ },
+ {
+  "prefix": "1620A110240",
+  "makerCode": "1620",
+  "vendor": "Aero Systems West",
+  "model": "Intermediate Lift Multirotor"
+ },
+ {
+  "prefix": "180993400001",
+  "makerCode": "1809",
+  "vendor": "Aerobits",
+  "model": "idME"
+ },
+ {
+  "prefix": "20499AP00000",
+  "makerCode": "2049",
+  "vendor": "Aeroo",
+  "model": "Aeroo Pro"
+ },
+ {
+  "prefix": "2061FADPR001",
+  "makerCode": "2061",
+  "vendor": "Aerostar Dynamics",
+  "model": "Pro"
+ },
+ {
+  "prefix": "2061FADSCT01",
+  "makerCode": "2061",
+  "vendor": "Aerostar Dynamics",
+  "model": "Scout"
+ },
+ {
+  "prefix": "2061FU5501",
+  "makerCode": "2061",
+  "vendor": "Aerostar Dynamics",
+  "model": "U5501"
+ },
+ {
+  "prefix": "1587A05",
+  "makerCode": "1587",
+  "vendor": "AgEagle (senseFly)",
+  "model": "eBee X series"
+ },
+ {
+  "prefix": "20473",
+  "makerCode": "2047",
+  "vendor": "Airobotics",
+  "model": "Optimus 1-EX"
+ },
+ {
+  "prefix": "17865",
+  "makerCode": "1786",
+  "vendor": "Amazon Prime Air",
+  "model": "MK30"
+ },
+ {
+  "prefix": "17868SN0007",
+  "makerCode": "1786",
+  "vendor": "Amazon Prime Air",
+  "model": "MK27-2"
+ },
+ {
+  "prefix": "2137FDE1",
+  "makerCode": "2137",
+  "vendor": "Antigravity",
+  "model": "A1(DE001)"
+ },
+ {
+  "prefix": "1907F7UEE23B800100",
+  "makerCode": "1907",
+  "vendor": "Anzu Robotics",
+  "model": "Raptor T"
+ },
+ {
+  "prefix": "1907F7USE23B800100",
+  "makerCode": "1907",
+  "vendor": "Anzu Robotics",
+  "model": "Raptor"
+ },
+ {
+  "prefix": "16416",
+  "makerCode": "1641",
+  "vendor": "Applied Aeronautics",
+  "model": "Albatross"
+ },
+ {
+  "prefix": "1924A01",
+  "makerCode": "1924",
+  "vendor": "Arcsky",
+  "model": "X55"
+ },
+ {
+  "prefix": "1924A01000000",
+  "makerCode": "1924",
+  "vendor": "Arcsky",
+  "model": "X55"
+ },
+ {
+  "prefix": "1812FNX30",
+  "makerCode": "1812",
+  "vendor": "Ascent AeroSystems",
+  "model": "NX30"
+ },
+ {
+  "prefix": "1812FSPRT",
+  "makerCode": "1812",
+  "vendor": "Ascent AeroSystems",
+  "model": "Spirit"
+ },
+ {
+  "prefix": "1812FSPRTAAA0000",
+  "makerCode": "1812",
+  "vendor": "Ascent AeroSystems Inc",
+  "model": "K257B-Spirit"
+ },
+ {
+  "prefix": "1710FFLATMUAVW00",
+  "makerCode": "1710",
+  "vendor": "Atom UAV",
+  "model": "FLATMUAVW"
+ },
+ {
+  "prefix": "1710FFLATMUAOW0099",
+  "makerCode": "1710",
+  "vendor": "Atom UAV (OEM)",
+  "model": "FLATMUAOW"
+ },
+ {
+  "prefix": "19069B000140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "Tarot 650"
+ },
+ {
+  "prefix": "19069B010140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X4"
+ },
+ {
+  "prefix": "19069B020239",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X6 Standard"
+ },
+ {
+  "prefix": "19069B030140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X6 Pro"
+ },
+ {
+  "prefix": "19069B040140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X6 MAX"
+ },
+ {
+  "prefix": "19069B050140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X8 Standard"
+ },
+ {
+  "prefix": "19069B060",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X8 MAX"
+ },
+ {
+  "prefix": "19069B070140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "Skywalker"
+ },
+ {
+  "prefix": "19069B080140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "Talon GT"
+ },
+ {
+  "prefix": "19069B090140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "Believer"
+ },
+ {
+  "prefix": "19069B100140",
+  "makerCode": "1906",
+  "vendor": "Aurelia",
+  "model": "X6 Pro V2"
+ },
+ {
+  "prefix": "2046DSKRXB003",
+  "makerCode": "2046",
+  "vendor": "Aurora Flight Sciences",
+  "model": "SKIRON-X B003"
+ },
+ {
+  "prefix": "1748CH",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO II"
+ },
+ {
+  "prefix": "1748CHL7823",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO II V3"
+ },
+ {
+  "prefix": "1748CJD2",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "Dragonfish Lite"
+ },
+ {
+  "prefix": "1748CLT",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO Lite"
+ },
+ {
+  "prefix": "1748CLTC",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO Lite+"
+ },
+ {
+  "prefix": "1748CLTC",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO Lite"
+ },
+ {
+  "prefix": "1748CNA",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO Nano"
+ },
+ {
+  "prefix": "1748CNAC823",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO Nano+"
+ },
+ {
+  "prefix": "1748FDF2JD2924",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "Dragonfish Lite"
+ },
+ {
+  "prefix": "1748FDF3JD3924",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "Dragonfish Pro"
+ },
+ {
+  "prefix": "1748FEV3HM",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "MDX-1"
+ },
+ {
+  "prefix": "1748FEV3HMA1114680",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "EVO Max"
+ },
+ {
+  "prefix": "1748FEV4ALP9",
+  "makerCode": "1748",
+  "vendor": "Autel Robotics",
+  "model": "Autel Alpha"
+ },
+ {
+  "prefix": "1787F03BM23",
+  "makerCode": "1787",
+  "vendor": "Avidrone",
+  "model": "210TL"
+ },
+ {
+  "prefix": "1787F03BM2401001164",
+  "makerCode": "1787",
+  "vendor": "Avidrone",
+  "model": "F4"
+ },
+ {
+  "prefix": "1914CL2D2339000",
+  "makerCode": "1914",
+  "vendor": "BRINC",
+  "model": "LEMUR 2"
+ },
+ {
+  "prefix": "1914CR1D2439000",
+  "makerCode": "1914",
+  "vendor": "BRINC",
+  "model": "RESPONDER"
+ },
+ {
+  "prefix": "20686E2",
+  "makerCode": "2068",
+  "vendor": "Black Swift Technologies",
+  "model": "E2"
+ },
+ {
+  "prefix": "20686S1",
+  "makerCode": "2068",
+  "vendor": "Black Swift Technologies",
+  "model": "S1"
+ },
+ {
+  "prefix": "20686S2",
+  "makerCode": "2068",
+  "vendor": "Black Swift Technologies",
+  "model": "S2"
+ },
+ {
+  "prefix": "20686S3",
+  "makerCode": "2068",
+  "vendor": "Black Swift Technologies",
+  "model": "S3"
+ },
+ {
+  "prefix": "20686S01",
+  "makerCode": "2068",
+  "vendor": "Blackswift Technologies",
+  "model": "S0 VTOL"
+ },
+ {
+  "prefix": "1787F01BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db100"
+ },
+ {
+  "prefix": "1787F04BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db120"
+ },
+ {
+  "prefix": "1787F05BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db121"
+ },
+ {
+  "prefix": "1787F06BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db121pcb"
+ },
+ {
+  "prefix": "1787F07BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db122fpv"
+ },
+ {
+  "prefix": "1787F0CBM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db152fpv"
+ },
+ {
+  "prefix": "1787F0DBM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db153fpv"
+ },
+ {
+  "prefix": "1787F0EBM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db150"
+ },
+ {
+  "prefix": "1787F11BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db154"
+ },
+ {
+  "prefix": "1787F12BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db151pcb"
+ },
+ {
+  "prefix": "1787F14BM",
+  "makerCode": "1787",
+  "vendor": "BlueMark",
+  "model": "db151"
+ },
+ {
+  "prefix": "1935C4831B7",
+  "makerCode": "1935",
+  "vendor": "Broadcast",
+  "model": "Module"
+ },
+ {
+  "prefix": "2051FEABPT",
+  "makerCode": "2051",
+  "vendor": "Broadcast Module",
+  "model": "EabloPilot Tag"
+ },
+ {
+  "prefix": "18757",
+  "makerCode": "1875",
+  "vendor": "Bwine",
+  "model": "B112S"
+ },
+ {
+  "prefix": "18757",
+  "makerCode": "1875",
+  "vendor": "Bwine",
+  "model": "B112"
+ },
+ {
+  "prefix": "1875BF7GB20000",
+  "makerCode": "1875",
+  "vendor": "Bwine",
+  "model": "F7GB2"
+ },
+ {
+  "prefix": "1875BF7GM",
+  "makerCode": "1875",
+  "vendor": "Bwine",
+  "model": "F7GIM"
+ },
+ {
+  "prefix": "1875CF7GB3",
+  "makerCode": "1875",
+  "vendor": "Bwine",
+  "model": "F7GB3"
+ },
+ {
+  "prefix": "1875CF7GM2",
+  "makerCode": "1875",
+  "vendor": "Bwine",
+  "model": "F7GIM2"
+ },
+ {
+  "prefix": "19346C115",
+  "makerCode": "1934",
+  "vendor": "C100",
+  "model": "Block 1C"
+ },
+ {
+  "prefix": "2078F000",
+  "makerCode": "2078",
+  "vendor": "CHCNAV",
+  "model": "X500 Rotor UAV"
+ },
+ {
+  "prefix": "2126F",
+  "makerCode": "2126",
+  "vendor": "Caelone 01",
+  "model": "AUDAFV"
+ },
+ {
+  "prefix": "1871C00000000",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "CRD1-SE"
+ },
+ {
+  "prefix": "1871C00000000",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "Ascent"
+ },
+ {
+  "prefix": "1871C00000000",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "Aurora"
+ },
+ {
+  "prefix": "1871C0000000020",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "CRD1"
+ },
+ {
+  "prefix": "1871C000000005",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "Aurora SE"
+ },
+ {
+  "prefix": "1871CASNT1000",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "Ascent"
+ },
+ {
+  "prefix": "1871CAUR00000",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "Ascent"
+ },
+ {
+  "prefix": "1871CAURSE000",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "Aurora SE"
+ },
+ {
+  "prefix": "1871CC",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "CRD1-SE"
+ },
+ {
+  "prefix": "1871CCRDSE100",
+  "makerCode": "1871",
+  "vendor": "Camflite",
+  "model": "CRD1-SE"
+ },
+ {
+  "prefix": "17187042",
+  "makerCode": "1718",
+  "vendor": "Censys Technologies",
+  "model": "Sentaero 5"
+ },
+ {
+  "prefix": "1718710251",
+  "makerCode": "1718",
+  "vendor": "Censys Technologies",
+  "model": "Sentaero 6"
+ },
+ {
+  "prefix": "19114000",
+  "makerCode": "1911",
+  "vendor": "Cider Copter",
+  "model": "H10"
+ },
+ {
+  "prefix": "2009A",
+  "makerCode": "2009",
+  "vendor": "Cinnamon Drones",
+  "model": "RID Broadcast Module"
+ },
+ {
+  "prefix": "1787F03BM230",
+  "makerCode": "1787",
+  "vendor": "Commaris",
+  "model": "SEEKER"
+ },
+ {
+  "prefix": "2146BF33000000",
+  "makerCode": "2146",
+  "vendor": "Contixo Inc.",
+  "model": "F33"
+ },
+ {
+  "prefix": "1836FF1E01",
+  "makerCode": "1836",
+  "vendor": "Coretronic Intelligent Robotics Corporation",
+  "model": "SIRAS"
+ },
+ {
+  "prefix": "1925C0000000000",
+  "makerCode": "1925",
+  "vendor": "DIY-D LLC",
+  "model": "DIY-D ESP32-C3-MINI-1"
+ },
+ {
+  "prefix": "1581F08Q3",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic Pro Platinum"
+ },
+ {
+  "prefix": "1581F0M6",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 2 Zoom"
+ },
+ {
+  "prefix": "1581F0UY",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Phantom 4 RTK"
+ },
+ {
+  "prefix": "1581F11V",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Phantom 4 Pro V2.0"
+ },
+ {
+  "prefix": "1581F163",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 2 Pro"
+ },
+ {
+  "prefix": "1581F1WN",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic Air 2 (MA2UE1N)"
+ },
+ {
+  "prefix": "1581F1ZN",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M300 RTK"
+ },
+ {
+  "prefix": "1581F37Q",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "FPV"
+ },
+ {
+  "prefix": "1581F3N3",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic Air 2 (MA2UE3W)"
+ },
+ {
+  "prefix": "1581F3YT",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Air 2S"
+ },
+ {
+  "prefix": "1581F446",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T10"
+ },
+ {
+  "prefix": "1581F446",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T30"
+ },
+ {
+  "prefix": "1581F45T",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 3"
+ },
+ {
+  "prefix": "1581F4BN",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M30"
+ },
+ {
+  "prefix": "1581F4GC",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 2 Enterprise Advanced"
+ },
+ {
+  "prefix": "1581F4QW",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "AVATA"
+ },
+ {
+  "prefix": "1581F4QZ",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 3 Cine"
+ },
+ {
+  "prefix": "1581F4XF",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mini 3 Pro"
+ },
+ {
+  "prefix": "1581F4Z4",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Inspire 3"
+ },
+ {
+  "prefix": "1581F574",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T20P"
+ },
+ {
+  "prefix": "1581F574",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T40"
+ },
+ {
+  "prefix": "1581F5BK",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M30T"
+ },
+ {
+  "prefix": "1581F5BL",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M30 Dock version"
+ },
+ {
+  "prefix": "1581F5BM",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M30T Dock version"
+ },
+ {
+  "prefix": "1581F5FH",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M3E"
+ },
+ {
+  "prefix": "1581F5FJ",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M3T"
+ },
+ {
+  "prefix": "1581F5FK",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M3M"
+ },
+ {
+  "prefix": "1581F5YH",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mini 3"
+ },
+ {
+  "prefix": "1581F62H",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M30T (EU&KR)"
+ },
+ {
+  "prefix": "1581F67P",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 3 Classic"
+ },
+ {
+  "prefix": "1581F67Q",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 3 Pro"
+ },
+ {
+  "prefix": "1581F6BU",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T50 & T25"
+ },
+ {
+  "prefix": "1581F6GK",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M350 RTK"
+ },
+ {
+  "prefix": "1581F6MK",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 3 Pro Cine"
+ },
+ {
+  "prefix": "1581F6N8",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Air 3"
+ },
+ {
+  "prefix": "1581F6Q8",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M3TD"
+ },
+ {
+  "prefix": "1581F6QA",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M3D"
+ },
+ {
+  "prefix": "1581F6W8",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Avata 2"
+ },
+ {
+  "prefix": "1581F6Z9",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mini 4 Pro"
+ },
+ {
+  "prefix": "1581F7C6",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "FlyCart 30"
+ },
+ {
+  "prefix": "1581F7FV",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Matrice 4E"
+ },
+ {
+  "prefix": "1581F7K3",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Matrice 4T"
+ },
+ {
+  "prefix": "1581F836",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T25P"
+ },
+ {
+  "prefix": "1581F895",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Air 3S"
+ },
+ {
+  "prefix": "1581F8DB",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Matrice 400"
+ },
+ {
+  "prefix": "1581F8HG",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Matrice 4TD"
+ },
+ {
+  "prefix": "1581F8HH",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Matrice 4D"
+ },
+ {
+  "prefix": "1581F8LQ",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 4 Pro (64 GB)"
+ },
+ {
+  "prefix": "1581F8ZL",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T100"
+ },
+ {
+  "prefix": "1581F8ZX",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Agras T70P"
+ },
+ {
+  "prefix": "1581F986",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mavic 4 Pro (512 GB)"
+ },
+ {
+  "prefix": "1581F9DE",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "Mini 5 Pro"
+ },
+ {
+  "prefix": "1581FBEX",
+  "makerCode": "1581",
+  "vendor": "DJI",
+  "model": "M3TA"
+ },
+ {
+  "prefix": "2110AX5024",
+  "makerCode": "2110",
+  "vendor": "DMR Technologies",
+  "model": "Field Ranger X50"
+ },
+ {
+  "prefix": "2110F313",
+  "makerCode": "2110",
+  "vendor": "DMR Technologies",
+  "model": "D313"
+ },
+ {
+  "prefix": "2110FD517",
+  "makerCode": "2110",
+  "vendor": "DMR Technologies",
+  "model": "D517"
+ },
+ {
+  "prefix": "1862CE1G12513017",
+  "makerCode": "1862",
+  "vendor": "DeltaQuad",
+  "model": "Evo"
+ },
+ {
+  "prefix": "18088",
+  "makerCode": "1808",
+  "vendor": "Draganfly",
+  "model": "Apex"
+ },
+ {
+  "prefix": "18088",
+  "makerCode": "1808",
+  "vendor": "Draganfly Innovations",
+  "model": "Commander3 XL"
+ },
+ {
+  "prefix": "18088",
+  "makerCode": "1808",
+  "vendor": "Draganfly Innovations",
+  "model": "Commander 2"
+ },
+ {
+  "prefix": "1796F001",
+  "makerCode": "1796",
+  "vendor": "Drone Defence",
+  "model": "AeroPing"
+ },
+ {
+  "prefix": "1801BDV",
+  "makerCode": "1801",
+  "vendor": "Drone Volt",
+  "model": "Hercules 20"
+ },
+ {
+  "prefix": "1894AL5DCX999",
+  "makerCode": "1894",
+  "vendor": "Drone-Clone Xperts",
+  "model": "LIMITLESS 5"
+ },
+ {
+  "prefix": "1894BL4SDCX000",
+  "makerCode": "1894",
+  "vendor": "Drone-Clone Xperts",
+  "model": "LIMITLESS 4S"
+ },
+ {
+  "prefix": "1894DRAZRXDCX000",
+  "makerCode": "1894",
+  "vendor": "Drone-Clone Xperts",
+  "model": "RAZOR X"
+ },
+ {
+  "prefix": "1596A30",
+  "makerCode": "1596",
+  "vendor": "Dronetag",
+  "model": "Beacon gen.2"
+ },
+ {
+  "prefix": "1596A34",
+  "makerCode": "1596",
+  "vendor": "Dronetag",
+  "model": "Beacon"
+ },
+ {
+  "prefix": "1596F31",
+  "makerCode": "1596",
+  "vendor": "Dronetag",
+  "model": "BS"
+ },
+ {
+  "prefix": "1596F33",
+  "makerCode": "1596",
+  "vendor": "Dronetag",
+  "model": "DRI"
+ },
+ {
+  "prefix": "1596F35",
+  "makerCode": "1596",
+  "vendor": "Dronetag",
+  "model": "Mini"
+ },
+ {
+  "prefix": "21239ESA1",
+  "makerCode": "2123",
+  "vendor": "Dunlevy Consulting",
+  "model": "Angel 1"
+ },
+ {
+  "prefix": "21239ESA2",
+  "makerCode": "2123",
+  "vendor": "Dunlevy Consulting",
+  "model": "Angel 2"
+ },
+ {
+  "prefix": "1826EE3",
+  "makerCode": "1826",
+  "vendor": "ELIOS 3 UAV",
+  "model": "107000"
+ },
+ {
+  "prefix": "1748CLTC82",
+  "makerCode": "1748",
+  "vendor": "EVO Lite",
+  "model": "MDXM"
+ },
+ {
+  "prefix": "1748CLTC82",
+  "makerCode": "1748",
+  "vendor": "EVO Lite+",
+  "model": "MDXM2"
+ },
+ {
+  "prefix": "1895BX7R000000",
+  "makerCode": "1895",
+  "vendor": "EXO",
+  "model": "X7 Ranger Plus"
+ },
+ {
+  "prefix": "1895FBC00000000000",
+  "makerCode": "1895",
+  "vendor": "EXO",
+  "model": "Blackhawk 3 PRO"
+ },
+ {
+  "prefix": "1895FBF00000000000",
+  "makerCode": "1895",
+  "vendor": "EXO",
+  "model": "Mini Pro+"
+ },
+ {
+  "prefix": "19027N0000",
+  "makerCode": "1902",
+  "vendor": "Elsight Ltd.",
+  "model": "HNF4W"
+ },
+ {
+  "prefix": "18077400",
+  "makerCode": "1807",
+  "vendor": "Event38 Unmanned Systems",
+  "model": "E400"
+ },
+ {
+  "prefix": "18077455",
+  "makerCode": "1807",
+  "vendor": "Event38 Unmanned Systems",
+  "model": "E455"
+ },
+ {
+  "prefix": "2125FD110EX2",
+  "makerCode": "2125",
+  "vendor": "Exedy Drones",
+  "model": "AYRE CX"
+ },
+ {
+  "prefix": "18165E12",
+  "makerCode": "1816",
+  "vendor": "Explorer",
+  "model": "1.3"
+ },
+ {
+  "prefix": "1990AE9900000",
+  "makerCode": "1990",
+  "vendor": "FACEGLE",
+  "model": "E99"
+ },
+ {
+  "prefix": "1971F3A85113",
+  "makerCode": "1971",
+  "vendor": "FIMI X8 SE 2022 Drone",
+  "model": "FMWRJ03A8"
+ },
+ {
+  "prefix": "1971F3A851131",
+  "makerCode": "1971",
+  "vendor": "FIMI X8 SE 2022 Drone",
+  "model": "FMWRJ03A8"
+ },
+ {
+  "prefix": "1971F4A19113",
+  "makerCode": "1971",
+  "vendor": "FIMI X8 Tele Drone",
+  "model": "FMWRJ04A1"
+ },
+ {
+  "prefix": "18167E3010",
+  "makerCode": "1816",
+  "vendor": "Field",
+  "model": "Explorer E30"
+ },
+ {
+  "prefix": "18167UEX10",
+  "makerCode": "1816",
+  "vendor": "Field",
+  "model": "Urban Explorer"
+ },
+ {
+  "prefix": "18797",
+  "makerCode": "1879",
+  "vendor": "Flightwave",
+  "model": "Edge 130"
+ },
+ {
+  "prefix": "1886BSKY200020",
+  "makerCode": "1886",
+  "vendor": "Flytrex",
+  "model": "SKY II"
+ },
+ {
+  "prefix": "1886FFTXM600P00010",
+  "makerCode": "1886",
+  "vendor": "Flytrex",
+  "model": "FTX-M600P"
+ },
+ {
+  "prefix": "1898B00",
+  "makerCode": "1898",
+  "vendor": "Fotokite",
+  "model": "Sigma"
+ },
+ {
+  "prefix": "1973FR1M2K23",
+  "makerCode": "1973",
+  "vendor": "FrSky",
+  "model": "FrID"
+ },
+ {
+  "prefix": "1817913",
+  "makerCode": "1817",
+  "vendor": "Freefly Systems",
+  "model": "Astro"
+ },
+ {
+  "prefix": "181792",
+  "makerCode": "1817",
+  "vendor": "Freefly Systems",
+  "model": "Alta X"
+ },
+ {
+  "prefix": "181793",
+  "makerCode": "1817",
+  "vendor": "Freefly Systems",
+  "model": "Remote ID Upgrade Kit (Alta X)"
+ },
+ {
+  "prefix": "20557",
+  "makerCode": "2055",
+  "vendor": "Gleesfun",
+  "model": "G115S"
+ },
+ {
+  "prefix": "20557",
+  "makerCode": "2055",
+  "vendor": "Gleesfun",
+  "model": "G115"
+ },
+ {
+  "prefix": "2055BG11P",
+  "makerCode": "2055",
+  "vendor": "Gleesfun",
+  "model": "G11PRO"
+ },
+ {
+  "prefix": "2055CG11P2",
+  "makerCode": "2055",
+  "vendor": "Gleesfun",
+  "model": "G11PRO2"
+ },
+ {
+  "prefix": "2054AGD980000",
+  "makerCode": "2054",
+  "vendor": "Global Drone",
+  "model": "GD98"
+ },
+ {
+  "prefix": "2054DGD98MAX0000",
+  "makerCode": "2054",
+  "vendor": "Global Drone",
+  "model": "GD98MAX"
+ },
+ {
+  "prefix": "18136H6E",
+  "makerCode": "1813",
+  "vendor": "Harris Aerial",
+  "model": "Carrier H6"
+ },
+ {
+  "prefix": "18136H8E",
+  "makerCode": "1813",
+  "vendor": "Harris Aerial",
+  "model": "Carrier H8E"
+ },
+ {
+  "prefix": "2129853",
+  "makerCode": "2129",
+  "vendor": "Heilongjiang Huida Technology Co., Ltd",
+  "model": "3WWDZ-U70A"
+ },
+ {
+  "prefix": "18656A000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HSRID01"
+ },
+ {
+  "prefix": "1865AHS600000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS600"
+ },
+ {
+  "prefix": "1865C0000000000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS720"
+ },
+ {
+  "prefix": "1865C0000010000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS720E"
+ },
+ {
+  "prefix": "1865C0000020000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS720R"
+ },
+ {
+  "prefix": "1865C0000030000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS700E"
+ },
+ {
+  "prefix": "1865CBM02",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HSRID02"
+ },
+ {
+  "prefix": "1865CHS600D",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS600D"
+ },
+ {
+  "prefix": "1865CHS720G0000",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS720G"
+ },
+ {
+  "prefix": "1865CHS920",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS920"
+ },
+ {
+  "prefix": "1865F10X",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HSRID03"
+ },
+ {
+  "prefix": "1865F113",
+  "makerCode": "1865",
+  "vendor": "Holy Stone",
+  "model": "HS790"
+ },
+ {
+  "prefix": "2003AHT60",
+  "makerCode": "2003",
+  "vendor": "Holyton",
+  "model": "HT60"
+ },
+ {
+  "prefix": "2003AHT70",
+  "makerCode": "2003",
+  "vendor": "Holyton",
+  "model": "HT70"
+ },
+ {
+  "prefix": "2003F100",
+  "makerCode": "2003",
+  "vendor": "Holyton",
+  "model": "HT65"
+ },
+ {
+  "prefix": "1867F18001000",
+  "makerCode": "1867",
+  "vendor": "Hoverfly Technologies",
+  "model": "Sentry/Spectre"
+ },
+ {
+  "prefix": "17906070",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-272"
+ },
+ {
+  "prefix": "179060702",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-272"
+ },
+ {
+  "prefix": "17906080",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-210"
+ },
+ {
+  "prefix": "179060802",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-210"
+ },
+ {
+  "prefix": "17906090",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-216"
+ },
+ {
+  "prefix": "179060902",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-216"
+ },
+ {
+  "prefix": "17906100",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-230"
+ },
+ {
+  "prefix": "179061002",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "AG-230"
+ },
+ {
+  "prefix": "17906110",
+  "makerCode": "1790",
+  "vendor": "Hylio",
+  "model": "HYL-150"
+ },
+ {
+  "prefix": "17915",
+  "makerCode": "1791",
+  "vendor": "Inspired Flight",
+  "model": "IF1200A"
+ },
+ {
+  "prefix": "179158",
+  "makerCode": "1791",
+  "vendor": "Inspired Flight",
+  "model": "IF800"
+ },
+ {
+  "prefix": "1943EX38HK22",
+  "makerCode": "1943",
+  "vendor": "LISHI",
+  "model": "X38"
+ },
+ {
+  "prefix": "17207",
+  "makerCode": "1720",
+  "vendor": "Leica Geosystems AG",
+  "model": "BLK2FLY"
+ },
+ {
+  "prefix": "1968FS20S200",
+  "makerCode": "1968",
+  "vendor": "Light Quadcopter UAV",
+  "model": "GDU-S200"
+ },
+ {
+  "prefix": "1968FS22220",
+  "makerCode": "1968",
+  "vendor": "Light Quadcopter UAV",
+  "model": "S220 Pro"
+ },
+ {
+  "prefix": "1968FS22220P",
+  "makerCode": "1968",
+  "vendor": "Light Quadcopter UAV",
+  "model": "S220 Pro"
+ },
+ {
+  "prefix": "1968FS22S220",
+  "makerCode": "1968",
+  "vendor": "Light Quadcopter UAV",
+  "model": "S220"
+ },
+ {
+  "prefix": "1877ESHP23C1CD013",
+  "makerCode": "1877",
+  "vendor": "Lucid Bots",
+  "model": "Sherpa"
+ },
+ {
+  "prefix": "1972C",
+  "makerCode": "1972",
+  "vendor": "Lumenier",
+  "model": "RID"
+ },
+ {
+  "prefix": "18106M220",
+  "makerCode": "1810",
+  "vendor": "Matternet",
+  "model": "M2 Block 2"
+ },
+ {
+  "prefix": "1901EMD02568608",
+  "makerCode": "1901",
+  "vendor": "Meteodrone",
+  "model": "MM-670"
+ },
+ {
+  "prefix": "19089MF01000",
+  "makerCode": "1908",
+  "vendor": "MicroFlight Inc",
+  "model": "DB130 UAS Beacon"
+ },
+ {
+  "prefix": "1644FMD4100000007",
+  "makerCode": "1644",
+  "vendor": "Microdrones",
+  "model": "md4-1000"
+ },
+ {
+  "prefix": "1644FMD4300000001",
+  "makerCode": "1644",
+  "vendor": "Microdrones",
+  "model": "md4-3000"
+ },
+ {
+  "prefix": "1644FMD4E1VA0000",
+  "makerCode": "1644",
+  "vendor": "Microdrones",
+  "model": "EasyOne"
+ },
+ {
+  "prefix": "1644FMD4E1VA00010",
+  "makerCode": "1644",
+  "vendor": "Microdrones",
+  "model": "EasyOne NDAA"
+ },
+ {
+  "prefix": "2071F",
+  "makerCode": "2071",
+  "vendor": "NewBeeDrone",
+  "model": "BeeID"
+ },
+ {
+  "prefix": "1588E040452",
+  "makerCode": "1588",
+  "vendor": "PARROT",
+  "model": "ANAFI Ai"
+ },
+ {
+  "prefix": "1588E040505",
+  "makerCode": "1588",
+  "vendor": "PARROT",
+  "model": "ANAFI USA"
+ },
+ {
+  "prefix": "1701AGAS",
+  "makerCode": "1701",
+  "vendor": "Percepto",
+  "model": "AirMax OGI"
+ },
+ {
+  "prefix": "1701ASPR",
+  "makerCode": "1701",
+  "vendor": "Percepto",
+  "model": "AirMax"
+ },
+ {
+  "prefix": "1701DGAS",
+  "makerCode": "1701",
+  "vendor": "Percepto",
+  "model": "AirMax OGI"
+ },
+ {
+  "prefix": "1701DSPR",
+  "makerCode": "1701",
+  "vendor": "Percepto",
+  "model": "AirMax"
+ },
+ {
+  "prefix": "1701D",
+  "makerCode": "1701",
+  "vendor": "Percepto AirMax",
+  "model": "Percepto AirMax OGI, Percepto Airmax"
+ },
+ {
+  "prefix": "1701DGAS00120623PR",
+  "makerCode": "1701",
+  "vendor": "Percepto AirMax",
+  "model": "OGI"
+ },
+ {
+  "prefix": "1961FA000000000000",
+  "makerCode": "1961",
+  "vendor": "Phoenix UAS",
+  "model": "mRID"
+ },
+ {
+  "prefix": "1893FB10000",
+  "makerCode": "1893",
+  "vendor": "Pierce Aerospace",
+  "model": "B1"
+ },
+ {
+  "prefix": "1893FB100000000000",
+  "makerCode": "1893",
+  "vendor": "Pierce Aerospace",
+  "model": "B1"
+ },
+ {
+  "prefix": "1910F",
+  "makerCode": "1910",
+  "vendor": "Potensic",
+  "model": "ATOM 2"
+ },
+ {
+  "prefix": "1910F916",
+  "makerCode": "1910",
+  "vendor": "Potensic",
+  "model": "RID-916"
+ },
+ {
+  "prefix": "19375114",
+  "makerCode": "1937",
+  "vendor": "PrecisionVision",
+  "model": "PV40X"
+ },
+ {
+  "prefix": "16056PS00",
+  "makerCode": "1605",
+  "vendor": "Pyka",
+  "model": "Pelican"
+ },
+ {
+  "prefix": "1968FS40GDE2",
+  "makerCode": "1968",
+  "vendor": "Quadcopter",
+  "model": "S400E"
+ },
+ {
+  "prefix": "1968FS40S40",
+  "makerCode": "1968",
+  "vendor": "Quadcopter",
+  "model": "S400E"
+ },
+ {
+  "prefix": "1656DTYR06MBD000",
+  "makerCode": "1656",
+  "vendor": "Quantum-Systems",
+  "model": "Trinity R6"
+ },
+ {
+  "prefix": "1656DTYR07MBD000",
+  "makerCode": "1656",
+  "vendor": "Quantum-Systems",
+  "model": "Trinity R7"
+ },
+ {
+  "prefix": "1656DTYR08MBD000",
+  "makerCode": "1656",
+  "vendor": "Quantum-Systems",
+  "model": "Trinity R8"
+ },
+ {
+  "prefix": "1656DTYR10MBD000",
+  "makerCode": "1656",
+  "vendor": "Quantum-Systems",
+  "model": "Trinity R10"
+ },
+ {
+  "prefix": "1656DTYR14MBD000",
+  "makerCode": "1656",
+  "vendor": "Quantum-Systems",
+  "model": "Trinity R14"
+ },
+ {
+  "prefix": "2160BV2EL",
+  "makerCode": "2160",
+  "vendor": "Rainmaker",
+  "model": "Elijah"
+ },
+ {
+  "prefix": "16988ER0",
+  "makerCode": "1698",
+  "vendor": "RigiTech",
+  "model": "Eiger"
+ },
+ {
+  "prefix": "18697",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "R111S"
+ },
+ {
+  "prefix": "18699F110000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11"
+ },
+ {
+  "prefix": "1869AF11P0000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11PRO"
+ },
+ {
+  "prefix": "1869AU11P0000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "U11PRO"
+ },
+ {
+  "prefix": "1869AU11S0000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "U11S"
+ },
+ {
+  "prefix": "1869BF11GM0000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11GIM"
+ },
+ {
+  "prefix": "1869BF11P20000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11PRO 2"
+ },
+ {
+  "prefix": "1869BU11P20000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "U11PRO 2"
+ },
+ {
+  "prefix": "1869CF11GM20000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11GIM2"
+ },
+ {
+  "prefix": "1869CF11GM3",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11GIM3"
+ },
+ {
+  "prefix": "1869CF11P3",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "F11PRO 3"
+ },
+ {
+  "prefix": "1869CU11GM20000",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "U11GIM2"
+ },
+ {
+  "prefix": "1869CU11PR2",
+  "makerCode": "1869",
+  "vendor": "Ruko",
+  "model": "U11PRO2"
+ },
+ {
+  "prefix": "2021CAE86PM0670",
+  "makerCode": "2021",
+  "vendor": "SHANGHENG",
+  "model": "AE86 Pro Max"
+ },
+ {
+  "prefix": "18929BTA0886",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "BTM001"
+ },
+ {
+  "prefix": "1892AF1100000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F11 4K PRO"
+ },
+ {
+  "prefix": "1892BF7A238000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F7 4K PRO"
+ },
+ {
+  "prefix": "1892CF11S1P0000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F11s 4K PRO+"
+ },
+ {
+  "prefix": "1892CF11S237000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F11s 4K PRO"
+ },
+ {
+  "prefix": "1892CF11S2P0000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F11 S2 PRO"
+ },
+ {
+  "prefix": "1892CF11S3P0000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F11 S3 PRO"
+ },
+ {
+  "prefix": "1892CF22A238000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F22 4K PRO"
+ },
+ {
+  "prefix": "1892CF22B237000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F22s 4K PRO"
+ },
+ {
+  "prefix": "1892CF22BS38965",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F22 S2 PRO+"
+ },
+ {
+  "prefix": "1892CF22DS38404",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F22 S3 PRO"
+ },
+ {
+  "prefix": "1892CF5SA000000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F5s PRO"
+ },
+ {
+  "prefix": "1892CF5SP000",
+  "makerCode": "1892",
+  "vendor": "SJRC",
+  "model": "F5s Pro+"
+ },
+ {
+  "prefix": "1949A0000M499",
+  "makerCode": "1949",
+  "vendor": "SKYFISH",
+  "model": "M4"
+ },
+ {
+  "prefix": "1949A0000M600",
+  "makerCode": "1949",
+  "vendor": "SKYFISH",
+  "model": "M6"
+ },
+ {
+  "prefix": "1949A0SPREY",
+  "makerCode": "1949",
+  "vendor": "SKYFISH",
+  "model": "OSPREY"
+ },
+ {
+  "prefix": "1939F83Z",
+  "makerCode": "1939",
+  "vendor": "SPECTA",
+  "model": "AIR"
+ },
+ {
+  "prefix": "1798F11324000000",
+  "makerCode": "1798",
+  "vendor": "Sentera",
+  "model": "PHX"
+ },
+ {
+  "prefix": "1904C0000000000",
+  "makerCode": "1904",
+  "vendor": "ShenZhen C-Fly Intelligent Technology Co.,Ltd",
+  "model": "DF-BLE-A"
+ },
+ {
+  "prefix": "1767CSRH",
+  "makerCode": "1767",
+  "vendor": "SkyRanger / SkyRaider",
+  "model": "R70 / R80D"
+ },
+ {
+  "prefix": "1969BFS000000",
+  "makerCode": "1969",
+  "vendor": "SkySpecs",
+  "model": "Foresight V1"
+ },
+ {
+  "prefix": "1969BFS000000054",
+  "makerCode": "1969",
+  "vendor": "SkySpecs",
+  "model": "Foresight V1"
+ },
+ {
+  "prefix": "1969BFS2",
+  "makerCode": "1969",
+  "vendor": "SkySpecs",
+  "model": "Foresight V2"
+ },
+ {
+  "prefix": "1969BFS3",
+  "makerCode": "1969",
+  "vendor": "SkySpecs",
+  "model": "Foresight V2-C"
+ },
+ {
+  "prefix": "1668BE10JA00",
+  "makerCode": "1668",
+  "vendor": "Skydio",
+  "model": "X2E SDR21V2"
+ },
+ {
+  "prefix": "1668BE10JA00",
+  "makerCode": "1668",
+  "vendor": "Skydio",
+  "model": "X2E SDR21V1"
+ },
+ {
+  "prefix": "1668BR40EA00",
+  "makerCode": "1668",
+  "vendor": "Skydio",
+  "model": "X10E SR47P"
+ },
+ {
+  "prefix": "1668BS20",
+  "makerCode": "1668",
+  "vendor": "Skydio",
+  "model": "2+ SDR35V1"
+ },
+ {
+  "prefix": "1668BS20",
+  "makerCode": "1668",
+  "vendor": "Skydio",
+  "model": "2+ SDR35V2"
+ },
+ {
+  "prefix": "1668BS20FA00",
+  "makerCode": "1668",
+  "vendor": "Skydio",
+  "model": "2 SDRC2V1"
+ },
+ {
+  "prefix": "1926FP82306LRS1N10",
+  "makerCode": "1926",
+  "vendor": "Skyfront",
+  "model": "Perimeter 8"
+ },
+ {
+  "prefix": "1866ASD300000",
+  "makerCode": "1866",
+  "vendor": "SmartDrone",
+  "model": "Discovery 3"
+ },
+ {
+  "prefix": "1866ASDD000",
+  "makerCode": "1866",
+  "vendor": "SmartDrone",
+  "model": "Discovery 2"
+ },
+ {
+  "prefix": "17287",
+  "makerCode": "1728",
+  "vendor": "Sony",
+  "model": "ARS-S1"
+ },
+ {
+  "prefix": "17287200",
+  "makerCode": "1728",
+  "vendor": "Sony",
+  "model": "ARS-S1"
+ },
+ {
+  "prefix": "1849E074B839",
+  "makerCode": "1849",
+  "vendor": "Spektrum",
+  "model": "SPMA9500 SkyID"
+ },
+ {
+  "prefix": "1595B11A204",
+  "makerCode": "1595",
+  "vendor": "Sunflower Labs",
+  "model": "Beehive 01"
+ },
+ {
+  "prefix": "1930FARD",
+  "makerCode": "1930",
+  "vendor": "SwellPro",
+  "model": "A-RID"
+ },
+ {
+  "prefix": "1930FD02",
+  "makerCode": "1930",
+  "vendor": "SwellPro",
+  "model": "FD2"
+ },
+ {
+  "prefix": "1930FD03",
+  "makerCode": "1930",
+  "vendor": "SwellPro",
+  "model": "FD3"
+ },
+ {
+  "prefix": "19476",
+  "makerCode": "1947",
+  "vendor": "Swoop Aero",
+  "model": "Kite"
+ },
+ {
+  "prefix": "1922BTF3500000",
+  "makerCode": "1922",
+  "vendor": "TRIPLEFINE",
+  "model": "TF35 PRO"
+ },
+ {
+  "prefix": "1922DTF15EX00000",
+  "makerCode": "1922",
+  "vendor": "TRIPLEFINE",
+  "model": "TF-15EX"
+ },
+ {
+  "prefix": "2104F7EZ",
+  "makerCode": "2104",
+  "vendor": "Talos Drones",
+  "model": "Talos T60x"
+ },
+ {
+  "prefix": "1839FTD50293233200",
+  "makerCode": "1839",
+  "vendor": "Teal Drones",
+  "model": "Teal 2"
+ },
+ {
+  "prefix": "2161F105",
+  "makerCode": "2161",
+  "vendor": "Tofect",
+  "model": "T60A"
+ },
+ {
+  "prefix": "2111FP602523B2",
+  "makerCode": "2111",
+  "vendor": "TopXGun",
+  "model": "3WWDZ-50B"
+ },
+ {
+  "prefix": "2111FP702524B2",
+  "makerCode": "2111",
+  "vendor": "TopXGun",
+  "model": "3WWDZ-U60B"
+ },
+ {
+  "prefix": "19338TD20",
+  "makerCode": "1933",
+  "vendor": "Triad Drones",
+  "model": "Echo"
+ },
+ {
+  "prefix": "1900A12S0022",
+  "makerCode": "1900",
+  "vendor": "Tucok",
+  "model": "012S"
+ },
+ {
+  "prefix": "1900AT7000000",
+  "makerCode": "1900",
+  "vendor": "Tucok",
+  "model": "T70"
+ },
+ {
+  "prefix": "1900CMAX2S00000",
+  "makerCode": "1900",
+  "vendor": "Tucok",
+  "model": "193MAX2S"
+ },
+ {
+  "prefix": "1774FREM1010000",
+  "makerCode": "1774",
+  "vendor": "UAS",
+  "model": "RC"
+ },
+ {
+  "prefix": "18727",
+  "makerCode": "1872",
+  "vendor": "Veeniix",
+  "model": "V113S"
+ },
+ {
+  "prefix": "18727",
+  "makerCode": "1872",
+  "vendor": "Veeniix",
+  "model": "V113"
+ },
+ {
+  "prefix": "18729V110000",
+  "makerCode": "1872",
+  "vendor": "Veeniix",
+  "model": "V11"
+ },
+ {
+  "prefix": "1872BV11P",
+  "makerCode": "1872",
+  "vendor": "Veeniix",
+  "model": "V11PRO"
+ },
+ {
+  "prefix": "1872CV11AR",
+  "makerCode": "1872",
+  "vendor": "Veeniix",
+  "model": "V11Air"
+ },
+ {
+  "prefix": "2108F",
+  "makerCode": "2108",
+  "vendor": "Vesper UAS",
+  "model": "Vesper UAS"
+ },
+ {
+  "prefix": "178852",
+  "makerCode": "1788",
+  "vendor": "Vision Aerial",
+  "model": "SwitchBlade-Elite"
+ },
+ {
+  "prefix": "178852",
+  "makerCode": "1788",
+  "vendor": "Vision Aerial",
+  "model": "Vector"
+ },
+ {
+  "prefix": "17885200",
+  "makerCode": "1788",
+  "vendor": "Vision Aerial",
+  "model": "SwitchBlade-Elite"
+ },
+ {
+  "prefix": "1840A00000100",
+  "makerCode": "1840",
+  "vendor": "Voliro",
+  "model": "Voliro T"
+ },
+ {
+  "prefix": "1889ERE0000",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "Ranger Elite"
+ },
+ {
+  "prefix": "1889ERP1100",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "Ranger Pro 1100"
+ },
+ {
+  "prefix": "1889ESP",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "SkyScout Pro"
+ },
+ {
+  "prefix": "1889ESP0000",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "SkyScout Pro"
+ },
+ {
+  "prefix": "1889ESP2000000079",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "SkyScout"
+ },
+ {
+  "prefix": "1889ESPP",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "SkyScout 2+"
+ },
+ {
+  "prefix": "1889ESS0000",
+  "makerCode": "1889",
+  "vendor": "WISPR",
+  "model": "SkyScout"
+ },
+ {
+  "prefix": "1785C00000000",
+  "makerCode": "1785",
+  "vendor": "Watts Innovations",
+  "model": "PRISM Sky"
+ },
+ {
+  "prefix": "1785C0000000010",
+  "makerCode": "1785",
+  "vendor": "Watts Innovations",
+  "model": "PRISM"
+ },
+ {
+  "prefix": "1785C000000001000",
+  "makerCode": "1785",
+  "vendor": "Watts Innovations",
+  "model": "AERO Sky"
+ },
+ {
+  "prefix": "1785C0000000020",
+  "makerCode": "1785",
+  "vendor": "Watts Innovations",
+  "model": "PRISM Lite"
+ },
+ {
+  "prefix": "16335",
+  "makerCode": "1633",
+  "vendor": "Wing Aviation LLC",
+  "model": "Hummingbird"
+ },
+ {
+  "prefix": "16335A3",
+  "makerCode": "1633",
+  "vendor": "Wing Aviation LLC",
+  "model": "Hummingbird v2"
+ },
+ {
+  "prefix": "16335F",
+  "makerCode": "1633",
+  "vendor": "Wing Aviation LLC",
+  "model": "Hummingbird"
+ },
+ {
+  "prefix": "16635",
+  "makerCode": "1663",
+  "vendor": "Wing Aviation LLC",
+  "model": "Hummingbird"
+ },
+ {
+  "prefix": "17444",
+  "makerCode": "1744",
+  "vendor": "Wingtra",
+  "model": "WingtraOne Gen II"
+ },
+ {
+  "prefix": "174451",
+  "makerCode": "1744",
+  "vendor": "Wingtra",
+  "model": "WingtraRAY"
+ },
+ {
+  "prefix": "188470000",
+  "makerCode": "1884",
+  "vendor": "Workhorse Aero",
+  "model": "WA4-100"
+ },
+ {
+  "prefix": "1863F242",
+  "makerCode": "1863",
+  "vendor": "XAG",
+  "model": "P60"
+ },
+ {
+  "prefix": "1863F251",
+  "makerCode": "1863",
+  "vendor": "XAG",
+  "model": "P150 Max"
+ },
+ {
+  "prefix": "1863FPEG8218",
+  "makerCode": "1863",
+  "vendor": "XAG",
+  "model": "P100"
+ },
+ {
+  "prefix": "1863FPEG8219",
+  "makerCode": "1863",
+  "vendor": "XAG",
+  "model": "P100 Pro"
+ },
+ {
+  "prefix": "1863FPEG8223",
+  "makerCode": "1863",
+  "vendor": "XAG",
+  "model": "P150"
+ },
+ {
+  "prefix": "1928FXTD0000000002",
+  "makerCode": "1928",
+  "vendor": "XM2 Labs",
+  "model": "XTD-120"
+ },
+ {
+  "prefix": "2098EMD241V010000",
+  "makerCode": "2098",
+  "vendor": "XPECE",
+  "model": "ONE"
+ },
+ {
+  "prefix": "1860A01900408",
+  "makerCode": "1860",
+  "vendor": "XiL",
+  "model": "019"
+ },
+ {
+  "prefix": "1860B193E00000",
+  "makerCode": "1860",
+  "vendor": "XiL",
+  "model": "193E"
+ },
+ {
+  "prefix": "2095FH04",
+  "makerCode": "2095",
+  "vendor": "ZERO ZERO ROBOTICS",
+  "model": "ZZ-H-1-004"
+ },
+ {
+  "prefix": "2095FH05",
+  "makerCode": "2095",
+  "vendor": "ZERO ZERO ROBOTICS",
+  "model": "ZZ-H-1-003"
+ },
+ {
+  "prefix": "1795F01ZS",
+  "makerCode": "1795",
+  "vendor": "Zephyr Systems",
+  "model": "Module 100"
+ },
+ {
+  "prefix": "1795F350ZS",
+  "makerCode": "1795",
+  "vendor": "Zephyr Systems",
+  "model": "ARK-350"
+ },
+ {
+  "prefix": "18918ZL0000",
+  "makerCode": "1891",
+  "vendor": "Zing Drone Solutions",
+  "model": "Z-RID Lite"
+ },
+ {
+  "prefix": "18918ZLL000",
+  "makerCode": "1891",
+  "vendor": "Zing Drone Solutions",
+  "model": "Z-RID Lite V2"
+ },
+ {
+  "prefix": "18919ZNG0",
+  "makerCode": "1891",
+  "vendor": "Zing Drone Solutions",
+  "model": "Z-RID"
+ },
+ {
+  "prefix": "184380000",
+  "makerCode": "1843",
+  "vendor": "blueflite",
+  "model": "461"
+ },
+ {
+  "prefix": "184384610",
+  "makerCode": "1843",
+  "vendor": "blueflite",
+  "model": "461"
+ },
+ {
+  "prefix": "180993000001",
+  "makerCode": "1809",
+  "vendor": "idME",
+  "model": "Pro"
+ },
+ {
+  "prefix": "1792C000000",
+  "makerCode": "1792",
+  "vendor": "uAvionix",
+  "model": "pingRID"
+ }
+]

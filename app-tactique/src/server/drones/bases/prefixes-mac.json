@@ -1,0 +1,226 @@
+[
+ {
+  "prefix": "001af9",
+  "vendor": "AeroVironment"
+ },
+ {
+  "prefix": "8c1f64b07",
+  "vendor": "AeroVironment"
+ },
+ {
+  "prefix": "70b3d5482",
+  "vendor": "Aeryon Labs"
+ },
+ {
+  "prefix": "18d7936",
+  "vendor": "Autel Robotics"
+ },
+ {
+  "prefix": "ec5bcde",
+  "vendor": "Autel Robotics"
+ },
+ {
+  "prefix": "6cdffbe",
+  "vendor": "Beijing Fimi Technology"
+ },
+ {
+  "prefix": "a8b028",
+  "vendor": "CubePilot"
+ },
+ {
+  "prefix": "04a85a",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "0c9ae6",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "249123",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "34d262",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "481cb9",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "4c43f6",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "58b858",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "60601f",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "882985",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "8c5823",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "e47a2c",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "f84068",
+  "vendor": "DJI"
+ },
+ {
+  "prefix": "3491f0",
+  "vendor": "DJI BAIWANG TECHNOLOGY"
+ },
+ {
+  "prefix": "9c5a8a",
+  "vendor": "DJI BAIWANG TECHNOLOGY"
+ },
+ {
+  "prefix": "c8a162",
+  "vendor": "DJI BAIWANG TECHNOLOGY"
+ },
+ {
+  "prefix": "ec72f7",
+  "vendor": "DJI BAIWANG TECHNOLOGY"
+ },
+ {
+  "prefix": "ec715e",
+  "vendor": "Freefly"
+ },
+ {
+  "prefix": "848319",
+  "vendor": "Hangzhou Zero Zero Technology"
+ },
+ {
+  "prefix": "000cbf",
+  "vendor": "Holy Stone"
+ },
+ {
+  "prefix": "0050c2c35",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "0050c2fd4",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "70b3d57ad",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "70b3d5865",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "70b3d5b3b",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "70b3d5d36",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "70b3d5dd2",
+  "vendor": "Insitu"
+ },
+ {
+  "prefix": "34b5f32",
+  "vendor": "Inspired Flight"
+ },
+ {
+  "prefix": "001542",
+  "vendor": "MICROHARD"
+ },
+ {
+  "prefix": "000f92",
+  "vendor": "Microhard"
+ },
+ {
+  "prefix": "00121c",
+  "vendor": "Parrot"
+ },
+ {
+  "prefix": "00267e",
+  "vendor": "Parrot"
+ },
+ {
+  "prefix": "9003b7",
+  "vendor": "Parrot"
+ },
+ {
+  "prefix": "903ae6",
+  "vendor": "Parrot"
+ },
+ {
+  "prefix": "a0143d",
+  "vendor": "Parrot"
+ },
+ {
+  "prefix": "547d40",
+  "vendor": "Powervision"
+ },
+ {
+  "prefix": "ac86d17",
+  "vendor": "Quantum-Systems"
+ },
+ {
+  "prefix": "98aafc7",
+  "vendor": "Shenzhen Hubsan Technology"
+ },
+ {
+  "prefix": "c863144",
+  "vendor": "Shenzhen Zero Zero Infinity Technology"
+ },
+ {
+  "prefix": "c47c8da",
+  "vendor": "Silvus"
+ },
+ {
+  "prefix": "381d14",
+  "vendor": "Skydio"
+ },
+ {
+  "prefix": "0050c2c6e",
+  "vendor": "TBS"
+ },
+ {
+  "prefix": "8ccb14",
+  "vendor": "TBS"
+ },
+ {
+  "prefix": "b030c8",
+  "vendor": "Teal Drones"
+ },
+ {
+  "prefix": "b44d43a",
+  "vendor": "UAV Navigation"
+ },
+ {
+  "prefix": "70b3d50d2",
+  "vendor": "UNMANNED SPA"
+ },
+ {
+  "prefix": "a45129",
+  "vendor": "XAG"
+ },
+ {
+  "prefix": "e0b6f58",
+  "vendor": "Yuneec"
+ },
+ {
+  "prefix": "74b80f",
+  "vendor": "Zipline International"
+ },
+ {
+  "prefix": "9c4b6b",
+  "vendor": "iFlight"
+ }
+]

@@ -1,0 +1,28 @@
+# Application tactique : cahier des charges
+
+Le contrat entre serveur, nœuds et écrans est `src/shared/protocol.ts` (types TypeScript) et `Recherche/PROTOCOLE.md` (v1 figée : on ajoute, on ne renomme pas, on ne retire pas).
+
+## Architecture
+- Un serveur Bun + TypeScript : sert la web app et le WebSocket `/ws`, tient l'état (nœuds, pistes), orchestre le cycle de détection (scan → détection → tâches `amplitude` à tous → confirmation si au moins deux autres nœuds voient le signal → tâche `iq` au nœud le plus fort, en extraits courts), fusionne, diffuse `state` aux écrans.
+- Une web app PWA, mobile d'abord, Android Chrome et iOS Safari, carte MapLibre GL JS. Point d'entrée `src/client/index.html`, servi par les routes HTML de Bun (`import page from "../client/index.html"`), fichiers statiques dans `public/`.
+- Le simulateur vit côté serveur et parle le même protocole que les vrais nœuds (nœuds `sim`) : faux et vrais nœuds se mélangent sur la carte.
+- `bun install && bun run dev`, et `bun run demo` qui démarre un scénario complet déjà en mouvement.
+- HTTPS (géolocalisation et capteurs l'exigent) : `bun run tunnel` (cloudflared), `bun run usb` (`adb reverse`, localhost est un contexte sécurisé), `bun run lan` (certificat auto-signé). QR code de l'URL dans le terminal et dans l'interface. Aucun tunnel public laissé ouvert.
+
+## Besoins fonctionnels
+1. Fond de carte tactique avec courbes de niveau : courbes vectorielles générées côté client (`maplibre-contour` sur tuiles d'altitude Terrarium), ombrage, style maison façon carte d'état-major ; fonds alternatifs commutables (Plan IGN v2 de la Géoplateforme `https://data.geopf.fr/wmts`, OpenTopoMap). Carroyage UTM/MGRS avec coordonnées, échelle, nord. Tuiles en cache (service worker) pour survivre à une coupure réseau.
+2. Tous les agents sur la carte : symbole lisible (inspiré APP-6), nom, cône d'azimut, indicateur d'élévation (vers le sol ou le ciel), cercle de précision GPS, fraîcheur, niveau de signal, mode (scan, amplitude, I/Q).
+3. Mode simulation : créer, déplacer (glisser), supprimer de faux agents, leur donner une trajectoire ; faux drones (trajectoire, altitude, type d'émission : ELRS 868, Crossfire, DJI 2,4 GHz visible seulement des nœuds `central`/HackRF, Wi-Fi Parrot) et faux pilote au sol qui émet. Données RTL-SDR crédibles par faux nœud : spectre avec plancher de bruit, rafales à saut de fréquence, brouilleurs LoRaWAN, RSS log-distance + ombrage log-normal corrélé + erreur de calibration, relèvement si antenne directive, pertes et latence type 4G. Curseurs (bruit, ombrage, nombre de nœuds, erreur de boussole). Scénarios : traversée, stationnaire + pilote, deux drones, nœud qui tombe. Zone par défaut : terrain ouvert d'environ 800 m près de Nancy ; bouton « amener la simulation ici » (position GPS réelle).
+4. GPS réel : `watchPosition` haute précision, envoi de `pose`, Wake Lock, reprise après veille, état des permissions visible.
+5. Orientation réelle : azimut et élévation de l'axe de visée (haut du téléphone ou dos du téléphone, au choix). Android : `AbsoluteOrientationSensor` (quaternion) sinon `deviceorientationabsolute` ; iOS : `DeviceOrientationEvent.requestPermission()` + `webkitCompassHeading`. Calcul par matrice de rotation, stable téléphone vertical. Déclinaison magnétique corrigée (`geomagnetism`). Écran de calibration, lissage. Mode « relèvement » : l'opérateur balaie l'horizon, l'app trace la puissance selon l'azimut (diagramme polaire) et envoie l'azimut du maximum (`bearing`). Tests unitaires de la mathématique.
+6. Fusion et restitution : grille bayésienne (différences de RSS, puissance d'émission marginalisée, exposant et ombrage réglables, relèvements en von Mises), estimation, CEP50/CEP90, lissage temporel. Rendus commutables : heatmap, ellipse, point avec traîne, faisceaux de relèvement, combiné. Vérité terrain du simulateur activable et erreur en mètres. Jamais de point précis quand l'incertitude est grande. Voir `Recherche/Pocs/sim-localisation/ALGORITHME.md`.
+7. Vues : opérateur sur téléphone (ma position, mon orientation, mon signal en gros façon goniomètre, direction et distance estimées du drone, consigne simple du type « pointe vers 285° », alerte sonore et vibration) ; commandement sur grand écran (carte, liste des nœuds avec état et décalage d'horloge, pistes, spectre et cascade par nœud, journal, panneau de simulation).
+8. Trois versions commutables (interface et paramètre d'URL `?version=`), qui diffèrent par la mise en page et la carte : « État-major » (carte papier claire, marges, légende), « Nuit » (faible luminosité), « Instrument » (viseur plein écran pour l'opérateur qui marche).
+9. Enregistrement en JSONL et rejeu d'une session (`bun run replay`), avec une session d'exemple.
+10. Robustesse : reconnexion automatique, nœud perdu signalé, console sans erreur, 360 px de large comme bureau.
+
+## Design
+Références : carte IGN TOP 25 / carte d'état-major, instruments de cockpit. Typo B612 et B612 Mono embarquées (`@fontsource`). Couleurs : papier #eef0e4, encre #1d2a1f, orangé des courbes #b06a3a, vert forêt #cfdcb4, bleu hydro #2f6f96, magenta #c2127a réservé à la menace (le drone). Voir `Recherche/Documentation/_gabarit.html`. Pas de cartes arrondies à ombre grise, pas de dégradés décoratifs, pas d'emoji en icônes. Lisible en plein soleil, grandes cibles tactiles, mouvement réduit respecté.
+
+## Qualité
+TypeScript strict, aucun commentaire dans le code, modules courts. Tests `bun test` (fichiers `*.test.ts`). Vérification réelle dans un navigateur (Playwright), captures dans `captures/`. Tous les processus lancés sont arrêtés à la fin.

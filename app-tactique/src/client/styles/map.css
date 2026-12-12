@@ -1,0 +1,720 @@
+.carte {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--fond);
+}
+
+.carte-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.maplibregl-map {
+  font-family: var(--police);
+}
+
+.maplibregl-ctrl-scale {
+  background: transparent;
+  border: var(--fin) solid var(--encre);
+  border-top: 0;
+  color: var(--encre);
+  font: 500 10.5px/1.6 var(--police);
+  padding: 0 var(--e1);
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond);
+}
+
+.maplibregl-ctrl-bottom-left {
+  margin-bottom: 20px;
+}
+
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin-left: var(--e4);
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+  background: var(--voile) !important;
+  color: var(--encre-3);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--encre-3);
+}
+
+.maplibregl-ctrl-attrib-button {
+  min-height: 0;
+  border: 0;
+}
+
+.grille-bord {
+  position: absolute;
+  pointer-events: none;
+  font: 500 10px/1 var(--police);
+  color: var(--encre-3);
+  z-index: 2;
+}
+
+.grille-haut {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 15px;
+}
+
+.grille-gauche {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+}
+
+.grille-bord span {
+  position: absolute;
+  padding: 3px;
+  white-space: nowrap;
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond);
+}
+
+.grille-bord span b {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--encre-2);
+}
+
+.grille-bord span small {
+  font-size: 9px;
+}
+
+.grille-haut span {
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.grille-gauche span {
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.grille-coin {
+  position: absolute;
+  left: var(--e4);
+  bottom: 4px;
+  z-index: 2;
+  font: 500 10px/1.4 var(--police);
+  color: var(--encre-2);
+  pointer-events: none;
+  white-space: pre;
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond);
+}
+
+.nord {
+  position: absolute;
+  top: var(--e4);
+  right: var(--e4);
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 0;
+  min-height: 0;
+  width: 64px;
+  text-decoration: none;
+}
+
+.nord svg {
+  width: 26px;
+  height: 34px;
+  overflow: visible;
+}
+
+.nord path {
+  stroke: var(--encre);
+  stroke-width: 1.6;
+  fill: none;
+}
+
+.nord .pointe {
+  fill: var(--encre);
+  stroke: none;
+}
+
+.nord .nord-magnetique path,
+.nord .nord-quadrillage path {
+  stroke: var(--encre-3);
+  stroke-width: 1.2;
+}
+
+.nord .nord-quadrillage path {
+  stroke-dasharray: 3 3;
+}
+
+.nord-legende {
+  white-space: pre;
+  font: 500 9.5px/1.25 var(--police);
+  color: var(--encre-2);
+  text-align: center;
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond);
+}
+
+.carte-reglages {
+  position: absolute;
+  top: 22px;
+  left: var(--e5);
+  right: 96px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--e5);
+  pointer-events: none;
+}
+
+.carte-reglages .segments {
+  pointer-events: auto;
+  column-gap: var(--e3);
+}
+
+.carte-reglages .segments button,
+.legende-bouton,
+.suivre {
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond), 0 0 6px var(--fond);
+}
+
+.carte-reglages .segments button {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+.agent {
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  color: var(--encre);
+}
+
+.symbole-agent {
+  width: 24px;
+  height: 24px;
+  display: block;
+  overflow: visible;
+}
+
+.symbole-agent .cadre rect {
+  fill: var(--fond);
+  fill-opacity: 0.92;
+  stroke: var(--encre);
+  stroke-width: 1.6;
+}
+
+.symbole-agent .glyphe path,
+.symbole-agent .glyphe circle {
+  fill: none;
+  stroke: var(--encre);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.agent.moi .symbole-agent .cadre rect {
+  fill: var(--ami);
+  fill-opacity: 1;
+  stroke: var(--ami);
+}
+
+.agent.moi .symbole-agent .glyphe path {
+  stroke: var(--fond);
+}
+
+.agent.choisi .symbole-agent {
+  outline: var(--fin) solid var(--encre);
+  outline-offset: 3px;
+}
+
+.agent[data-fraicheur="tiede"] {
+  opacity: 0.65;
+}
+
+.agent[data-fraicheur="perdu"] {
+  opacity: 0.45;
+}
+
+.agent[data-fraicheur="perdu"] .symbole-agent .cadre rect {
+  stroke-dasharray: 2 2;
+}
+
+.agent[data-fraicheur="perdu"]::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 11px;
+  height: var(--fin);
+  background: var(--encre);
+  transform: rotate(-35deg);
+}
+
+.agent-etiquette {
+  position: absolute;
+  left: 30px;
+  top: -1px;
+  display: grid;
+  grid-auto-flow: column;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.1;
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  pointer-events: none;
+}
+
+.agent-nom {
+  font-weight: 600;
+}
+
+.agent-mode {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--encre-2);
+}
+
+.agent[data-mode="iq"] .agent-mode {
+  color: var(--encre);
+  font-weight: 800;
+}
+
+.agent-elev,
+.agent-age {
+  font-size: 10.5px;
+  color: var(--encre-3);
+}
+
+.agent[data-fraicheur="perdu"] .agent-age {
+  color: var(--encre);
+  font-weight: 700;
+}
+
+.agent-signal {
+  position: absolute;
+  left: 30px;
+  top: 14px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.agent-signal i {
+  width: 2px;
+  background: var(--filet-fort);
+}
+
+.agent-signal i:nth-child(1) { height: 2px; }
+.agent-signal i:nth-child(2) { height: 3.5px; }
+.agent-signal i:nth-child(3) { height: 5px; }
+.agent-signal i:nth-child(4) { height: 6.5px; }
+.agent-signal i:nth-child(5) { height: 8px; }
+
+.agent-signal i.on {
+  background: var(--encre);
+}
+
+.menace {
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.symbole-menace {
+  width: 28px;
+  height: 28px;
+  display: block;
+  overflow: visible;
+}
+
+.symbole-menace .cadre {
+  fill: var(--menace);
+  stroke: var(--fond);
+  stroke-width: 1.5;
+}
+
+.symbole-menace .glyphe {
+  fill: none;
+  stroke: var(--fond);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.symbole-menace.flou .cadre {
+  fill: var(--fond);
+  fill-opacity: 0.9;
+  stroke: var(--menace);
+  stroke-width: 2;
+}
+
+.symbole-menace text {
+  fill: var(--menace);
+  font: 700 14px var(--police);
+}
+
+.menace.candidate {
+  opacity: 0.7;
+}
+
+.menace.choisi .symbole-menace {
+  outline: var(--fin) solid var(--encre);
+  outline-offset: 3px;
+}
+
+.menace-etiquette {
+  position: absolute;
+  left: 34px;
+  top: 1px;
+  display: grid;
+  white-space: nowrap;
+  color: var(--menace);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  pointer-events: none;
+}
+
+.menace-etiquette span {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.verite {
+  width: 22px;
+  height: 22px;
+  cursor: grab;
+}
+
+.symbole-verite {
+  width: 22px;
+  height: 22px;
+}
+
+.symbole-verite path,
+.symbole-verite circle,
+.symbole-verite rect {
+  fill: none;
+  stroke: var(--encre);
+  stroke-width: 1.4;
+}
+
+.verite.inactif {
+  opacity: 0.4;
+}
+
+.verite-etiquette {
+  position: absolute;
+  left: 26px;
+  top: 4px;
+  white-space: nowrap;
+  font-size: 10.5px;
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond);
+  pointer-events: none;
+}
+
+.releve {
+  cursor: pointer;
+}
+
+.releve-etiquette {
+  display: block;
+  white-space: nowrap;
+  color: var(--menace);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  opacity: 0.7;
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  transform: translate(calc(50% + 6px), -50%);
+}
+
+.releve.en-vue .releve-etiquette {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.releve.sans-distance .releve-etiquette {
+  transform: translate(-50%, 24px);
+}
+
+.legende {
+  position: absolute;
+  right: var(--e4);
+  bottom: 24px;
+  z-index: 3;
+  max-width: 250px;
+}
+
+.legende-bouton {
+  min-height: 32px;
+  padding: 0 var(--e2);
+  font-size: 12px;
+  float: right;
+}
+
+.legende.ouverte {
+  background: var(--fond);
+  border-top: var(--fin) solid var(--filet-fort);
+}
+
+.legende.ouverte .legende-bouton {
+  background: transparent;
+}
+
+.legende-liste {
+  display: none;
+  clear: both;
+  grid-template-columns: 22px 1fr;
+  gap: var(--e1) var(--e2);
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--e3) var(--e3);
+  font-size: 11.5px;
+}
+
+.legende.ouverte .legende-liste {
+  display: grid;
+}
+
+.legende-liste dt svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.legende-liste dd {
+  margin: 0;
+  color: var(--encre-2);
+}
+
+.pastille {
+  display: block;
+  width: 20px;
+  height: 0;
+  border-top: var(--fin) solid var(--filet-fort);
+}
+
+.pastille.quadrillage {
+  border-top: var(--fin) dashed var(--encre-3);
+}
+
+.carte-avis {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 4;
+  margin: 0;
+  max-width: min(420px, 80%);
+  padding: var(--e1) var(--e2);
+  font-size: 12px;
+  color: var(--encre-2);
+  background: var(--voile);
+}
+
+@media (max-width: 700px) {
+  .carte-reglages {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    right: 72px;
+    left: var(--e3);
+  }
+
+  .zone-carte .nord {
+    top: var(--e3);
+  }
+
+  .carte-reglages .segments {
+    flex-wrap: nowrap;
+    flex: none;
+  }
+
+  .carte-reglages .segments button {
+    min-height: var(--cible);
+    font-size: 12.5px;
+  }
+
+  .legende-bouton {
+    min-height: var(--cible);
+  }
+}
+
+.camera {
+  --teinte: var(--camera);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--teinte);
+}
+
+.camera.actif {
+  --teinte: var(--camera-actif);
+}
+
+.camera-repere {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border: var(--indic) solid var(--teinte);
+  border-radius: 50%;
+  background: var(--fond);
+  box-shadow: 0 0 0 1.5px var(--fond);
+}
+
+.camera-repere::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--teinte);
+}
+
+.camera.sans-orientation .camera-repere::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1.5px dashed var(--teinte);
+  border-radius: 50%;
+}
+
+.camera.choisi .camera-repere {
+  width: 18px;
+  height: 18px;
+  outline: var(--fin) solid var(--encre);
+  outline-offset: 4px;
+  cursor: grab;
+}
+
+.camera-etiquette {
+  position: absolute;
+  left: 32px;
+  top: 9px;
+  display: grid;
+  gap: 1px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--encre);
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  pointer-events: none;
+}
+
+.camera-nom {
+  font-weight: 600;
+  color: var(--teinte);
+  filter: brightness(0.92);
+}
+
+.camera-etat {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--encre-2);
+}
+
+.camera-etat:empty {
+  display: none;
+}
+
+.camera.actif .camera-etat {
+  color: var(--camera-actif-texte);
+}
+
+.camera.actif .camera-nom {
+  color: var(--camera-actif-texte);
+}
+
+.camera-poignee {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  --teinte: var(--camera);
+}
+
+.camera-poignee.actif {
+  --teinte: var(--camera-actif);
+}
+
+.camera-poignee:active {
+  cursor: grabbing;
+}
+
+.camera-poignee-point {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--teinte);
+  border: var(--indic) solid var(--fond);
+  box-shadow: 0 0 0 var(--fin) var(--teinte);
+}
+
+.camera-poignee.sans-orientation .camera-poignee-point {
+  background: var(--fond);
+  border: var(--indic) dashed var(--teinte);
+  box-shadow: none;
+}
+
+.camera-poignee-texte {
+  position: absolute;
+  left: 38px;
+  top: 14px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--encre);
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  pointer-events: none;
+}
+
+.symbole-camera {
+  width: 18px;
+  height: 18px;
+  display: block;
+  overflow: visible;
+}
+
+.symbole-camera .champ {
+  fill: var(--camera);
+  fill-opacity: 0.12;
+  stroke: var(--camera);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.symbole-camera .repere {
+  fill: var(--fond);
+  stroke: var(--camera);
+  stroke-width: 1.5;
+}
+
+.symbole-camera.actif .champ,
+.symbole-camera.actif .repere {
+  stroke: var(--camera-actif);
+}
+
+.symbole-camera.actif .champ {
+  fill: var(--camera-actif);
+  fill-opacity: 0.2;
+}
+
+.symbole-camera .a-regler {
+  fill: none;
+  stroke: var(--camera);
+  stroke-width: 1.25;
+  stroke-dasharray: 2 2;
+}

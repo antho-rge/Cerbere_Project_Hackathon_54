@@ -1,0 +1,439 @@
+{
+ "version": 1,
+ "images": [
+  {
+   "id": "dji-mavic-3",
+   "vendor": "DJI",
+   "model": "Mavic 3",
+   "category": "pliable",
+   "aliases": [
+    "Mavic 3",
+    "Mavic 3 Pro",
+    "Mavic 3 Classic",
+    "Mavic 3 Cine",
+    "Mavic 3 Pro Cine",
+    "M3",
+    "Mavic 3E",
+    "M3E",
+    "Mavic 3 Enterprise",
+    "M3M",
+    "Mavic 3 Multispectral"
+   ],
+   "file": "dji-mavic-3.jpg",
+   "author": "C.Stadler/Bwag",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_-_Drohne_Mavic_3.JPG"
+  },
+  {
+   "id": "dji-mavic-3-thermal",
+   "vendor": "DJI",
+   "model": "Mavic 3 Thermal",
+   "category": "pliable",
+   "aliases": [
+    "Mavic 3 Thermal",
+    "Mavic 3T",
+    "M3T",
+    "M3TA",
+    "M3TD"
+   ],
+   "file": "dji-mavic-3-thermal.jpg",
+   "author": "ZLEA",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_M3T_Mavic_3T_Thermal_(FA3TEKXHYY)_(4-9-2024).jpg"
+  },
+  {
+   "id": "dji-mavic-4-pro",
+   "vendor": "DJI",
+   "model": "Mavic 4 Pro",
+   "category": "pliable",
+   "aliases": [
+    "Mavic 4 Pro",
+    "Mavic 4"
+   ],
+   "file": "dji-mavic-4-pro.jpg",
+   "author": "C.Stadler/Bwag",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_-_Drohne_Mavic_4_Pro.JPG"
+  },
+  {
+   "id": "dji-mavic-pro",
+   "vendor": "DJI",
+   "model": "Mavic Pro",
+   "category": "pliable",
+   "aliases": [
+    "Mavic Pro",
+    "Mavic Pro Platinum",
+    "Mavic 1 Pro",
+    "Mavic"
+   ],
+   "file": "dji-mavic-pro.jpg",
+   "author": "ZLEA",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_M1P_Mavic_Pro_(2-3-2023).jpg"
+  },
+  {
+   "id": "dji-mavic-air-2",
+   "vendor": "DJI",
+   "model": "Mavic Air 2",
+   "category": "pliable",
+   "aliases": [
+    "Mavic Air 2",
+    "Air 2",
+    "MA2UE1N",
+    "MA2UE3W"
+   ],
+   "file": "dji-mavic-air-2.jpg",
+   "author": "EditorDean",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Mavic_Air_2.jpg"
+  },
+  {
+   "id": "dji-air-2s",
+   "vendor": "DJI",
+   "model": "Air 2S",
+   "category": "pliable",
+   "aliases": [
+    "Air 2S",
+    "Mavic Air 2S",
+    "DA2SUE1"
+   ],
+   "file": "dji-air-2s.jpg",
+   "author": "Bidgee",
+   "license": "CC BY-SA 3.0 au",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/au/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Air_2S_(1).jpg"
+  },
+  {
+   "id": "dji-air-3",
+   "vendor": "DJI",
+   "model": "Air 3",
+   "category": "pliable",
+   "aliases": [
+    "Air 3",
+    "Air 3S"
+   ],
+   "file": "dji-air-3.jpg",
+   "author": "Jacek Halicki",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:2024_Dron_DJI_Air_3_(01).jpg"
+  },
+  {
+   "id": "dji-mini-2",
+   "vendor": "DJI",
+   "model": "Mini 2",
+   "category": "pliable",
+   "aliases": [
+    "Mini 2",
+    "Mini 2 SE",
+    "Mavic Mini 2"
+   ],
+   "file": "dji-mini-2.jpg",
+   "author": "Florian Fuchs",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Mini_2.jpg"
+  },
+  {
+   "id": "dji-mini-3-pro",
+   "vendor": "DJI",
+   "model": "Mini 3 Pro",
+   "category": "pliable",
+   "aliases": [
+    "Mini 3 Pro",
+    "Mini 3",
+    "MT3M3VD",
+    "MT3PD"
+   ],
+   "file": "dji-mini-3-pro.jpg",
+   "author": "YikyuenG",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Mini_3_Pro_A.jpg"
+  },
+  {
+   "id": "dji-mini-4-pro",
+   "vendor": "DJI",
+   "model": "Mini 4 Pro",
+   "category": "pliable",
+   "aliases": [
+    "Mini 4 Pro"
+   ],
+   "file": "dji-mini-4-pro.jpg",
+   "author": "Jacek Halicki",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:2024_Dron_DJI_Mini_4_Pro_(01).jpg"
+  },
+  {
+   "id": "dji-mavic-mini",
+   "vendor": "DJI",
+   "model": "Mavic Mini",
+   "category": "pliable",
+   "aliases": [
+    "Mavic Mini",
+    "Mini SE"
+   ],
+   "file": "dji-mavic-mini.jpg",
+   "author": "SimonWaldherr",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Mavic_Mini.jpg"
+  },
+  {
+   "id": "dji-avata-2",
+   "vendor": "DJI",
+   "model": "Avata 2",
+   "category": "fpv",
+   "aliases": [
+    "Avata 2",
+    "Avata"
+   ],
+   "file": "dji-avata-2.jpg",
+   "author": "Fumikas Sagisavas",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_AVATA_2_cropped.jpg"
+  },
+  {
+   "id": "dji-fpv",
+   "vendor": "DJI",
+   "model": "FPV",
+   "category": "fpv",
+   "aliases": [
+    "FPV",
+    "DJI FPV"
+   ],
+   "file": "dji-fpv.jpg",
+   "author": "KKPCW",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_FPV_-_1.jpg"
+  },
+  {
+   "id": "dji-phantom-4",
+   "vendor": "DJI",
+   "model": "Phantom 4",
+   "category": "grand-public",
+   "aliases": [
+    "Phantom 4",
+    "Phantom 4 Pro",
+    "Phantom 4 Pro V2.0",
+    "Phantom 4 Advanced",
+    "Phantom 4 RTK"
+   ],
+   "file": "dji-phantom-4.jpg",
+   "author": "A.BourgeoisP",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Phantom_4_Pro_-_06.jpg"
+  },
+  {
+   "id": "dji-phantom-3",
+   "vendor": "DJI",
+   "model": "Phantom 3",
+   "category": "grand-public",
+   "aliases": [
+    "Phantom 3",
+    "Phantom 3 Standard",
+    "Phantom 3 Advanced",
+    "Phantom 3 Professional",
+    "Phantom 3 SE",
+    "Phantom 3 4K"
+   ],
+   "file": "dji-phantom-3.jpg",
+   "author": "Clemenspool",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Phantom_3_Standard.jpg"
+  },
+  {
+   "id": "dji-spark",
+   "vendor": "DJI",
+   "model": "Spark",
+   "category": "grand-public",
+   "aliases": [
+    "Spark",
+    "Spark RC"
+   ],
+   "file": "dji-spark.jpg",
+   "author": "Jedesto",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Spark_drone.jpg"
+  },
+  {
+   "id": "ryze-tello",
+   "vendor": "Ryze",
+   "model": "Tello",
+   "category": "grand-public",
+   "aliases": [
+    "Tello",
+    "Tello EDU",
+    "RoboMaster TT"
+   ],
+   "file": "ryze-tello.jpg",
+   "author": "SimonWaldherr",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Ryze_Tello.jpg"
+  },
+  {
+   "id": "dji-inspire-2",
+   "vendor": "DJI",
+   "model": "Inspire 2",
+   "category": "professionnel",
+   "aliases": [
+    "Inspire 2",
+    "Inspire"
+   ],
+   "file": "dji-inspire-2.jpg",
+   "author": "Sven Teschke",
+   "license": "CC BY-SA 3.0 de",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:2019-03-23_-_DJI_Inspire_2_-3986.jpg"
+  },
+  {
+   "id": "dji-matrice-30",
+   "vendor": "DJI",
+   "model": "Matrice 30",
+   "category": "professionnel",
+   "aliases": [
+    "Matrice 30",
+    "Matrice 30T",
+    "M30",
+    "M30T",
+    "M30 Dock version",
+    "M30T Dock version",
+    "M30T (EU&KR)"
+   ],
+   "file": "dji-matrice-30.jpg",
+   "author": "ZLEA",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_M30T_Matrice_30T_(FA3MXKNAKP)_(7-29-2023).jpg"
+  },
+  {
+   "id": "dji-matrice-300",
+   "vendor": "DJI",
+   "model": "Matrice 300 RTK",
+   "category": "professionnel",
+   "aliases": [
+    "Matrice 300 RTK",
+    "Matrice 300",
+    "M300",
+    "M300 RTK",
+    "Matrice 350 RTK",
+    "M350 RTK"
+   ],
+   "file": "dji-matrice-300.jpg",
+   "author": "Gaelle1106",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:DJI_Matrice_300_RTK_(cropped).jpg"
+  },
+  {
+   "id": "parrot-anafi",
+   "vendor": "Parrot",
+   "model": "Anafi",
+   "category": "pliable",
+   "aliases": [
+    "Anafi",
+    "Anafi USA",
+    "Anafi FPV",
+    "Anafi Thermal",
+    "Anafi UKR"
+   ],
+   "file": "parrot-anafi.jpg",
+   "author": "KlausFoehl",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Parrot_Anafi_Drone01_2018-07-19.jpg"
+  },
+  {
+   "id": "parrot-anafi-ai",
+   "vendor": "Parrot",
+   "model": "Anafi Ai",
+   "category": "pliable",
+   "aliases": [
+    "Anafi Ai"
+   ],
+   "file": "parrot-anafi-ai.jpg",
+   "author": "JeaM75",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:ANAFI_Ai.jpg"
+  },
+  {
+   "id": "parrot-bebop-2",
+   "vendor": "Parrot",
+   "model": "Bebop 2",
+   "category": "grand-public",
+   "aliases": [
+    "Bebop 2",
+    "Bebop",
+    "Bebop Drone"
+   ],
+   "file": "parrot-bebop-2.jpg",
+   "author": "ZLEA",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Parrot_Bebop_2_(1-26-2023).jpg"
+  },
+  {
+   "id": "parrot-ar-drone-2",
+   "vendor": "Parrot",
+   "model": "AR.Drone 2.0",
+   "category": "grand-public",
+   "aliases": [
+    "AR.Drone 2.0",
+    "AR Drone 2.0",
+    "AR.Drone",
+    "AR Drone"
+   ],
+   "file": "parrot-ar-drone-2.jpg",
+   "author": "Nicolas Halftermeyer",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Parrot_AR.Drone_2.JPG"
+  },
+  {
+   "id": "parrot-disco",
+   "vendor": "Parrot",
+   "model": "Disco",
+   "category": "aile-fixe",
+   "aliases": [
+    "Disco"
+   ],
+   "file": "parrot-disco.jpg",
+   "author": "Maurizio Pesce from Milan, Italia",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Parrot_DISCO_drone_(23849220994).jpg"
+  },
+  {
+   "id": "autel-evo-2",
+   "vendor": "Autel Robotics",
+   "model": "EVO II",
+   "category": "pliable",
+   "aliases": [
+    "EVO II",
+    "EVO 2",
+    "EVO II Pro",
+    "EVO II V2",
+    "EVO II V3",
+    "EVO II Pro V2"
+   ],
+   "file": "autel-evo-2.jpg",
+   "author": "ZLEA",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Autel_EVO_II_Pro_V2_(2-19-2023).jpg"
+  }
+ ]
+}

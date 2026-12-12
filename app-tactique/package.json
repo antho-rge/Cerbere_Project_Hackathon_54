@@ -1,0 +1,31 @@
+{
+  "name": "app-tactique",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run src/server/main.ts",
+    "demo": "bun run src/server/main.ts --scenario mixte-24-58",
+    "replay": "bun run src/server/main.ts --replay sessions/exemple.jsonl",
+    "tunnel": "bun run scripts/tunnel.ts",
+    "usb": "bun run scripts/usb.ts",
+    "lan": "bun run src/server/main.ts --tls --scenario mixte-24-58",
+    "build": "bun run scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests",
+    "captures": "bun run scripts/captures.ts",
+    "session-exemple": "bun run scripts/record-sample.ts mixte-24-58 90"
+  },
+  "dependencies": {
+    "geomagnetism": "0.2.0",
+    "maplibre-contour": "0.2.0",
+    "maplibre-gl": "6.22.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/qrcode": "1.5.5",
+    "playwright": "latest",
+    "typescript": "5.9.3"
+  }
+}

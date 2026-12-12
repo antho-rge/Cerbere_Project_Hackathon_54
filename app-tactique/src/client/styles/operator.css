@@ -1,0 +1,449 @@
+.operateur {
+  font-weight: 500;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto minmax(160px, 1fr) auto auto;
+  grid-template-areas:
+    "bandeau"
+    "alerte"
+    "carte"
+    "gonio"
+    "actions";
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bandeau {
+  grid-area: bandeau;
+  display: flex;
+  align-items: center;
+  gap: var(--e4);
+  padding: env(safe-area-inset-top) var(--e4) 0;
+  border-bottom: var(--fin) solid var(--filet);
+}
+
+.bandeau .etat-liaison {
+  margin-right: auto;
+  min-width: 0;
+}
+
+.bandeau .etat-horloge {
+  display: none;
+}
+
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: var(--t-s);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.puce::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  box-shadow: inset 0 0 0 var(--fin) var(--encre-3);
+}
+
+.puce[data-etat="accorde"]::before {
+  background: var(--ami);
+  box-shadow: none;
+}
+
+.puce[data-etat="refuse"],
+.puce[data-etat="indisponible"] {
+  font-weight: 800;
+}
+
+.puce[data-etat="refuse"]::before,
+.puce[data-etat="indisponible"]::before {
+  box-shadow: inset 0 0 0 var(--fin) var(--encre);
+}
+
+.bouton-reglages {
+  min-height: 44px;
+  min-width: 32px;
+  font-size: 22px;
+  line-height: 1;
+  text-align: right;
+  text-decoration: none;
+}
+
+.alerte {
+  grid-area: alerte;
+  color: var(--menace);
+  font-weight: 700;
+  font-size: var(--t-l);
+  padding: var(--e3) var(--e4);
+  border-bottom: var(--indic) solid var(--menace);
+  animation: clignote 0.8s steps(2) 4;
+}
+
+.zone-carte {
+  grid-area: carte;
+  position: relative;
+  min-height: 0;
+}
+
+.zone-carte .carte-reglages,
+.zone-carte .legende {
+  display: none;
+}
+
+.suivre {
+  position: absolute;
+  right: var(--e4);
+  bottom: 24px;
+  z-index: 4;
+  min-height: var(--cible);
+  padding: 0 var(--e3);
+  font-size: var(--t-s);
+}
+
+.gonio {
+  grid-area: gonio;
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: var(--e5);
+  align-items: center;
+  padding: var(--e4);
+  border-top: var(--fin) solid var(--filet);
+}
+
+.gonio-cadran {
+  position: relative;
+  width: 136px;
+  aspect-ratio: 1;
+}
+
+.cadran {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.cadran-fond {
+  fill: none;
+  stroke: var(--filet-fort);
+  stroke-width: 1;
+}
+
+.cadran-graduations {
+  stroke: var(--encre-2);
+  stroke-width: 1;
+}
+
+.cadran text {
+  font: 500 10px var(--police);
+  fill: var(--encre-3);
+  text-anchor: middle;
+}
+
+.cadran text.cardinal {
+  font: 700 13px var(--police);
+  fill: var(--encre);
+}
+
+.cadran-repere {
+  fill: var(--encre);
+}
+
+.cadran-axe {
+  stroke: var(--filet);
+  stroke-width: 1;
+}
+
+.cadran-cible {
+  fill: var(--menace);
+}
+
+.cadran-cible-trait {
+  stroke: var(--menace);
+  stroke-width: 2;
+}
+
+.cadran.cible-floue .cadran-cible {
+  fill: var(--menace-voile);
+  stroke: var(--menace);
+  stroke-width: 1;
+}
+
+.cadran.cible-floue .cadran-cible-trait {
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+
+.cadran.sans-cap .cadran-rose {
+  opacity: 0.35;
+}
+
+.cadran-centre {
+  position: absolute;
+  inset: 30%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.signal-valeur {
+  font: 600 28px/1 var(--police);
+  letter-spacing: -0.02em;
+}
+
+.signal-unite {
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: var(--encre-2);
+  white-space: pre;
+}
+
+.signal-mode {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ami);
+}
+
+.signal-mode.absent {
+  color: var(--encre-3);
+}
+
+.gonio-texte {
+  min-width: 0;
+}
+
+.consigne {
+  font-size: var(--t-xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  margin: 0 0 var(--e1);
+}
+
+
+.gonio[data-cible="devant"] .consigne::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--menace);
+  margin-right: var(--e2);
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.consigne-detail {
+  margin: 0 0 var(--e3);
+  font-size: var(--t-m);
+  font-weight: 500;
+  color: var(--encre);
+}
+
+.s-metre {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 0;
+  height: 4px;
+  margin-bottom: var(--e2);
+}
+
+.s-metre i {
+  background: var(--filet);
+}
+
+.s-metre i.on {
+  background: var(--encre);
+}
+
+
+.elevation {
+  font-size: var(--t-s);
+  color: var(--encre-2);
+  margin: 0;
+  white-space: pre;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-top: var(--fin) solid var(--filet);
+}
+
+.action {
+  flex: 1 0 auto;
+  min-height: 56px;
+  padding: 0 var(--e4);
+  font-size: var(--t-s);
+  text-align: center;
+  text-decoration: none;
+}
+
+.action.principal,
+.action[aria-pressed="true"] {
+  text-decoration: underline;
+  text-decoration-thickness: var(--indic);
+  text-decoration-color: var(--encre);
+}
+
+.bande-cap {
+  width: 100%;
+  height: 56px;
+  display: block;
+}
+
+.bande-fond {
+  fill: transparent;
+}
+
+.bande-graduations path {
+  stroke: var(--encre-2);
+  stroke-width: 1;
+}
+
+.bande-graduations text {
+  font: 500 12px var(--police);
+  fill: var(--encre-2);
+  text-anchor: middle;
+}
+
+.bande-graduations text.cardinal {
+  font: 700 15px var(--police);
+  fill: var(--encre);
+}
+
+.bande-repere {
+  fill: var(--encre);
+}
+
+.bande-lecture-fond {
+  fill: var(--encre);
+}
+
+.bande-lecture {
+  font: 700 17px var(--police);
+  fill: var(--fond);
+  text-anchor: middle;
+}
+
+.bande-cible path:first-child {
+  fill: var(--menace);
+}
+
+.bande-cible path:last-child {
+  stroke: var(--menace);
+  stroke-width: 2;
+}
+
+.bande-cible.hors-champ path:last-child {
+  stroke-dasharray: 4 3;
+}
+
+.cadran-seul.operateur {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "bandeau"
+    "alerte"
+    "gonio"
+    "actions";
+}
+
+.cadran-seul .zone-carte {
+  display: none;
+}
+
+.cadran-seul.carte-ouverte {
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "bandeau"
+    "alerte"
+    "carte"
+    "gonio"
+    "actions";
+}
+
+.cadran-seul.carte-ouverte .zone-carte {
+  display: block;
+}
+
+.cadran-seul.carte-ouverte .gonio-cadran,
+.cadran-seul.carte-ouverte .bande-cap {
+  display: none;
+}
+
+.cadran-seul .gonio {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: start;
+  border-top: 0;
+  padding: 0 0 var(--e4);
+  gap: var(--e3);
+}
+
+.cadran-seul .gonio-cadran {
+  width: min(88vw, 50dvh, 440px);
+  align-self: center;
+}
+
+.cadran-seul .signal-valeur {
+  font-size: clamp(40px, 13vw, 72px);
+}
+
+.cadran-seul .signal-unite,
+.cadran-seul .signal-mode {
+  font-size: 12px;
+}
+
+.cadran-seul .gonio-texte {
+  width: 100%;
+  padding: 0 var(--e4);
+  text-align: center;
+}
+
+.cadran-seul .consigne {
+  font-size: clamp(26px, 8vw, 40px);
+}
+
+.cadran-seul .elevation {
+  text-align: center;
+}
+
+@media (min-width: 900px) {
+  .operateur {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bandeau bandeau"
+      "alerte alerte"
+      "carte gonio"
+      "actions actions";
+  }
+
+  .operateur .gonio {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    align-content: center;
+    text-align: center;
+    border-top: 0;
+    border-left: var(--fin) solid var(--filet);
+    padding: var(--e6) var(--e5);
+  }
+
+  .operateur .gonio-cadran {
+    width: 240px;
+  }
+
+  .operateur .signal-valeur {
+    font-size: 40px;
+  }
+
+  .operateur .gonio-texte {
+    width: 100%;
+  }
+}

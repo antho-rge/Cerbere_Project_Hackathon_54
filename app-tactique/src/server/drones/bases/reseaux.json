@@ -1,0 +1,233 @@
+[
+ {
+  "id": "skyrider",
+  "vendor": "Propel",
+  "model": "Sky Rider",
+  "ssidPattern": "Propel Sky Rider",
+  "macPrefix": "4c0fc7"
+ },
+ {
+  "id": "skyrider_nighthawk",
+  "vendor": "Propel",
+  "model": "Sky Rider Night Hawk",
+  "ssidPattern": "^Sky Rider Vox-.*",
+  "macPrefix": "247260"
+ },
+ {
+  "id": "360flight",
+  "vendor": "360 Flight",
+  "model": null,
+  "ssidPattern": "^360 Flight-.*",
+  "macPrefix": "e0b94d"
+ },
+ {
+  "id": "360lflight",
+  "vendor": "360-L Flight",
+  "model": null,
+  "ssidPattern": "^360-L Flight-.*",
+  "macPrefix": "4c0fc7"
+ },
+ {
+  "id": "3drsolo",
+  "vendor": "3DRobotics",
+  "model": "Solo",
+  "ssidPattern": "^SoloLink_.*",
+  "macPrefix": "8adc96"
+ },
+ {
+  "id": "dji_phantom",
+  "vendor": "DJI",
+  "model": "Phantom 3 Standard",
+  "ssidPattern": "^Phantom3_.*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "dji_mavic",
+  "vendor": "DJI",
+  "model": "Mavic",
+  "ssidPattern": "^Mavic_.*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "dji_mavic_3",
+  "vendor": "DJI",
+  "model": "Mavic 3",
+  "ssidPattern": "^DJI-MAVIC3.*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "dji_mini3_pro",
+  "vendor": "DJI",
+  "model": "Mini3 Pro",
+  "ssidPattern": "^DJI-MINI3-Pro-.*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "dji_spark",
+  "vendor": "DJI",
+  "model": "Spark",
+  "ssidPattern": "^Spark-(?!RC-).*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "dji_spark_rc",
+  "vendor": "DJI",
+  "model": "Spark RC",
+  "ssidPattern": "^Spark-RC-.*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "dji_tello",
+  "vendor": "DJI",
+  "model": "Tello",
+  "ssidPattern": "^TELLO.*",
+  "macPrefix": "60601f"
+ },
+ {
+  "id": "propel_hd_1",
+  "vendor": "Propel",
+  "model": "HD Video Drone",
+  "ssidPattern": "Propel HD Video Drone",
+  "macPrefix": "ec3dfd"
+ },
+ {
+  "id": "propel_hd_2",
+  "vendor": "Propel",
+  "model": "HD Video Drone",
+  "ssidPattern": "Propel HD Video Drone",
+  "macPrefix": "28f366"
+ },
+ {
+  "id": "propel_hd_3",
+  "vendor": "Propel",
+  "model": "HD Video Drone",
+  "ssidPattern": "Propel HD Video Drone",
+  "macPrefix": "e0b94d"
+ },
+ {
+  "id": "yd_ufo_1",
+  "vendor": "Attop",
+  "model": "UFO",
+  "ssidPattern": "^YD[_-]UFO[_-].*",
+  "macPrefix": "08ea40"
+ },
+ {
+  "id": "yd_ufo_2",
+  "vendor": "Attop",
+  "model": "UFO",
+  "ssidPattern": "^YD[_-]UFO[_-].*",
+  "macPrefix": "4c0fc7"
+ },
+ {
+  "id": "yd_ufo_3",
+  "vendor": "Attop",
+  "model": "UFO",
+  "ssidPattern": "^YD[_-]UFO[_-].*",
+  "macPrefix": "007e56"
+ },
+ {
+  "id": "yd_ufo_4",
+  "vendor": "Attop",
+  "model": "UFO",
+  "ssidPattern": "^YD[_-]UFO[_-].*",
+  "macPrefix": "b0411d"
+ },
+ {
+  "id": "yd_ufo_5",
+  "vendor": "Attop",
+  "model": "UFO",
+  "ssidPattern": "^YD[_-]UFO[_-].*",
+  "macPrefix": "e0b94d"
+ },
+ {
+  "id": "yd_ufo_6",
+  "vendor": "Attop",
+  "model": "UFO",
+  "ssidPattern": "^YD[_-]UFO[_-].*",
+  "macPrefix": "e8abfa"
+ },
+ {
+  "id": "xbm_720p_1",
+  "vendor": "XBM",
+  "model": "720P",
+  "ssidPattern": "^XBM-720P-.*",
+  "macPrefix": "9097d5"
+ },
+ {
+  "id": "xbm_720p_2",
+  "vendor": "XBM",
+  "model": "720P",
+  "ssidPattern": "^XBM-720P-.*",
+  "macPrefix": "08ea40"
+ },
+ {
+  "id": "parrot_bebop",
+  "vendor": "Parrot",
+  "model": "Bebop Drone",
+  "ssidPattern": "^BebopDrone.*",
+  "macPrefix": "a0143d"
+ },
+ {
+  "id": "parrot_bebop2_1",
+  "vendor": "Parrot",
+  "model": "Bebop 2",
+  "ssidPattern": "^Bebop2.*",
+  "macPrefix": "903ae6"
+ },
+ {
+  "id": "parrot_bebop2_2",
+  "vendor": "Parrot",
+  "model": "Bebop 2",
+  "ssidPattern": "^Bebop2.*",
+  "macPrefix": "a0143d"
+ },
+ {
+  "id": "parrot_sumo",
+  "vendor": "Parrot",
+  "model": "Jumping Sumo",
+  "ssidPattern": "^JumpingSumo-.*",
+  "macPrefix": "a0143d"
+ },
+ {
+  "id": "parrot_ardrone",
+  "vendor": "Parrot",
+  "model": "AR Drone",
+  "ssidPattern": "^ardrone[^2].*",
+  "macPrefix": "00267e"
+ },
+ {
+  "id": "parrot_ardrone2_1",
+  "vendor": "Parrot",
+  "model": "AR Drone 2.0",
+  "ssidPattern": "^ardrone2.*",
+  "macPrefix": "9003b7"
+ },
+ {
+  "id": "parrot_ardrone2_2",
+  "vendor": "Parrot",
+  "model": "AR Drone 2.0",
+  "ssidPattern": "^ardrone2.*",
+  "macPrefix": "00267e"
+ },
+ {
+  "id": "parrot_skycontroller",
+  "vendor": "Parrot",
+  "model": "SkyController",
+  "ssidPattern": "^SkyController.*",
+  "macPrefix": "a0143d"
+ },
+ {
+  "id": "syma",
+  "vendor": "GuangDong Syma",
+  "model": null,
+  "ssidPattern": "^FPV_WIFI__[0-9A-F]{4}$",
+  "macPrefix": "580454"
+ },
+ {
+  "id": "dji_m1p",
+  "vendor": "DJI",
+  "model": "Mavic 1 Pro",
+  "ssidPattern": "^Mavic-[0-9A-F]{6}$",
+  "macPrefix": "60601f"
+ }
+]

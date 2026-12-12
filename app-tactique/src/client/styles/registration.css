@@ -1,0 +1,195 @@
+[data-vue="inscription"] #app {
+  height: auto;
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: var(--e7) var(--e4);
+}
+
+.inscription {
+  width: min(720px, 100%);
+}
+
+.inscription-tete {
+  margin-bottom: var(--e6);
+}
+
+.inscription-tete h1 {
+  font-size: clamp(24px, 5vw, var(--t-xxl));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.inscription-tete p {
+  margin: var(--e2) 0 0;
+  color: var(--encre-2);
+  font-size: var(--t-m);
+  max-width: 56ch;
+}
+
+.inscription-choix {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--fin) solid var(--filet-fort);
+}
+
+.inscription-choix li {
+  border-bottom: var(--fin) solid var(--filet);
+}
+
+.choix-agent {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-items: center;
+  gap: var(--e5);
+  padding: var(--e4) 0;
+  text-align: left;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.choix-agent .symbole-agent {
+  width: 36px;
+  height: 36px;
+}
+
+.choix-agent:hover .choix-texte b,
+.choix-agent[aria-pressed="true"] .choix-texte b {
+  text-decoration: underline;
+  text-decoration-thickness: var(--indic);
+  text-underline-offset: 5px;
+}
+
+.choix-agent[aria-pressed="true"] .choix-texte b::after {
+  content: "  actuel";
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--encre-2);
+}
+
+.choix-texte {
+  display: grid;
+  gap: 2px;
+}
+
+.choix-texte b {
+  font-size: var(--t-l);
+  font-weight: 600;
+}
+
+.choix-texte small {
+  font-size: var(--t-s);
+  color: var(--encre-2);
+  max-width: 60ch;
+}
+
+.inscription-sous-titre {
+  font-size: var(--t-l);
+  margin-bottom: var(--e4);
+}
+
+.appairage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--e6);
+}
+
+.appairage-etape h3 {
+  font-size: var(--t-m);
+  font-weight: 600;
+  padding-bottom: var(--e2);
+  border-bottom: var(--fin) solid var(--filet-fort);
+  margin-bottom: var(--e3);
+}
+
+.appairage-etape p {
+  font-size: var(--t-s);
+  margin: var(--e2) 0;
+}
+
+.identifiants {
+  color: var(--encre-2);
+}
+
+.commande {
+  margin: var(--e4) 0;
+}
+
+.commande figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e2);
+  font-size: var(--t-s);
+  color: var(--encre-2);
+}
+
+.commande pre {
+  margin: 0;
+  padding: var(--e3) 0;
+  font: 400 12px/1.55 var(--code);
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-top: var(--fin) solid var(--filet);
+  border-bottom: var(--fin) solid var(--filet);
+}
+
+.copier {
+  min-height: 36px;
+  font-size: var(--t-s);
+}
+
+.avertissement {
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+
+.appairage .qr-lien {
+  text-align: left;
+}
+
+.appairage .qr-image svg {
+  width: min(200px, 60vw);
+  margin-left: 0;
+}
+
+.inscription-fin {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--e5);
+  margin-top: var(--e5);
+  padding-top: var(--e3);
+  border-top: var(--fin) solid var(--filet);
+}
+
+.dialogue-agent {
+  width: min(820px, calc(100vw - 16px));
+}
+
+.dialogue-agent .inscription-tete h1 {
+  font-size: var(--t-xl);
+}
+
+@media (max-width: 700px) {
+  [data-vue="inscription"] #app {
+    padding: var(--e6) var(--e4);
+  }
+
+  .appairage {
+    grid-template-columns: 1fr;
+  }
+
+  .choix-agent {
+    grid-template-columns: 30px 1fr;
+    gap: var(--e4);
+  }
+
+  .choix-agent .symbole-agent {
+    width: 30px;
+    height: 30px;
+  }
+}

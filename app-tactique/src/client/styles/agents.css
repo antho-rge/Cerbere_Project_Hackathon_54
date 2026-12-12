@@ -1,0 +1,448 @@
+.symbole-agent .cadre .bande {
+  fill: var(--encre);
+  stroke: var(--encre);
+  stroke-width: 1;
+}
+
+.symbole-agent .glyphe .plein {
+  fill: var(--encre);
+  stroke: none;
+}
+
+.agent.moi .symbole-agent .cadre .bande {
+  fill: var(--fond);
+  stroke: var(--fond);
+}
+
+.agent.moi .symbole-agent .glyphe .plein {
+  fill: var(--fond);
+}
+
+.agent.en-retrait {
+  opacity: 0.5;
+}
+
+.agent.en-retrait .agent-signal {
+  display: none;
+}
+
+.symbole-menace.non-resolue .cadre {
+  fill: var(--fond);
+  stroke-width: 1.6;
+}
+
+.symbole-menace .barre {
+  stroke: var(--menace);
+  stroke-width: 1.6;
+}
+
+.menace[data-precision="non-resolue"] .menace-etiquette span {
+  font-weight: 700;
+  font-style: italic;
+}
+
+.menace-etiquette small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--encre-2);
+}
+
+.annonce {
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.symbole-annonce {
+  width: 26px;
+  height: 26px;
+  display: block;
+  overflow: visible;
+}
+
+.symbole-annonce .anneau {
+  fill: var(--fond);
+  fill-opacity: 0.9;
+  stroke: var(--menace);
+  stroke-width: 1.6;
+}
+
+.symbole-annonce .glyphe {
+  fill: none;
+  stroke: var(--menace);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.symbole-annonce .moyeu {
+  fill: var(--fond);
+  stroke: var(--menace);
+  stroke-width: 1.4;
+}
+
+.annonce.suspect .anneau {
+  stroke-width: 2.6;
+  stroke-dasharray: 4 2.5;
+}
+
+.annonce.ancien {
+  opacity: 0.55;
+}
+
+.annonce-etiquette {
+  position: absolute;
+  left: 32px;
+  top: -3px;
+  display: grid;
+  justify-items: start;
+  white-space: nowrap;
+  line-height: 1.2;
+  color: var(--encre);
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  pointer-events: none;
+}
+
+.annonce-type {
+  font-size: 10.5px;
+  font-style: italic;
+  color: var(--encre-2);
+}
+
+.annonce-id {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.annonce-vol {
+  font-size: 10.5px;
+  color: var(--encre-2);
+}
+
+.annonce-suspect {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--menace);
+}
+
+.annonce.suspect .annonce-suspect {
+  display: block;
+}
+
+.pilote-annonce {
+  width: 18px;
+  height: 18px;
+}
+
+.symbole-pilote {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.symbole-pilote rect {
+  fill: var(--fond);
+  stroke: var(--menace);
+  stroke-width: 1.4;
+}
+
+.symbole-pilote path {
+  fill: none;
+  stroke: var(--menace);
+  stroke-width: 1.4;
+}
+
+.pilote-etiquette {
+  position: absolute;
+  left: 22px;
+  top: 2px;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-style: italic;
+  color: var(--encre-2);
+  text-shadow: 0 0 2px var(--fond), 0 0 3px var(--fond);
+  pointer-events: none;
+}
+
+.ecart-etiquette {
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--menace);
+  text-shadow: 0 0 2px var(--fond), 0 0 2px var(--fond), 0 0 4px var(--fond);
+  pointer-events: none;
+}
+
+.ecart-etiquette.suspect {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.legende {
+  max-height: calc(100% - 40px);
+  overflow-y: auto;
+}
+
+.legende-liste dt.legende-rubrique,
+.legende-liste dd.legende-rubrique {
+  grid-column: 1 / -1;
+  margin-top: var(--e2);
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--encre);
+}
+
+.legende-liste dd.legende-rubrique {
+  display: none;
+}
+
+.pastille.ecart {
+  border-top: var(--fin) dashed var(--menace);
+}
+
+.pastille.ecart.suspect {
+  border-top: 3px solid var(--menace);
+}
+
+.groupe-agents + .groupe-agents {
+  margin-top: var(--e6);
+}
+
+.groupe-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  font-size: var(--t-m);
+  font-weight: 600;
+  padding-bottom: var(--e2);
+  border-bottom: var(--fin) solid var(--filet-fort);
+}
+
+.groupe-titre .symbole-agent {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.groupe-titre small {
+  margin-left: auto;
+  font-size: var(--t-s);
+  font-weight: 500;
+  color: var(--encre-2);
+}
+
+.groupe-agents.en-retrait {
+  opacity: 0.6;
+}
+
+.tableau td small {
+  display: block;
+}
+
+.tableau td small.capte {
+  color: var(--encre);
+}
+
+.annonces {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.annonces li {
+  padding: var(--e3) 0 var(--e4);
+  border-bottom: var(--fin) solid var(--filet);
+  cursor: pointer;
+}
+
+.annonces li:first-child {
+  padding-top: 0;
+}
+
+.annonce-titre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e1) var(--e3);
+  align-items: baseline;
+}
+
+.annonce-titre b {
+  font-size: var(--t-m);
+  font-weight: 600;
+}
+
+.annonce-titre em {
+  margin-left: auto;
+  font-size: var(--t-xs);
+  font-style: normal;
+  color: var(--encre-3);
+}
+
+.annonce-verdict {
+  margin: 2px 0 var(--e2);
+  font-size: var(--t-s);
+  font-weight: 600;
+  color: var(--encre-2);
+}
+
+.annonces li[data-verdict="coherent"] .annonce-verdict {
+  color: var(--ami);
+}
+
+.annonces li[data-verdict="suspect"] .annonce-verdict,
+.annonces li[data-verdict="suspect"] .annonce-titre b {
+  color: var(--menace);
+  font-weight: 700;
+}
+
+.annonces dl {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 2px var(--e3);
+  margin: 0;
+  font-size: var(--t-s);
+}
+
+.annonces dt {
+  color: var(--encre-3);
+}
+
+.annonces dd {
+  margin: 0;
+}
+
+.pistes dd.non-resolue {
+  color: var(--menace);
+  font-weight: 600;
+}
+
+.lecture-suspect {
+  margin-top: var(--e1);
+  font-size: var(--t-s);
+  font-weight: 700;
+  color: var(--menace);
+  justify-self: start;
+}
+
+.retrait {
+  margin-top: var(--e3);
+  color: var(--encre-2);
+}
+
+.retrait summary {
+  cursor: pointer;
+  font-size: var(--t-s);
+  padding: var(--e2) 0;
+}
+
+.outils button.en-retrait {
+  color: var(--encre-2);
+  font-weight: 400;
+}
+
+.scenario.vedette {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  text-decoration-color: var(--encre);
+}
+
+.remote-id {
+  margin-top: var(--e3);
+  padding-top: var(--e2);
+  border-top: var(--fin) solid var(--filet);
+}
+
+.remote-id h4 {
+  margin: 0 0 var(--e1);
+  font-size: var(--t-s);
+}
+
+.annonce-ecart {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--menace);
+}
+
+@media (min-width: 1200px) {
+  .legende.ouverte {
+    max-width: 500px;
+  }
+
+  .legende-liste {
+    grid-template-columns: 22px minmax(0, 1fr) 22px minmax(0, 1fr);
+  }
+}
+
+.pistes dd,
+.annonces dd,
+.piste-titre b,
+.annonce-titre b {
+  overflow-wrap: anywhere;
+}
+
+.piste-titre b {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .menace-etiquette small,
+  .pilote-etiquette,
+  .annonce-type {
+    display: none;
+  }
+}
+
+.tableau td small.point-capture {
+  margin-top: 2px;
+  color: var(--encre-2);
+}
+
+.tableau td .point-capture b {
+  display: inline;
+  font-weight: 600;
+  color: var(--ami);
+}
+
+.point-capture .point-antenne {
+  display: block;
+  color: var(--encre-2);
+}
+
+.tableau td small.point-capture.attente {
+  color: var(--encre);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.point-reglages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--e1) var(--e4);
+  margin-top: var(--e2);
+}
+
+.point-reglages label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--t-xs);
+  color: var(--encre-2);
+}
+
+.point-reglages select {
+  min-height: 32px;
+  max-width: 28ch;
+  font-size: var(--t-s);
+  color: var(--encre);
+}
+
+.agent-point {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ami);
+}
+
+.agent-attente {
+  font-size: 10.5px;
+  color: var(--encre-2);
+}
