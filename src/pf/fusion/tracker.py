@@ -399,13 +399,16 @@ class FusionEngine:
         dets.append(t)
         while dets and dets[0] <= t - RADAR_CONFIRM_WINDOW_S:
             dets.popleft()
-        self._mark_seen(t)
-        if len(dets) >= cfg.radar_confirm:
+        # An unconfirmed (isolated) detection is not presence: it neither keeps the target "seen" nor gives
+        # birth to a track. It may still refine a track that already exists (review #8).
+        confirmed = len(dets) >= cfg.radar_confirm
+        if confirmed:
+            self._mark_seen(t)
             recent = sorted(dets)
             self._radar_seen_until = max(self._radar_seen_until, recent[-cfg.radar_confirm] + 1.0)
 
         r_m, s_m, v_mps = msg.range_m, msg.range_sigma_m, msg.v_radial_mps
-        if _finite(r_m) and r_m > 0.0:
+        if _finite(r_m) and r_m > 0.0 and (confirmed or self._kf is not None):
             s = s_m if _finite(s_m) and s_m > 0.0 else RADAR_DEFAULT_SIGMA_M
             sigma = max(s, cfg.radar_min_sigma_m)
             self._last_radar_range = (t, r_m, sigma)

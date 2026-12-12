@@ -144,11 +144,12 @@ def test_radar_v_sign() -> None:
 
 
 def test_radar_default_and_min_sigma() -> None:
-    eng = FusionEngine()
+    one = FusionConfig(radar_confirm=1)  # a single detection is presence: the track is born from it (review #8)
+    eng = FusionEngine(one)
     eng.on_message(radar(T0, 18.0, None, sigma=None), T0)
     assert eng.state(T0).range_sigma_m == pytest.approx(2.5)
     assert eng.state(T0).radar_range_sigma_m == pytest.approx(2.5)
-    eng2 = FusionEngine()
+    eng2 = FusionEngine(one)
     eng2.on_message(radar(T0, 18.0, None, sigma=0.2), T0)
     assert eng2.state(T0).range_sigma_m == pytest.approx(1.0)
 
@@ -458,3 +459,33 @@ def test_messages_out_of_order_do_not_crash() -> None:
     eng.on_message(rsa(T0 + 2.0, -70.0), T0 + 2.0)
     s = eng.state(T0 + 2.0)
     assert isinstance(s, FusionState) and s.range_m is not None and math.isfinite(s.range_m)
+
+
+# ---------------------------------------------------------------------------------------------------- review #8
+def test_isolated_radar_detection_neither_creates_track_nor_extends_presence() -> None:
+    eng = FusionEngine()
+    eng.on_message(radar(T0, 18.0, None), T0)  # one false positive, radar_confirm = 2
+    s = eng.state(T0)
+    assert s.verdict == "none" and not s.detected
+    assert s.status == "no_drone" and s.range_m is None and s.range_sigma_m is None
+    assert s.radar_range_m is None
+    # the second detection within 1 s confirms: presence and track birth
+    eng.on_message(radar(T0 + 0.5, 18.0, None), T0 + 0.5)
+    s = eng.state(T0 + 0.5)
+    assert s.verdict == "radar_only" and s.status == "tracking"
+    assert s.range_m == pytest.approx(18.0, abs=0.5)
+
+
+def test_isolated_radar_detection_does_not_extend_presence_of_passive_track(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    t = feed_rsa(eng, T0, T0 + 5, lambda t: 30.0, rng)
+    end = t
+    eng.on_message(rsa(t, None, detected=False), t)  # rsa stops seeing
+    # an isolated radar detection still updates the existing track...
+    eng.on_message(radar(t + 0.5, 30.0, None), t + 0.5)
+    assert eng.state(t + 0.5).radar_range_m == pytest.approx(30.0)
+    # ...but does not keep the target "seen": the track is gone coast_s after the rsa stopped seeing
+    for k in range(1, 7):  # heartbeats up to end + 3.0
+        eng.on_message(rsa(end + 0.5 * k, None, detected=False), end + 0.5 * k)
+    s = eng.state(end + 3.05)
+    assert s.status == "no_drone" and s.range_m is None
