@@ -70,3 +70,32 @@ def test_drift_uses_dt() -> None:
     assert rc.sigma_db > rc2.sigma_db
     var_pred = s_after_first**2 + 0.25 * 100.0
     assert math.isclose(rc.sigma_db, math.sqrt(var_pred * 9.0 / (var_pred + 9.0)))
+
+
+# ---------------------------------------------------------------------------------------------------- review #9
+def test_non_finite_inputs_leave_state_untouched() -> None:
+    model = DEFAULT_MODELS["5g8"]
+    rc = P0Recalibrator(6.0)
+    rc.update(0.0, model.power_at(20.0) - 3.0, model, 20.0, 1.0)
+    before = (rc.offset_db, rc.sigma_db, rc.n_updates)
+    bad = [
+        (math.nan, -60.0, 20.0, 1.0),
+        (1.0, math.nan, 20.0, 1.0),
+        (1.0, math.inf, 20.0, 1.0),
+        (1.0, -60.0, math.inf, 1.0),
+        (1.0, -60.0, math.nan, 1.0),
+        (1.0, -60.0, 0.0, 1.0),
+        (1.0, -60.0, 20.0, math.nan),
+        (1.0, -60.0, 20.0, math.inf),
+    ]
+    for t, p, r, s in bad:
+        rc.update(t, p, model, r, s)
+        assert (rc.offset_db, rc.sigma_db, rc.n_updates) == before
+    assert math.isfinite(rc.corrected(model).p0_dbm)
+
+
+def test_zero_variances_do_not_divide_by_zero() -> None:
+    model = DEFAULT_MODELS["5g8"]
+    rc = P0Recalibrator(0.0, sigma_meas_db=0.0)
+    rc.update(0.0, model.power_at(20.0) - 3.0, model, 20.0, 0.0)  # var + r_var == 0: skipped
+    assert rc.offset_db == 0.0 and rc.n_updates == 0 and math.isfinite(rc.sigma_db)

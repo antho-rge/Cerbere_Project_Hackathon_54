@@ -489,3 +489,16 @@ def test_isolated_radar_detection_does_not_extend_presence_of_passive_track(rng:
         eng.on_message(rsa(end + 0.5 * k, None, detected=False), end + 0.5 * k)
     s = eng.state(end + 3.05)
     assert s.status == "no_drone" and s.range_m is None
+
+
+# ---------------------------------------------------------------------------------------------------- review #9
+def test_huge_finite_powers_do_not_poison_engine() -> None:
+    eng = FusionEngine()
+    t = T0
+    for _ in range(6):  # the bucket mean of two -1e308 overflows to -inf
+        eng.on_message(rsa(t, -1e308), t)
+        t += 0.5
+    s = eng.state(t)
+    for x in (s.range_m, s.range_sigma_m, s.passive_range_m, s.passive_range_sigma_m):
+        assert x is None or math.isfinite(x)
+    json.dumps(state_to_dict(s), allow_nan=False)

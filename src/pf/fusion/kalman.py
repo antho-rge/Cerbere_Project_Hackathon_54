@@ -24,6 +24,8 @@ class RangeKalman:
         sigma_v0_mps: float = 5.0,
         sigma_a_mps2: float = 2.0,
     ) -> None:
+        if not all(math.isfinite(float(x)) for x in (r0_m, sigma_r0_m, t0, v0_mps, sigma_v0_mps, sigma_a_mps2)):
+            raise ValueError("RangeKalman: non-finite initial value")
         self.t: float = float(t0)
         self.sigma_a_mps2 = float(sigma_a_mps2)
         self._r = max(float(r0_m), RANGE_FLOOR_M)
@@ -55,7 +57,7 @@ class RangeKalman:
 
     # --- prediction ------------------------------------------------------------------------------
     def _predicted(self, t: float) -> tuple[float, float, float, float, float]:
-        dt = min(max(t - self.t, 0.0), MAX_DT_S)
+        dt = min(max(t - self.t, 0.0), MAX_DT_S) if math.isfinite(t) else 0.0  # NaN/Inf time: no motion
         q = self.sigma_a_mps2**2
         r = self._r + dt * self._v
         v = self._v
@@ -66,7 +68,9 @@ class RangeKalman:
         return r, v, p_rr, p_rv, p_vv
 
     def predict(self, t: float) -> None:
-        """Propagate to t (dt clamped to [0, 10] s). Never moves the filter time backwards."""
+        """Propagate to t (dt clamped to [0, 10] s). Never moves the filter time backwards; NaN/Inf t ignored."""
+        if not math.isfinite(t):
+            return
         r, v, p_rr, p_rv, p_vv = self._predicted(t)
         self._r = max(r, RANGE_FLOOR_M)
         self._v = v
@@ -80,12 +84,17 @@ class RangeKalman:
 
     # --- updates ---------------------------------------------------------------------------------
     def _update(self, idx: int, z: float, sigma: float, gate: float) -> bool:
-        """Scalar update of component idx (0 = range, 1 = velocity), Joseph form."""
+        """Scalar update of component idx (0 = range, 1 = velocity), Joseph form.
+
+        Non-finite z, sigma or gate are refused (False, state untouched): one NaN/Inf would poison P for good.
+        """
+        if not (math.isfinite(z) and math.isfinite(sigma) and math.isfinite(gate)):
+            return False
         var_meas = float(sigma) ** 2
         p = ((self._p_rr, self._p_rv), (self._p_rv, self._p_vv))
         x = (self._r, self._v)
         s = p[idx][idx] + var_meas
-        if not (s > 0.0) or not math.isfinite(z):
+        if not (math.isfinite(s) and s > 0.0):
             return False
         nu = z - x[idx]
         if abs(nu) / math.sqrt(s) > gate:

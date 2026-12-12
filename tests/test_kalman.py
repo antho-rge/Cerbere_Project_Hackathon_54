@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import pytest
 
 from pf.fusion.kalman import RangeKalman
 
@@ -108,3 +109,36 @@ def test_covariance_symmetric_positive_after_1000_steps() -> None:
     assert np.array_equal(p, p.T)
     assert np.all(np.linalg.eigvalsh(p) > 0.0)
     assert np.all(np.isfinite(p))
+
+
+# ---------------------------------------------------------------------------------------------------- review #9
+def _state(kf: RangeKalman) -> tuple:
+    return (kf.r_m, kf.v_mps, kf.cov, kf.t)
+
+
+def test_non_finite_measurement_or_sigma_rejected_state_untouched() -> None:
+    kf = RangeKalman(50.0, 3.0, 0.0)
+    kf.predict(1.0)
+    before = _state(kf)
+    for z, s in ((50.0, math.inf), (50.0, math.nan), (math.nan, 1.0), (math.inf, 1.0), (50.0, -math.inf)):
+        assert kf.update_range(z, s) is False
+        assert kf.update_velocity(z, s) is False
+        assert _state(kf) == before
+    assert kf.update_range(50.0, 1.0, gate=math.nan) is False
+    assert _state(kf) == before
+    assert all(math.isfinite(x) for x in (kf.r_m, kf.v_mps, kf.sigma_r_m, kf.sigma_v_mps))
+
+
+def test_predict_and_peek_ignore_non_finite_time() -> None:
+    kf = RangeKalman(50.0, 3.0, 10.0, v0_mps=-2.0)
+    before = _state(kf)
+    for t in (math.nan, math.inf, -math.inf):
+        kf.predict(t)
+        assert _state(kf) == before
+        assert all(math.isfinite(x) for x in kf.peek(t))
+
+
+def test_constructor_rejects_non_finite() -> None:
+    for args in ((math.nan, 1.0, 0.0), (10.0, math.inf, 0.0), (10.0, 1.0, math.nan)):
+        with pytest.raises(ValueError):
+            RangeKalman(*args)
