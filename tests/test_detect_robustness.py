@@ -5,6 +5,8 @@ Each test reproduces one finding of `review-final.md` (number in the test name o
 
 from __future__ import annotations
 
+import sys
+import types
 import warnings
 
 import numpy as np
@@ -98,3 +100,46 @@ def test_02_pf_detect_warns_when_reference_and_bands_differ(tmp_path):
         assert run(build_parser().parse_args([*common, "--max-seconds", "1"]), [], None, log=logs.append) == 0
     assert any("NON SURVEILLÉ" in s and "2400–2480 MHz" in s for s in logs), logs
     assert not any("hors de --bands" in s for s in logs)
+
+
+# ------------------------------------------------------------------ #4.2 permanent RSA errors
+
+
+def _run_rsa_lib(lib_dir) -> tuple[int, list[float], list[str]]:
+    args = build_parser().parse_args(
+        ["--source", "rsa", "--rsa-lib-dir", str(lib_dir), "--cal", "/nonexistent/calibration.json"]
+    )
+    sleeps: list[float] = []
+    logs: list[str] = []
+    rc = run(args, [], None, sleep=sleeps.append, log=logs.append)
+    return rc, sleeps, logs
+
+
+def _libdir(tmp_path):
+    for name in ("libRSA_API.so", "libcyusb_shared.so"):
+        (tmp_path / name).write_bytes(b"")
+    return tmp_path
+
+
+def test_04_missing_library_is_fatal_without_retries(tmp_path):
+    rc, sleeps, logs = _run_rsa_lib(tmp_path)  # empty folder: no .so
+    assert rc == 2 and sleeps == []
+    assert logs[-1].startswith("ÉCHEC") and "libRSA_API.so" in logs[-1] and str(tmp_path) in logs[-1]
+    assert not any("Reconnexion" in s for s in logs)
+
+
+def test_04_missing_python_module_is_fatal_without_retries(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "rsa_api", None)  # `import rsa_api` raises ImportError
+    rc, sleeps, logs = _run_rsa_lib(_libdir(tmp_path))
+    assert rc == 2 and sleeps == []
+    assert logs[-1].startswith("ÉCHEC") and "uv sync --extra rsa" in logs[-1]
+
+
+def test_04_any_exception_of_the_wrapper_constructor_is_fatal(tmp_path, monkeypatch):
+    def boom(**_kw):
+        raise RuntimeError("symbol lookup error: undefined symbol cyusb_open")
+
+    monkeypatch.setitem(sys.modules, "rsa_api", types.SimpleNamespace(RSA=boom))
+    rc, sleeps, logs = _run_rsa_lib(_libdir(tmp_path))
+    assert rc == 2 and sleeps == []
+    assert logs[-1].startswith("ÉCHEC") and "cyusb_open" in logs[-1] and "ldd" in logs[-1]

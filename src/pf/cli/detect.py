@@ -699,7 +699,7 @@ def _run_rsa(
     device_factory: Callable[[], Any] | None,
     log: Callable[[str], None],
 ) -> int:
-    from pf.spectrum.rsa import RsaError, RsaSource
+    from pf.spectrum.rsa import RsaError, RsaFatalError, RsaSource
 
     factory = device_factory if device_factory is not None else (lambda: _make_rsa_device(args))
     failures = 0
@@ -720,6 +720,9 @@ def _run_rsa(
                 pipe.push(frame)
                 focus = _apply_focus(source, pipe.focus_band(), focus, log)
             return 0
+        except RsaFatalError as exc:
+            log(f"ÉCHEC : RSA inutilisable, erreur permanente (pas de nouvelle tentative) : {exc}")
+            return 2
         except RsaError as exc:
             failures += 1
             log(f"Erreur RSA : {exc}")

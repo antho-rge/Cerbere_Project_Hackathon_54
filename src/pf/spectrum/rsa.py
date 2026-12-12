@@ -50,6 +50,11 @@ class RsaError(RuntimeError):
     """Any failure of the RSA backend, with a message meant for the operator."""
 
 
+class RsaFatalError(RsaError):
+    """Permanent installation problem (missing .so, missing `rsa_api`, library that does not
+    load): retrying cannot help, pf-detect stops at once (review-final #4)."""
+
+
 class RsaDevice(Protocol):
     def connect(self) -> dict: ...
 
@@ -181,15 +186,15 @@ class TekRsaDevice:
         try:
             import rsa_api  # lazy: optional extra + proprietary library
         except ImportError as e:
-            raise RsaError(
+            raise RsaFatalError(
                 "module Python rsa_api absent : lancer `uv sync --extra rsa` (paquet tekrsa-api-wrap) ; "
                 + RUNBOOK_HINT
             ) from e
         try:
             rsa = rsa_api.RSA(so_dir=str(self.lib_dir) + "/")
-        except OSError as e:
-            raise RsaError(
-                f"chargement de la bibliothèque Tektronix impossible ({e}) ; vérifier "
+        except Exception as e:  # OSError, symbol errors, wrapper bugs: all permanent
+            raise RsaFatalError(
+                f"chargement de la bibliothèque Tektronix impossible ({e!r}) ; vérifier "
                 f"`ldd {self.lib_dir / 'libRSA_API.so'} | grep 'not found'` ; {RUNBOOK_HINT}"
             ) from e
         try:
@@ -304,7 +309,7 @@ def check_libs(lib_dir: Path) -> None:
     """Raise `RsaError` naming the first missing shared library and the searched folder."""
     for name in REQUIRED_LIBS:
         if not (lib_dir / name).is_file():
-            raise RsaError(f"{name} introuvable dans {lib_dir} ; {RUNBOOK_HINT}")
+            raise RsaFatalError(f"{name} introuvable dans {lib_dir} ; {RUNBOOK_HINT}")
 
 
 # --------------------------------------------------------------------------- source
