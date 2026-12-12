@@ -6,7 +6,7 @@
 *.wav
 
 # Sorties générées
-outputs/
+
 
 # Python / VS Code
 __pycache__/

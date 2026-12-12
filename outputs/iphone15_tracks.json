@@ -1,0 +1,952 @@
+{
+  "camera": "iphone15",
+  "width": 576,
+  "height": 1024,
+  "tracks": [
+    {
+      "frame": 2040,
+      "time_s": 270.9717,
+      "track_id": 58,
+      "u": 558.0,
+      "v": 437.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2041,
+      "time_s": 271.035,
+      "track_id": 58,
+      "u": 553.0,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2042,
+      "time_s": 271.0983,
+      "track_id": 58,
+      "u": 548.5,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2043,
+      "time_s": 271.1617,
+      "track_id": 58,
+      "u": 544.0,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2044,
+      "time_s": 271.225,
+      "track_id": 58,
+      "u": 540.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2045,
+      "time_s": 271.2883,
+      "track_id": 58,
+      "u": 535.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2046,
+      "time_s": 271.3517,
+      "track_id": 58,
+      "u": 531.5,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2047,
+      "time_s": 271.4467,
+      "track_id": 58,
+      "u": 526.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2048,
+      "time_s": 271.51,
+      "track_id": 58,
+      "u": 521.5,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2049,
+      "time_s": 271.5733,
+      "track_id": 58,
+      "u": 517.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2050,
+      "time_s": 271.6367,
+      "track_id": 58,
+      "u": 513.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2051,
+      "time_s": 271.7,
+      "track_id": 58,
+      "u": 508.0,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2052,
+      "time_s": 271.7633,
+      "track_id": 58,
+      "u": 503.5,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2053,
+      "time_s": 271.8267,
+      "track_id": 58,
+      "u": 499.5,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2054,
+      "time_s": 271.89,
+      "track_id": 58,
+      "u": 494.0,
+      "v": 436.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2055,
+      "time_s": 271.9533,
+      "track_id": 58,
+      "u": 489.5,
+      "v": 437.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2056,
+      "time_s": 272.0167,
+      "track_id": 58,
+      "u": 484.5,
+      "v": 437.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2057,
+      "time_s": 272.1117,
+      "track_id": 58,
+      "u": 480.0,
+      "v": 437.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2058,
+      "time_s": 272.175,
+      "track_id": 58,
+      "u": 475.5,
+      "v": 437.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2059,
+      "time_s": 272.2383,
+      "track_id": 58,
+      "u": 470.5,
+      "v": 438.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2060,
+      "time_s": 272.3017,
+      "track_id": 58,
+      "u": 466.5,
+      "v": 438.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2061,
+      "time_s": 272.365,
+      "track_id": 58,
+      "u": 462.0,
+      "v": 438.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2062,
+      "time_s": 272.4283,
+      "track_id": 58,
+      "u": 457.5,
+      "v": 438.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2063,
+      "time_s": 272.4917,
+      "track_id": 58,
+      "u": 453.0,
+      "v": 439.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2064,
+      "time_s": 272.555,
+      "track_id": 58,
+      "u": 448.5,
+      "v": 439.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2065,
+      "time_s": 272.6183,
+      "track_id": 58,
+      "u": 444.5,
+      "v": 439.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2066,
+      "time_s": 272.7133,
+      "track_id": 58,
+      "u": 440.0,
+      "v": 440.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2067,
+      "time_s": 272.7767,
+      "track_id": 58,
+      "u": 436.5,
+      "v": 440.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2068,
+      "time_s": 272.84,
+      "track_id": 58,
+      "u": 432.0,
+      "v": 441.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2069,
+      "time_s": 272.9033,
+      "track_id": 58,
+      "u": 428.0,
+      "v": 441.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2070,
+      "time_s": 272.9667,
+      "track_id": 58,
+      "u": 424.0,
+      "v": 442.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2071,
+      "time_s": 273.03,
+      "track_id": 58,
+      "u": 420.5,
+      "v": 443.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2072,
+      "time_s": 273.0933,
+      "track_id": 58,
+      "u": 416.5,
+      "v": 444.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2073,
+      "time_s": 273.1567,
+      "track_id": 58,
+      "u": 412.0,
+      "v": 444.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2074,
+      "time_s": 273.22,
+      "track_id": 58,
+      "u": 408.5,
+      "v": 445.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2075,
+      "time_s": 273.315,
+      "track_id": 58,
+      "u": 404.5,
+      "v": 446.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2076,
+      "time_s": 273.3783,
+      "track_id": 58,
+      "u": 400.5,
+      "v": 447.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2077,
+      "time_s": 273.4417,
+      "track_id": 58,
+      "u": 397.5,
+      "v": 448.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2078,
+      "time_s": 273.505,
+      "track_id": 58,
+      "u": 394.0,
+      "v": 449.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2079,
+      "time_s": 273.5683,
+      "track_id": 58,
+      "u": 390.0,
+      "v": 449.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2080,
+      "time_s": 273.6317,
+      "track_id": 58,
+      "u": 386.5,
+      "v": 450.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2081,
+      "time_s": 273.695,
+      "track_id": 58,
+      "u": 382.0,
+      "v": 451.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2082,
+      "time_s": 273.7583,
+      "track_id": 58,
+      "u": 379.0,
+      "v": 452.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2083,
+      "time_s": 273.8217,
+      "track_id": 58,
+      "u": 374.5,
+      "v": 452.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2084,
+      "time_s": 273.885,
+      "track_id": 58,
+      "u": 372.0,
+      "v": 453.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2085,
+      "time_s": 273.98,
+      "track_id": 58,
+      "u": 368.5,
+      "v": 454.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2086,
+      "time_s": 274.0433,
+      "track_id": 58,
+      "u": 365.5,
+      "v": 455.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2087,
+      "time_s": 274.1067,
+      "track_id": 58,
+      "u": 363.0,
+      "v": 455.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2088,
+      "time_s": 274.17,
+      "track_id": 58,
+      "u": 361.5,
+      "v": 456.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2089,
+      "time_s": 274.2333,
+      "track_id": 58,
+      "u": 357.5,
+      "v": 457.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2090,
+      "time_s": 274.2967,
+      "track_id": 58,
+      "u": 355.5,
+      "v": 457.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2091,
+      "time_s": 274.36,
+      "track_id": 58,
+      "u": 353.0,
+      "v": 457.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2092,
+      "time_s": 274.4233,
+      "track_id": 58,
+      "u": 350.5,
+      "v": 457.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2093,
+      "time_s": 274.4867,
+      "track_id": 58,
+      "u": 348.0,
+      "v": 458.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2094,
+      "time_s": 274.5817,
+      "track_id": 58,
+      "u": 345.5,
+      "v": 458.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2095,
+      "time_s": 274.645,
+      "track_id": 58,
+      "u": 343.5,
+      "v": 458.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2096,
+      "time_s": 274.7083,
+      "track_id": 58,
+      "u": 342.0,
+      "v": 458.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2097,
+      "time_s": 274.7717,
+      "track_id": 58,
+      "u": 340.5,
+      "v": 458.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2098,
+      "time_s": 274.835,
+      "track_id": 58,
+      "u": 340.0,
+      "v": 459.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2099,
+      "time_s": 274.8983,
+      "track_id": 58,
+      "u": 339.5,
+      "v": 459.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2100,
+      "time_s": 274.9617,
+      "track_id": 58,
+      "u": 339.5,
+      "v": 459.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2101,
+      "time_s": 275.025,
+      "track_id": 58,
+      "u": 336.5,
+      "v": 459.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2102,
+      "time_s": 275.0883,
+      "track_id": 58,
+      "u": 337.0,
+      "v": 459.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2103,
+      "time_s": 275.1517,
+      "track_id": 58,
+      "u": 339.0,
+      "v": 458.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2104,
+      "time_s": 275.2467,
+      "track_id": 58,
+      "u": 341.0,
+      "v": 458.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2105,
+      "time_s": 275.31,
+      "track_id": 58,
+      "u": 340.5,
+      "v": 458.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2106,
+      "time_s": 275.3733,
+      "track_id": 58,
+      "u": 342.5,
+      "v": 457.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2107,
+      "time_s": 275.4367,
+      "track_id": 58,
+      "u": 345.0,
+      "v": 457.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2108,
+      "time_s": 275.5,
+      "track_id": 58,
+      "u": 347.5,
+      "v": 456.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2109,
+      "time_s": 275.5633,
+      "track_id": 58,
+      "u": 349.0,
+      "v": 455.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2110,
+      "time_s": 275.6267,
+      "track_id": 58,
+      "u": 351.0,
+      "v": 454.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2111,
+      "time_s": 275.69,
+      "track_id": 58,
+      "u": 354.5,
+      "v": 453.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2112,
+      "time_s": 275.7533,
+      "track_id": 58,
+      "u": 358.0,
+      "v": 452.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2113,
+      "time_s": 275.8483,
+      "track_id": 58,
+      "u": 363.0,
+      "v": 451.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2114,
+      "time_s": 275.9117,
+      "track_id": 58,
+      "u": 367.5,
+      "v": 451.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2115,
+      "time_s": 275.975,
+      "track_id": 58,
+      "u": 372.0,
+      "v": 449.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2116,
+      "time_s": 276.0383,
+      "track_id": 58,
+      "u": 377.5,
+      "v": 448.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2117,
+      "time_s": 276.1017,
+      "track_id": 58,
+      "u": 382.5,
+      "v": 447.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2118,
+      "time_s": 276.165,
+      "track_id": 58,
+      "u": 391.5,
+      "v": 446.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2119,
+      "time_s": 276.2283,
+      "track_id": 58,
+      "u": 398.5,
+      "v": 444.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2120,
+      "time_s": 276.2917,
+      "track_id": 58,
+      "u": 406.0,
+      "v": 442.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2121,
+      "time_s": 276.355,
+      "track_id": 58,
+      "u": 414.5,
+      "v": 441.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2122,
+      "time_s": 276.4183,
+      "track_id": 58,
+      "u": 423.5,
+      "v": 439.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2123,
+      "time_s": 276.5133,
+      "track_id": 58,
+      "u": 432.5,
+      "v": 438.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2124,
+      "time_s": 276.5767,
+      "track_id": 58,
+      "u": 442.5,
+      "v": 437.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2125,
+      "time_s": 276.64,
+      "track_id": 58,
+      "u": 451.9,
+      "v": 434.75,
+      "conf": 0.422,
+      "source": "yolo:bird"
+    },
+    {
+      "frame": 2126,
+      "time_s": 276.7033,
+      "track_id": 58,
+      "u": 463.17,
+      "v": 433.84,
+      "conf": 0.427,
+      "source": "yolo:bird"
+    },
+    {
+      "frame": 2127,
+      "time_s": 276.7667,
+      "track_id": 58,
+      "u": 473.35,
+      "v": 432.82,
+      "conf": 0.194,
+      "source": "yolo:bird"
+    },
+    {
+      "frame": 2128,
+      "time_s": 276.83,
+      "track_id": 58,
+      "u": 485.79,
+      "v": 433.44,
+      "conf": 0.251,
+      "source": "yolo:airplane"
+    },
+    {
+      "frame": 2129,
+      "time_s": 276.8933,
+      "track_id": 58,
+      "u": 496.88,
+      "v": 432.88,
+      "conf": 0.275,
+      "source": "yolo:airplane"
+    },
+    {
+      "frame": 2130,
+      "time_s": 276.9567,
+      "track_id": 58,
+      "u": 508.22,
+      "v": 433.42,
+      "conf": 0.231,
+      "source": "yolo:bird"
+    },
+    {
+      "frame": 2131,
+      "time_s": 277.02,
+      "track_id": 58,
+      "u": 520.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2132,
+      "time_s": 277.115,
+      "track_id": 58,
+      "u": 534.0,
+      "v": 435.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2133,
+      "time_s": 277.1783,
+      "track_id": 58,
+      "u": 547.0,
+      "v": 436.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2134,
+      "time_s": 277.2417,
+      "track_id": 58,
+      "u": 560.0,
+      "v": 436.0,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2339,
+      "time_s": 290.89,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2340,
+      "time_s": 290.985,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2341,
+      "time_s": 291.0483,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2342,
+      "time_s": 291.1117,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2343,
+      "time_s": 291.175,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2344,
+      "time_s": 291.2383,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2345,
+      "time_s": 291.3017,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2346,
+      "time_s": 291.365,
+      "track_id": 61,
+      "u": 425.5,
+      "v": 988.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2428,
+      "time_s": 296.8433,
+      "track_id": 77,
+      "u": 558.5,
+      "v": 672.5,
+      "conf": 0.5,
+      "source": "motion"
+    },
+    {
+      "frame": 2429,
+      "time_s": 296.9067,
+      "track_id": 77,
+      "u": 558.5,
+      "v": 672.5,
+      "conf": 0.5,
+      "source": "motion"
+    }
+  ]
+}
