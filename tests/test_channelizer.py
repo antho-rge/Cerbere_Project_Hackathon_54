@@ -429,3 +429,64 @@ def test_e2e_weak_with_strong_drift_still_detected():
     assert sum(d.detected for d in dets) >= 0.9 * len(dets)
     good = [d for d in dets if d.detected]
     assert all(abs(d.doppler_hz - 29.0) < 1.5 for d in good), [d.doppler_hz for d in good]
+
+
+# ---- lock on a weak spur before the transmitter is switched on (review #12) -----------
+
+
+def test_relock_from_weak_spur_when_tx_appears():
+    # block 0: spur at o+5000 Hz (-60 dBFS) only; then the real carrier at o+7050 Hz (-12 dBFS).
+    # Before the fix the tracker stayed locked on the spur (delta ~5040 Hz, level ~-55 dBFS).
+    cfg = cfg_wide()
+    n = 240_000 * 25
+    t = np.arange(n) / FS
+    x = np.zeros(n, dtype=np.complex128)
+    for o in cfg.rx_offsets_hz:
+        x += 1e-3 * np.exp(2j * np.pi * (o + 5_000.0) * t)
+        x += np.where(t >= 0.1, 10 ** (-12 / 20), 0.0) * np.exp(2j * np.pi * (o + 7_050.0) * t)
+    rng = np.random.default_rng(9)
+    x += NOISE_LSB / 127.5 * (rng.standard_normal(n) + 1j * rng.standard_normal(n))
+    ch = Channelizer(cfg)
+    z, locked, outs = run_chunks(ch, x.astype(np.complex64), [240_000] * 25)
+    assert abs(outs[0].freq_offset_hz[0] - 5_000.0) < 10  # first lock on the spur (only signal)
+    # the periodic check (once per second) fires at the end of block 10 at the latest
+    assert not locked[:, 1000:1100].any()  # the check block is flagged unlocked
+    assert locked[:, 1200:].all()
+    for o in outs[12:]:
+        for k in range(2):
+            assert abs(o.freq_offset_hz[k] - 7_050.0) < 1.0
+            assert abs(o.level_dbfs[k] + 12.0) < 0.2
+
+
+def test_periodic_check_keeps_lock_on_strongest_tone(sig2s, nominal):
+    # nothing stronger elsewhere: the periodic check never breaks the lock
+    _, locked, _ = nominal
+    assert locked.all()
+
+
+def test_e2e_spur_before_tx_on():
+    # simulator: CW spur 2 kHz below where tone 0 will appear, TX switched on at 0.35 s
+    from dataclasses import replace as dc_replace
+
+    from radar.sim import IQSimulator, scenario
+
+    cfg = cfg_wide()
+    p, tg, _ = scenario("approach")
+    p = dc_replace(p, spur_offset_hz=cfg.rx_offsets_hz[0] + p.cfo_hz - 2_000.0, spur_dbfs=-60.0, tx_on_s=0.35, seed=4,
+                   echo_dbc_override=-50.0)
+    sim = IQSimulator(cfg, p, tg)
+    ch = Channelizer(cfg)
+    outs = [ch.process(sim.read(240_000)) for _ in range(30)]
+    assert abs(outs[0].freq_offset_hz[0] - (p.cfo_hz - 2_000.0)) < 10  # locked on the spur first
+    locked = np.concatenate([o.locked for o in outs], axis=1)
+    assert locked[:, 1200:].all()
+    for i in range(12, 30):
+        for k in range(2):
+            assert abs(outs[i].freq_offset_hz[k] - (p.cfo_hz + p.cfo_drift_hz_s * (i + 1) * 0.1)) < 2.0
+    # and the radar then detects the approaching target
+    from radar.doppler import DopplerProcessor
+
+    z = np.concatenate([o.z for o in outs], axis=1)
+    dp = DopplerProcessor(cfg)
+    dets = [dp.process_frame(z[:, s : s + 512], 0.0, locked=True) for s in range(1280, 3000 - 512 + 1, 128)]
+    assert all(d.detected and abs(d.doppler_hz - 29.0) < 1.5 for d in dets), [(d.detected, d.doppler_hz) for d in dets]

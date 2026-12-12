@@ -29,6 +29,12 @@ stepped NCO leaves, under a drift D (50-200 Hz/s when the oscillators warm up), 
 (stage-2 sinc and droop compensation); this loop drives the error to zero.
 Loss of lock (level drop > 20 dB vs. the acquisition block, or |f_res| > 300 Hz)
 marks the block unlocked and re-acquires on the next one.
+Periodic check: while tracking, every 10th internal block (once per second) goes
+through the acquisition FFT too; if a peak at least 10 dB stronger than the tracked
+tone stands more than 100 Hz away within ±40 kHz, the block is marked unlocked and
+the next one re-acquires. Otherwise a receiver started before the transmitter stays
+locked on a weak spur: the real carrier, a few kHz away, is mostly rejected by the
+stage-2 mean and only pulls the loop a little.
 
 All per-block decisions are taken on complete internal blocks, so the output
 does not depend on how the input stream is cut into calls (apart from the
@@ -57,6 +63,9 @@ LEVEL_FLOOR_DBFS = -200.0
 CLIP_THRESHOLD = 1.0 - 1e-6
 CIC_ORDER = 3  # stage-1 decimator: cascaded moving averages of length d1
 DC_TAU_SLOW = 200  # DC estimator time constant, in slow samples
+CHECK_EVERY_BLOCKS = 10  # periodic re-acquisition check while tracking (internal blocks)
+CHECK_STRONGER_DB = 10.0  # a peak this much stronger than the tracked tone forces re-acquisition
+CHECK_GUARD_HZ = 100.0  # ... if it stands at least this far from the tracked frequency
 
 
 @dataclass
@@ -105,6 +114,7 @@ class _ToneTracker:
         self.phase0 = 0.0  # NCO phase at the start of the current block (rad)
         self.ref_level: float | None = None
         self.level_rejects = 0
+        self.check_count = 0  # tracked blocks since the last periodic check
 
     # ---- signal processing ---------------------------------------------------
 
@@ -133,9 +143,23 @@ class _ToneTracker:
         self.rate = min(MAX_RATE_HZ_S, max(-MAX_RATE_HZ_S, self.rate + TRACK_RATE_GAIN * f_res / T))
         self.delta = mid + 0.5 * self.rate * T  # NCO frequency at the next block start
 
-    def _acquire(self, buf: np.ndarray) -> tuple[float, bool]:
+    def _spectrum(self, buf: np.ndarray) -> np.ndarray:
         X = np.fft.fftshift(np.fft.fft(buf * self._acq_win, ACQ_NFFT))
-        P = X.real**2 + X.imag**2
+        return X.real**2 + X.imag**2
+
+    def _stronger_elsewhere(self, buf: np.ndarray, f_mid: float, half_width: float) -> bool:
+        """Periodic check: is there a peak >= CHECK_STRONGER_DB above the tracked tone?"""
+        P = self._spectrum(buf)
+        near = np.abs(self._acq_freqs - f_mid) <= half_width
+        p_tracked = float(P[near].max()) if near.any() else 0.0
+        far = self._acq_idx[np.abs(self._acq_freqs[self._acq_idx] - f_mid) > half_width]
+        if far.size == 0:
+            return False
+        p_far = float(P[far].max())
+        return p_far > 0 and p_far >= 10 ** (CHECK_STRONGER_DB / 10) * p_tracked
+
+    def _acquire(self, buf: np.ndarray) -> tuple[float, bool]:
+        P = self._spectrum(buf)
         idx = self._acq_idx
         Pm = P[idx]
         i = int(np.argmax(Pm))
@@ -181,6 +205,8 @@ class _ToneTracker:
                     z_out[o : o + ns] = 0
                 l_out[o : o + ns] = False
             else:
+                if self.check_count + 1 >= CHECK_EVERY_BLOCKS:  # keep the block for the check
+                    self.acq_buf[self.pos : self.pos + take] = seg
                 zs = self._stage2(seg, self.pos, self.delta, self.rate)
                 self.blk_z[s0 : s0 + ns] = zs
                 z_out[o : o + ns] = zs
@@ -217,6 +243,7 @@ class _ToneTracker:
             if accepted:
                 self.ref_level = level
                 self.level_rejects = 0
+                self.check_count = 0
                 self.acquiring = False
                 self.delta += TRACK_GAIN * f_res
                 l_out[o_start:o_end] = True
@@ -226,6 +253,13 @@ class _ToneTracker:
             f_res, level = self._block_stats(self.blk_z)
             assert self.ref_level is not None
             lost = level < self.ref_level * 10 ** (-LOSS_LEVEL_DB / 20) or abs(f_res) > LOSS_FRES_HZ
+            if not lost:
+                self.check_count += 1
+                if self.check_count >= CHECK_EVERY_BLOCKS:
+                    self.check_count = 0
+                    f_mid = delta_used + 0.5 * rate_used * T
+                    half = CHECK_GUARD_HZ + 0.5 * abs(rate_used) * T
+                    lost = self._stronger_elsewhere(self.acq_buf, f_mid, half)
             if lost:
                 l_out[o_start:o_end] = False
                 self.acquiring = True
