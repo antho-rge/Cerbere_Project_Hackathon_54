@@ -1,5 +1,12 @@
 """Channelizer (spec §5.4): per-tone narrowband slow-time signals at 1 kHz.
 
+DC removal: the RTL-SDR DC residual is estimated per slow sample (mean of its 2 400 input
+samples, then a first-order IIR with a 0.2 s time constant, running mean at start-up) and
+subtracted before stage 1. Without it, in the `legal` profile (o_k = ±120 kHz, not a CIC
+zero) the residual is only ~45 dB down and folds to ∓20 kHz at 100 kHz: with a common
+offset near ±20 kHz it lands in the stage-2 passband and beats with the direct carrier.
+The tones are never near DC (|o_k| ≥ 100 kHz, offset ≤ 20 kHz); their leakage into the
+estimate is < −50 dB and falls back on the CIC stopband, so they are untouched.
 Stage 1: fixed mix by exp(-j2π·o_k·n/fs) (precomputed table, periodic over one
 slow sample = 2 400 input samples) and decimation by 24 -> 100 kHz. The
 decimating average is a 3-stage CIC (three cascaded length-24 moving averages)
@@ -40,6 +47,7 @@ MAX_LEVEL_REJECTS = 10  # after this many acquisitions refused only for low leve
 LEVEL_FLOOR_DBFS = -200.0
 CLIP_THRESHOLD = 1.0 - 1e-6
 CIC_ORDER = 3  # stage-1 decimator: cascaded moving averages of length d1
+DC_TAU_SLOW = 200  # DC estimator time constant, in slow samples
 
 
 @dataclass
@@ -222,6 +230,12 @@ class Channelizer:
         w = np.concatenate([w, np.zeros(CIC_ORDER * self.d1 - w.size)]) / float(self.d1) ** CIC_ORDER
         self._cic_w = np.ascontiguousarray(w.reshape(CIC_ORDER, self.d1).T).astype(np.complex64)  # (d1, order)
         self._cic_carry = np.zeros((len(rows), CIC_ORDER - 1, CIC_ORDER), dtype=np.complex64)
+        # stage-1 output of a unit DC over one slow sample, per tone: (K, d2, order)
+        self._dc_resp = np.stack(
+            [(self._table[k, 0].reshape(self.d2, self.d1) @ self._cic_w) for k in range(len(rows))]
+        )
+        self._dc = 0j  # current DC estimate (input units)
+        self._dc_n = 0  # slow samples seen, capped at DC_TAU_SLOW (running mean at start-up)
         self._trackers = [
             _ToneTracker(float(cfg.stage1_rate), float(cfg.slow_rate), self.d1, float(fs), self.d2, block_slow)
             for _ in cfg.rx_offsets_hz
@@ -235,6 +249,21 @@ class Channelizer:
         for t in self._trackers:
             t.reset()
         self._cic_carry[:] = 0
+        self._dc = 0j
+        self._dc_n = 0
+
+    def _dc_estimates(self, xb: np.ndarray) -> np.ndarray:
+        """DC estimate for each slow sample (row of xb), updated with that row's mean."""
+        means = xb.mean(axis=1, dtype=np.complex128)
+        out = np.empty(means.size, dtype=np.complex128)
+        dc, n = self._dc, self._dc_n
+        a_min = 1.0 / DC_TAU_SLOW
+        for i, m in enumerate(means.tolist()):
+            n += 1
+            dc += (m - dc) * max(a_min, 1.0 / n)
+            out[i] = dc
+        self._dc, self._dc_n = dc, min(n, DC_TAU_SLOW)
+        return out
 
     def process(self, x: np.ndarray) -> ChannelizerOutput:
         x = np.asarray(x)
@@ -252,9 +281,14 @@ class Channelizer:
             clip = float(np.count_nonzero(np.abs(xr) >= CLIP_THRESHOLD)) / xr.size
             # stage 1: fixed mix + CIC decimation by d1, one tone at a time to bound memory
             xb = x.reshape(n_slow, self.unit)
+            dc = self._dc_estimates(xb).astype(np.complex64)
             m = n_slow * self.d2
             for k, tr in enumerate(self._trackers):
                 part = (xb * self._table[k]).reshape(m, self.d1) @ self._cic_w  # (m, order)
+                # minus the stage-1 output of the DC estimate (linear, so done after the CIC sums)
+                part = (part.reshape(n_slow, self.d2, CIC_ORDER) - dc[:, None, None] * self._dc_resp[k]).reshape(
+                    m, CIC_ORDER
+                )
                 ext = np.concatenate([self._cic_carry[k], part])
                 y = ext[0:m, 0].copy()
                 for b in range(1, CIC_ORDER):

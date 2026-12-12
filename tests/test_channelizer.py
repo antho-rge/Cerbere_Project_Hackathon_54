@@ -299,3 +299,59 @@ def test_acquisition_interpolation_bounded_at_band_edge():
     f, ok = tr._acquire((AMP * np.exp(2j * np.pi * 12_345.6 * t)).astype(np.complex64))
     assert ok and abs(f - 12_345.6) < 0.2 * df
     del cfg
+
+
+# ---- end to end: simulator -> channelizer -> doppler --------------------------------
+
+
+def _e2e(cfg, params, targets, seconds, skip_s=1.0):
+    """Detections of every frame starting after skip_s (radar.doppler on the channelizer output)."""
+    from radar.doppler import DopplerProcessor
+    from radar.sim import IQSimulator
+
+    sim = IQSimulator(cfg, params, targets)
+    ch = Channelizer(cfg)
+    outs = [ch.process(sim.read(240_000)) for _ in range(int(round(seconds * 10)))]
+    z = np.concatenate([o.z for o in outs], axis=1)
+    locked = np.concatenate([o.locked for o in outs], axis=1)
+    dp = DopplerProcessor(cfg)
+    dets = []
+    first = -(-int(skip_s * cfg.slow_rate) // cfg.hop) * cfg.hop
+    for s in range(first, z.shape[1] - cfg.frame_len + 1, cfg.hop):
+        e = s + cfg.frame_len
+        dets.append(dp.process_frame(z[:, s:e], (s + cfg.frame_len / 2) / cfg.slow_rate, locked=bool(locked[:, s:e].all())))
+    return dets, z, locked
+
+
+def _line(z_k, f_hz, sel):
+    env = np.abs(z_k[sel]).astype(np.float64)
+    a = env / env.mean() - 1
+    ts = np.arange(a.size) / 1000.0
+    return 2 * abs(np.mean(a * np.exp(-2j * np.pi * f_hz * ts)))
+
+
+def test_dc_residual_removed_legal_envelope():
+    # legal profile, common offset -20 020 Hz: the RTL-SDR DC folds to ~-20 kHz at 100 kHz,
+    # i.e. ~20 Hz from the tone. Before the fix: 20 Hz envelope line at ~-61 dBc (5 LSB DC).
+    cfg = RadarConfig.from_profile("legal")
+    x = _pure_tones(cfg, 1_200_000 + 2_400_000, -20_020.0, seed=7)
+    x = x + np.complex64((5.0 + 2.0j) / 127.5)
+    ch = Channelizer(cfg)
+    z, locked, outs = run_chunks(ch, x, [240_000] * 15)
+    assert locked[:, 500:].all()
+    sel = slice(500, 1500)
+    for k in range(2):
+        assert _line(z[k], 20.0, sel) < 1e-4  # < -80 dBc
+        assert abs(outs[-1].level_dbfs[k] - 20 * math.log10(AMP)) < 0.1
+
+
+@pytest.mark.parametrize("dc_lsb", [2.0, 5.0 - 3.0j])
+def test_e2e_legal_empty_with_dc_no_false_alarm(dc_lsb):
+    # review #4: 81 % (2 LSB) to 100 % (5 LSB) false detections at ~+20 Hz before the fix
+    from radar.sim import SimParams
+
+    cfg = RadarConfig.from_profile("legal")
+    p = SimParams(cfo_hz=-20_020.0, dc_offset_lsb=dc_lsb, seed=3)
+    dets, _, _ = _e2e(cfg, p, [], 4.0)
+    assert len(dets) >= 20
+    assert sum(d.detected for d in dets) == 0, [(d.doppler_hz, d.snr_db) for d in dets if d.detected]
