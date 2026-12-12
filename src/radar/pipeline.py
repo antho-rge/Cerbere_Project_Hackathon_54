@@ -395,6 +395,18 @@ def _close_each(objs) -> None:
             print(f"radar : erreur à la fermeture de {type(o).__name__} : {e}", file=sys.stderr)
 
 
+def preflight(cfg: RadarConfig, tx: bool = False) -> None:
+    """Checks, before anything starts (and before any RF emission), what `validate()` cannot see
+    and the chain would only find out on the first block: Doppler band left empty by --notch,
+    channelizer offsets, and with `tx` the HackRF tone buffer length. Raises ValueError."""
+    DopplerProcessor(cfg)
+    Channelizer(cfg)
+    if tx:
+        from radar.txgen import tx_buffer_length
+
+        tx_buffer_length(cfg.tx_offsets_hz, cfg.tx_sample_rate)
+
+
 # ---- radar run ------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
@@ -421,6 +433,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             cfg = config_from_args(args)
         cfg.validate()
+        preflight(cfg, tx=args.tx)
     except (ValueError, OSError) as e:
         print(f"radar run : configuration : {e}", file=sys.stderr)
         return 2
@@ -443,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
             print_tx_banner(cfg, allow_amp, file=sys.stderr)
             try:
                 tx.start()
-            except (RuntimeError, OSError) as e:
+            except (RuntimeError, OSError, ValueError) as e:
                 print(f"radar run : l'émission n'a pas démarré : {e}", file=sys.stderr)
                 return 1
 
@@ -467,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             st = run_pipeline(cfg, source, sinks, recorder=recorder, max_seconds=args.max_seconds, t0=t0,
                               health_check=health_check, confirm=args.confirm)
-        except RuntimeError as e:
+        except (RuntimeError, ValueError) as e:
             print(f"radar run : {e}", file=sys.stderr)
             return 1
         if tx is not None and not tx.is_alive():
@@ -552,6 +565,7 @@ def main_replay(argv: list[str] | None = None) -> int:
     try:
         cfg = _config_for_replay(args, path)
         cfg.validate()
+        preflight(cfg)
     except (ValueError, OSError) as e:
         print(f"radar replay : {e}", file=sys.stderr)
         return 2

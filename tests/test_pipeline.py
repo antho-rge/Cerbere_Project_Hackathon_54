@@ -503,6 +503,51 @@ def test_run_tx_missing_binary_is_clean_error(fake_tx_env, monkeypatch, tmp_path
     assert "binaire introuvable" in capsys.readouterr().err
 
 
+def test_run_notch_covering_band_refused_before_tx(fake_tx_env, capsys):
+    """Review F3: a --notch leaving the Doppler band empty passes validate() but used to crash on
+    the first block, after the HackRF had started emitting. Now: refused up front, code 2."""
+    rc = _run_main("--tx", "--v-min", "2", "--v-max", "4", "--notch", "14,20")
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "notch" in err and "Traceback" not in err
+    assert not fake_tx_env.exists()  # hackrf_transfer never launched
+
+
+def test_run_impossible_tx_buffer_refused_before_tx(fake_tx_env, tmp_path, capsys):
+    # tx offset +1 kHz at 3 MS/s: the buffer needs 375 × 131072 samples > 125 × 131072
+    (tmp_path / "bad.json").write_text(json.dumps({"tx_sample_rate": 3_000_000,
+                                                   "tones_hz": [868.950e6, 869.676e6]}))
+    rc = _run_main("--tx", "--config", str(tmp_path / "bad.json"))
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "tampon" in err and "Traceback" not in err
+    assert not fake_tx_env.exists()
+    # without --tx the same config runs (the TX buffer is not needed)
+    assert _run_main("--config", str(tmp_path / "bad.json")) == 0
+
+
+def test_run_tx_start_value_error_is_clean(fake_tx_env, monkeypatch, capsys):
+    from radar import hackrf_tx
+
+    def boom(self):
+        raise ValueError("tampon impossible")
+
+    monkeypatch.setattr(hackrf_tx.HackrfTx, "start", boom)
+    assert _run_main("--tx") == 1
+    err = capsys.readouterr().err
+    assert "l'émission n'a pas démarré : tampon impossible" in err and "Traceback" not in err
+
+
+def test_replay_notch_covering_band_is_usage_error(tmp_path, capsys):
+    from radar.pipeline import main_replay
+
+    path = tmp_path / "x.cu8"
+    path.write_bytes(bytes(4800))
+    rc = main_replay([str(path), "--v-min", "2", "--v-max", "4", "--notch", "14,20", "--port", str(_free_port())])
+    assert rc == 2
+    assert "notch" in capsys.readouterr().err
+
+
 def test_run_missing_config_is_usage_error(tmp_path, capsys):
     assert _run_main("--config", str(tmp_path / "absent.json")) == 2
     assert "absent.json" in capsys.readouterr().err
