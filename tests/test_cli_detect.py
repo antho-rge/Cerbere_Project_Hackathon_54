@@ -332,6 +332,31 @@ def test_bands_option_restricts_sim_grid():
     assert min(tel[-1]["f_hz"]) > 5.7e9
 
 
+def test_bands_outside_sim_grid_fail_clearly():
+    """Review #12: --source sim --bands 5150:5250 gives an empty grid -> clear error, exit 2."""
+    rc, msgs, _, logs = _run("--baseline", "2", "--max-seconds", "3", "--bands", "5150:5250")
+    assert rc == 2
+    assert msgs == []
+    assert any("aucune case dans --bands pour cette source" in s for s in logs), logs
+
+
+def test_restrict_cache_follows_grid_content_not_identity():
+    """Review #12: the mask cache must not be keyed on id(): same array object, new values."""
+    from pf.spectrum.base import SpectrumFrame
+
+    bands = ((5.725e9, 5.885e9),)
+    f = np.concatenate([2.4e9 + np.arange(10) * 1e6, 5.73e9 + np.arange(10) * 1e6])
+    p = np.zeros(f.size)
+    frame = SpectrumFrame(t=0.0, freqs_hz=f, power_dbm=p, bin_hz=1e6, rbw_hz=1e6, calibrated=True)
+    cache: dict = {}
+    r1 = detect._restrict(frame, bands, cache)
+    assert r1.freqs_hz.size == 10
+    f[:] = 5.73e9 + np.arange(20) * 1e6  # same object, the whole grid now in the band
+    r2 = detect._restrict(frame, bands, cache)
+    np.testing.assert_array_equal(r2.freqs_hz, f)
+    assert r2.power_dbm.size == 20
+
+
 def test_no_realtime_never_sleeps(monkeypatch):
     monkeypatch.setattr(detect.time, "sleep", lambda _s: pytest.fail("slept"))
     rc, msgs, _, _ = _run("--baseline", "2", "--max-seconds", "2")

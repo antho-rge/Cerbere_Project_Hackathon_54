@@ -197,17 +197,28 @@ class CalWatcher:
 
 
 def _restrict(frame: SpectrumFrame, bands: Bands, cache: dict) -> SpectrumFrame:
-    """Keep only the bins of `frame` inside `bands` (sim/replay grids cover the default bands)."""
-    key = id(frame.freqs_hz)
+    """Keep only the bins of `frame` inside `bands` (sim/replay grids cover the default bands).
+
+    The mask is cached on the grid's shape and bounds (a source keeps its grid, SPEC §7.3), never
+    on `id()`, which the allocator may reuse for a different array. An empty result is a
+    SourceError: the source does not cover any of the requested bands.
+    """
+    f = frame.freqs_hz
+    key = (f.shape, float(f[0]), float(f[-1])) if f.size else (f.shape, None, None)
     entry = cache.get("mask")
-    if entry is None or entry[0] != key or entry[1].shape != frame.freqs_hz.shape:
-        f = frame.freqs_hz
+    if entry is None or entry[0] != key:
         mask = np.zeros(f.shape, dtype=bool)
         for lo, hi in bands:
             mask |= (f >= lo) & (f < hi)
         entry = (key, mask, f[mask].copy())
         cache["mask"] = entry
     _, mask, freqs = entry
+    if not mask.any():
+        lo_mhz, hi_mhz = (f[0] / 1e6, f[-1] / 1e6) if f.size else (math.nan, math.nan)
+        raise SourceError(
+            f"aucune case dans --bands pour cette source (grille {lo_mhz:.0f}–{hi_mhz:.0f} MHz, "
+            f"bandes demandées {', '.join(f'{a / 1e6:.0f}:{b / 1e6:.0f}' for a, b in bands)})"
+        )
     if mask.all():
         return frame
     return dataclasses.replace(frame, freqs_hz=freqs, power_dbm=frame.power_dbm[mask])
