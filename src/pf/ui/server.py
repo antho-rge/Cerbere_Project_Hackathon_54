@@ -24,7 +24,9 @@ from pf.contract import ContractError, Msg, RsaMsg, decode
 log = logging.getLogger("pf.server")
 
 STATIC_DIR = Path(__file__).parent / "static"
-RECENT_RSA_S = 60.0
+# Must cover the longest calibration collection (calibration_api: seconds <= 120 + lookback_s <= 60), or the
+# start of a long collection is silently evicted while it waits (review #5). ~360 messages at 2 Hz.
+RECENT_RSA_S = 180.0
 WS_HISTORY_S = 120.0
 TRUTH_FRESH_S = 2.0
 _QUEUE_MAX = 16
@@ -122,10 +124,26 @@ class _Hub:
         except OSError as e:
             log.warning("cannot open message log in %s: %s", self.cfg.log_dir, e)
 
-    def close_log(self) -> None:
+    def close_log(self, *, remove_if_empty: bool = False) -> None:
         if self.log_file is not None:
             self.log_file.close()
             self.log_file = None
+            if remove_if_empty and self.log_path is not None:
+                with contextlib.suppress(OSError):
+                    if self.log_path.stat().st_size == 0:
+                        self.log_path.unlink()
+                        self.log_path = None
+
+    def close_subscribers(self) -> None:
+        """Wake every WebSocket handler with the None sentinel, even if its queue is full (review #3)."""
+        for q in list(self.subscribers):
+            while True:
+                try:
+                    q.put_nowait(None)
+                    break
+                except asyncio.QueueFull:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        q.get_nowait()  # drop the oldest pending state: the client is leaving anyway
 
     def write_log(self, t_rx: float, port: int, data: bytes) -> None:
         if self.log_file is None:
@@ -292,16 +310,21 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         loop = asyncio.get_running_loop()
-        hub.open_log()
+        hub.open_log()  # before the binds, so that no datagram escapes the journal
         contract = _UdpProtocol(hub.on_contract)
         telemetry = _UdpProtocol(hub.on_telemetry)
-        t1, _ = await loop.create_datagram_endpoint(lambda: contract, local_addr=(cfg.bind, cfg.port))
+        try:
+            t1, _ = await loop.create_datagram_endpoint(lambda: contract, local_addr=(cfg.bind, cfg.port))
+        except OSError:
+            hub.close_log(remove_if_empty=True)  # review #15.1: no open descriptor, no empty journal left
+            raise
         try:
             t2, _ = await loop.create_datagram_endpoint(
                 lambda: telemetry, local_addr=(TELEMETRY_BIND, cfg.telemetry_port)
             )
         except OSError:
             t1.close()
+            hub.close_log(remove_if_empty=True)
             raise
         app.state.udp_port = contract.port
         app.state.telemetry_port = telemetry.port
@@ -314,9 +337,7 @@ def create_app(
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
-            for q in list(hub.subscribers):
-                with contextlib.suppress(asyncio.QueueFull):
-                    q.put_nowait(None)
+            hub.close_subscribers()
             t1.close()
             t2.close()
             hub.close_log()
@@ -351,6 +372,7 @@ def create_app(
     @app.post("/api/track/reset")
     async def api_reset() -> JSONResponse:
         hub._call(engine.reset)
+        hub.tick(time.time())  # review #19: serve (and push) the post-reset state now, not at the next tick
         return JSONResponse({"ok": True})
 
     @app.websocket("/ws")

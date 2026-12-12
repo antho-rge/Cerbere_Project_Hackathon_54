@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import socket
@@ -240,10 +241,57 @@ def test_reset_and_app_state_and_extra_router(engine, tmp_path):
         assert client.get("/api/extra").json() == {"ok": True}
 
 
-def test_recent_rsa_keeps_60_s(engine, tmp_path):
+def test_recent_rsa_covers_longest_calibration_collection(engine, tmp_path):
+    """Review #5: a point may collect seconds (<= 120) + lookback_s (<= 60) of messages: keep 180 s."""
     app = create_app(engine, _cfg(None))
     hub = app.state.hub
     hub.on_contract(VALID, 1000.0, 1)
     hub.on_contract(VALID, 1030.0, 1)
-    hub.on_contract(VALID, 1070.0, 1)
-    assert [t for t, _ in app.state.recent_rsa] == [1030.0, 1070.0]
+    hub.on_contract(VALID, 1180.0, 1)  # 180 s after the first: all kept
+    assert [t for t, _ in app.state.recent_rsa] == [1000.0, 1030.0, 1180.0]
+    hub.on_contract(VALID, 1200.0, 1)
+    assert [t for t, _ in app.state.recent_rsa] == [1030.0, 1180.0, 1200.0]
+
+
+# ---------------------------------------------------------------------------------------------------- review #3
+def test_shutdown_delivers_sentinel_to_full_websocket_queue(engine, tmp_path):
+    app = create_app(engine, _cfg(tmp_path))
+    q: asyncio.Queue = asyncio.Queue(maxsize=16)  # a slow client whose queue is full
+    for k in range(16):
+        q.put_nowait({"k": k})
+    app.state.hub.subscribers.add(q)
+    with TestClient(app):
+        pass
+    items = []
+    while not q.empty():
+        items.append(q.get_nowait())
+    assert items and items[-1] is None  # the ws handler stops instead of waiting forever on q.get()
+
+
+# ---------------------------------------------------------------------------------------------------- review #15.1
+def test_log_not_left_open_when_udp_bind_fails(engine, tmp_path):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as busy:
+        busy.bind(("127.0.0.1", 0))
+        port = busy.getsockname()[1]
+        for kw in ({"port": port}, {"telemetry_port": port}):
+            app = create_app(engine, _cfg(tmp_path, **kw))
+            with pytest.raises(OSError), TestClient(app):
+                pass
+            assert app.state.hub.log_file is None
+            assert list(tmp_path.glob("msgs-*.jsonl")) == []
+
+
+# ---------------------------------------------------------------------------------------------------- review #19
+@dataclass
+class ResettableEngine(StubEngine):
+    def state(self, t: float) -> StubState:
+        return StubState(t=t, status="no_drone" if self.resets else "tracking")
+
+
+def test_reset_refreshes_served_state(tmp_path):
+    eng = ResettableEngine()
+    app = create_app(eng, _cfg(tmp_path, push_hz=0.1))  # next push loop tick in 10 s
+    with TestClient(app) as client:
+        assert client.get("/api/state").json()["state"]["status"] == "tracking"
+        assert client.post("/api/track/reset").status_code == 200
+        assert client.get("/api/state").json()["state"]["status"] == "no_drone"
