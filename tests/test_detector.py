@@ -446,3 +446,52 @@ def test_reference_with_non_finite_levels_is_usable():
     dets = FrameGen(seed=18, emitters=[Emitter(**DRONE, t_on=2.0)]).run(det2, 8.0)
     assert any(d.detected for d in dets)
     assert not any(d.detected for d in dets if rel(d) < 2.0)
+
+
+# ------------------------------------------------------- degenerate grids (review #12)
+
+
+def _frame(t: float, freqs: np.ndarray, power: np.ndarray) -> SpectrumFrame:
+    return SpectrumFrame(T0 + t, freqs, power.astype(np.float32), BIN_HZ, BIN_HZ, True)
+
+
+def test_empty_first_frame_is_a_clear_error():
+    det = Detector(DetectorConfig())
+    empty = np.array([], dtype=np.float64)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError, match="empty"):
+            det.push(_frame(0.0, empty, empty))
+
+
+def test_empty_reference_grid_is_a_clear_error():
+    empty = np.array([], dtype=np.float64)
+    ref = Reference(empty, np.zeros((2, 0), dtype=np.float32), BIN_HZ)
+    with pytest.raises(ValueError, match="empty"):
+        Detector(DetectorConfig(), ref)
+
+
+def test_empty_frame_after_learning_is_a_clear_error():
+    det = Detector(DetectorConfig(baseline_s=2.0))
+    FrameGen(seed=21).run(det, 3.0)
+    empty = np.array([], dtype=np.float64)
+    with pytest.raises(ValueError, match="empty"):
+        det.push(_frame(3.0, empty, empty))
+
+
+def test_measurements_finite_when_linear_power_underflows():
+    """Reference and frames in (relative) dB so low that 10**(dB/10) underflows to 0: the
+    group power sum is 0, which gave a NaN centre (0/0) and p_dbm = -inf."""
+    freqs = make_grid()
+    ref = Reference(freqs, np.full((2, freqs.size), -5000.0, dtype=np.float32), BIN_HZ)
+    det = Detector(DetectorConfig(confirm=1), ref)
+    power = np.full(freqs.size, -4000.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "divide by zero" / "invalid value" either
+        dets = [det.push(_frame(k / RATE_HZ, freqs, power)) for k in range(8)]
+    hits = [d for d in dets if d is not None and d.detected]
+    assert hits
+    for d in hits:
+        assert np.isfinite([d.f_center_hz, d.bw_hz, d.p_dbm, d.excess_db]).all()
+        lo, hi = BANDS_HZ[0] if d.f_center_hz < 4e9 else BANDS_HZ[1]
+        assert lo < d.f_center_hz < hi

@@ -132,6 +132,8 @@ class Detector:
     # ------------------------------------------------------------------ grid
 
     def _set_grid(self, freqs: np.ndarray, bin_hz: float) -> None:
+        if freqs.size == 0:
+            raise ValueError("empty frequency grid: no spectrum bin inside the requested bands")
         self._freqs = freqs
         self._bin_hz = bin_hz
         jumps = np.diff(freqs) > _JUMP_FACTOR * bin_hz
@@ -150,6 +152,8 @@ class Detector:
         power = np.array(frame.power_dbm, dtype=np.float64)  # own copy: modified below
         power[~np.isfinite(power)] = np.nan
         freqs = np.asarray(frame.freqs_hz, dtype=np.float64)
+        if freqs.size == 0:
+            raise ValueError("empty spectrum frame: no spectrum bin inside the requested bands")
         if self._freqs is None:
             self._set_grid(freqs.copy(), float(frame.bin_hz))
             return power
@@ -306,11 +310,16 @@ class Detector:
         w = mean_lin[lo : hi + 1]
         rbw = self._rbw_hz()
         total = float(np.sum(w))
+        if total > 0.0:
+            f_center = float(np.sum(f * w) / total)
+        else:  # linear power underflowed to 0 (absurdly low dB): unweighted centre, tiny power
+            f_center = float(np.mean(f))
+            total = np.finfo(np.float64).tiny
         return _Group(
             kind=kind,
             lo=lo,
             hi=hi,
-            f_center_hz=float(np.sum(f * w) / total),
+            f_center_hz=f_center,
             bw_hz=float(f[-1] - f[0] + self._bin_hz),
             p_dbm=float(10.0 * np.log10(total * self._bin_hz / rbw)),
             excess_db=float(np.nanmax(excess[lo : hi + 1])),
