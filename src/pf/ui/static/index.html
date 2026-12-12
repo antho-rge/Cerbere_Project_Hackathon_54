@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Détection drone — fusion</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="banner" class="banner v-unknown">
+  <div id="verdict" class="verdict">Connexion…</div>
+  <div class="pills">
+    <span id="pill-rsa" class="pill off">Passif</span>
+    <span id="pill-radar" class="pill off">Radar</span>
+  </div>
+</header>
+
+<main>
+  <section class="range-box">
+    <div id="range" class="range">— m</div>
+    <div id="motion" class="motion"></div>
+    <div id="coast" class="coast hidden">estimation sans mesure récente</div>
+    <div id="detail" class="detail"></div>
+    <button id="reset" class="reset" type="button">Réinitialiser la piste</button>
+  </section>
+
+  <section class="chart-box">
+    <div class="box-title">Distance (m) — 120 dernières secondes</div>
+    <canvas id="chart"></canvas>
+    <div class="legend">
+      <span><i class="sw sw-fused"></i>estimation ± 1σ</span>
+      <span><i class="sw sw-passive"></i>passif</span>
+      <span><i class="sw sw-radar"></i>radar</span>
+      <span><i class="sw sw-truth"></i>vérité simulée</span>
+    </div>
+  </section>
+
+  <section class="spectrum-box">
+    <div class="box-title">Spectre <span id="spec-info" class="muted"></span></div>
+    <div id="baseline" class="baseline hidden">
+      <div class="baseline-label">Référence en cours… <span id="baseline-pct">0 %</span></div>
+      <div class="bar"><div id="baseline-bar" class="bar-fill"></div></div>
+    </div>
+    <canvas id="spectrum"></canvas>
+    <div id="spec-band" class="spec-band"></div>
+  </section>
+</main>
+
+<footer id="footer" class="footer">
+  <div id="foot-p0"></div>
+  <div id="foot-models"></div>
+  <div id="foot-sources"></div>
+  <div id="foot-misc"></div>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
