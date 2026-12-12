@@ -1,0 +1,16 @@
+# Vidéos et poids lourds
+*.mp4
+*.mov
+*.avi
+*.pt
+*.wav
+
+# Sorties générées
+outputs/
+
+# Python / VS Code
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
