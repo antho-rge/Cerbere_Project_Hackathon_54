@@ -39,6 +39,11 @@ Ports occupés : `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scr
 4. **Calibration en vol** : 20 / 50 / 100 m au sol, 10 m d'altitude, `pf-calibrate add` à chaque palier. n attendu entre 1,8 et 3.
 5. **Radar réel** : cadence, signe de la vitesse, `health.radar` / écart d'horloge dans le pied de page.
 
+## État au moment de la coupure (limite d'usage, ~04:50)
+- Revue agy finale (15 constats, `.claude/orchestra/review-final.md`) en cours de correction. Fusionné : `run_live.sh`/`demo_tmux.sh live` installent `--extra rsa` si `rsa_api` manque (#4.1), tests plus robustes sous charge (#12), validation de `pf-calibrate add` (#15).
+- **Pas encore fusionné** : G1 (fusion : contrainte F1 relâchée hors portée + options `--radar-max-range`/`--radar-min-speed`, détection radar isolée ignorée, `--use-msg-time`) et G2 (détecteur : faux drone si `--ref` couvre plus de bandes que `--bands`, erreur RSA fatale sans 5 tentatives, alerte cadence lente…). Leurs branches `worktree-pf-g1-fusion` / `worktree-pf-g2-detect` contiennent le travail commité.
+- **En attendant, précautions terrain** : faire `uv sync --extra rsa` avant tout ; après un changement de `--bands`, reprendre la référence (`--new-ref` / `--save-ref`) ; si la distance fusionnée reste collée vers 15 m alors que le passif dit loin, `POST /api/track/reset` (bouton) ; ne pas lancer les démos simulées avec un `runs/calibration.json` de vol réel présent (le renommer avant).
+
 ## Problèmes connus et écarts (détail : `NOTES.md`, `docs/DECISIONS.md`)
 - **Détecteur** : l'algorithme du §7.6 tel quel donnait des dizaines de fausses alertes sur le Wi-Fi simulé en rafales. Un plancher a été ajouté (la référence « continu » ne descend pas sous la référence « rafales » moins l'écart typique) : 0 fausse alerte sur 23 graines. À revérifier sur le vrai Wi-Fi.
 - **Fusion (réglée par L11)** : σ passif ×2 dans le filtre (masquage corrélé), bruit du recaleur P0 à 5 dB, rejets passifs comptés sur 6 s. Le critère « passif à un facteur 3 » est tenu sur l'ensemble des 5 graines (91 %) mais pas sur une graine défavorable (54 %, masquage ≈ 3σ). L'incertitude affichée reste honnête (vérité dans ± 3σ : 96 à 100 %).
