@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Launcher without uv: runs the radar package from src/ with the system python3.
+# Works from any working directory and through symlinks (e.g. ~/bin/radar).
+set -u
+
+src="${BASH_SOURCE[0]}"
+# Follow symlinks until we reach the real script file.
+while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    case "$src" in
+        /*) ;;
+        *) src="$dir/$src" ;;
+    esac
+done
+script_dir="$(cd -P "$(dirname "$src")" && pwd)"
+repo_dir="$(cd -P "$script_dir/.." && pwd)"
+
+PYTHON="${RADAR_PYTHON:-python3}"
+export PYTHONPATH="$repo_dir/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PYTHON" -m radar "$@"
