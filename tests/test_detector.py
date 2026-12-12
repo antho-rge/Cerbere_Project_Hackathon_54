@@ -310,6 +310,29 @@ def test_confirm_needs_consecutive_positives():
     assert i_first >= 2  # at least confirm - 1 positive evaluations before
 
 
+def test_confirm_counter_restarts_after_a_negative_evaluation():
+    """Review #16.2: confirm=3 with evaluations pos, pos, neg, pos, pos, pos -> detected only at
+    the 6th. Windows do not overlap (window_s = period_s = 0.5 s, 4 frames) so that the emitter
+    is present in exactly the chosen evaluations."""
+    cfg = DetectorConfig(window_s=0.5, period_s=0.5, baseline_s=10.0, confirm=3)
+    # evaluation times depend only on the frame times: learn them on a dry run
+    t_evals = [rel(d) for d in FrameGen(seed=22, wifi=False).run(Detector(cfg), 20.0)]
+    first = next(i for i, t in enumerate(t_evals) if t >= 12.0)
+    pattern = [True, True, False, True, True, True]
+    blocks = [t_evals[first + i] for i, on in enumerate(pattern) if on]
+    # frames of the evaluation at te: te - 0.375 ... te (step 0.125 s)
+    emitters = [
+        Emitter(**{**DRONE, "bin_dbm": NOISE_DBM + 20.0}, t_on=te - 0.4, t_off=te + 0.06) for te in blocks
+    ]
+    det = Detector(cfg)
+    dets = FrameGen(seed=22, wifi=False, emitters=emitters).run(det, 20.0)
+    assert [rel(d) for d in dets] == t_evals
+    assert not any(d.detected for d in dets[:first])
+    window = dets[first : first + len(pattern)]
+    assert [d.detected for d in window] == [False, False, False, False, False, True]
+    assert window[-1].kind == "continuous" and abs(window[-1].f_center_hz - 5.8e9) <= 0.5e6
+
+
 # ------------------------------------------------------------------ ignore
 
 
