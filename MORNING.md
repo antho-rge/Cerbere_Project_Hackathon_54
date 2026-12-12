@@ -1,6 +1,6 @@
 # MORNING — chaîne RADAR (état au fil de la nuit)
 
-Dernière mise à jour : 12/12 02:40 — orchestrateur `orch-radar`.
+Dernière mise à jour : 12/12 02:50 — orchestrateur `orch-radar`.
 
 ## Décisions à valider par Nathan
 - (aucune pour l'instant)
@@ -23,9 +23,12 @@ Dernière mise à jour : 12/12 02:40 — orchestrateur `orch-radar`.
 - Scripts Pi (`scripts/radar`, `pi_setup.sh`, `pi_bundle.sh`, `deploy_pi.sh`) ; `bundle/` rempli (pilote rtl-sdr-blog + roues numpy aarch64 cp311/cp313).
 - Point technique : l'étage 1 du channelizer est un CIC d'ordre 3 (pas une moyenne simple) pour supprimer une fausse raie ~20 Hz due à l'autre ton (cf. DECISIONS [L4]).
 
+- **Chaîne temps réel (MVP-3)** : `radar run` (sources `rtl`/`sim`/`file`, `--tx`, `--record`, `--record-iq`, `--mirror`), `radar replay` (`.cu8` ou `runs/…/slow_*.npz`). Arrêt propre sur Ctrl-C.
+- **Mise en route** : `radar gain-scan [--save]`, `radar check` (« isolomètre » : niveau direct, accrochage, écrêtage, plancher en dBc, portée), `radar calibrate --true-range R`.
+
 ## En cours
-- L7 `radar run` / `radar replay` / enregistrement ; L9 `gain-scan` / `check` / `calibrate`.
-- Ensuite : L10 intégration de bout en bout, L11 docs (README, RUNBOOK), revue adversariale, bonus.
+- L10 intégration de bout en bout (tests e2e, Python 3.11), L11 docs (README, RUNBOOK), B2 figures (`radar plot`), revue adversariale (agy).
+- Ensuite : corrections de la revue, bonus (confirmation M-sur-N, réjection 50/100 Hz, trois tons, brouilleur LoRa simulé).
 
 ## Comment lancer
 ```bash
@@ -42,7 +45,16 @@ uv run radar listen --port 5005 --validate
 # terminal 2 : messages radar simulés (survol aller-retour), en boucle
 uv run radar fake --scenario flyby --loop --port 5005
 ```
-(`radar run --source sim` arrive avec L7.)
+Chaîne complète sur signal simulé (traitement réel, messages UDP réels) :
+```bash
+uv run radar listen --port 5005 --validate          # terminal 1 (si la fusion n'écoute pas déjà)
+uv run radar run --source sim --scenario flyby       # terminal 2 : lignes DET, Doppler ≈ ±29 Hz, distance qui décroît puis croît
+```
+Avec les faux binaires (comme sur la Pi, sans matériel) :
+```bash
+FAKE_RTL_FAST=1 RADAR_RTL_SDR_BIN=$PWD/tools/fake_rtl_sdr.py RADAR_HACKRF_BIN=$PWD/tools/fake_hackrf_transfer.py \
+  uv run radar run --tx --max-seconds 10
+```
 
 ## À valider avec le matériel
 Voir `docs/SPEC.md` §7 et §9 (le runbook définitif sera `docs/RUNBOOK.md`).
