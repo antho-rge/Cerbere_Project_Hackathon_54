@@ -45,9 +45,12 @@ Autres vérifications de bout en bout (dans les tests) :
 
 | Environnement | `pytest -q` (tout le dépôt, lents compris) |
 |---|---|
-| Python 3.12, numpy 2.x (`.venv` par défaut) | 260 passés, 2 min 00 |
-| Python 3.11, numpy 2.4.6 (`UV_PROJECT_ENVIRONMENT=.venv311 uv run --python 3.11 pytest -q`) | 260 passés, 2 min 20 |
-| Python 3.11, numpy 1.24.4 (`… --with 'numpy==1.24.*'`) | 260 passés, 2 min 16 |
+| Python 3.12, numpy 2.5.5 (`.venv` par défaut) | 414 passés, 4 ignorés (`test_plot.py` sans matplotlib), 3 min 13 |
+| Python 3.11, numpy 1.24.4 (`UV_PROJECT_ENVIRONMENT=.venv311 uv run --python 3.11 --with 'numpy==1.24.*' pytest -q`) | 414 passés, 4 ignorés, 3 min 32 |
+| Python 3.12 + extra `plot` (`uv run --extra plot pytest -q tests/test_plot.py`) | 6 passés |
+
+(Remesuré à 4 h après les bonus ; machine chargée par d'autres workers. En L10 : 260 tests, y
+compris Python 3.11 + numpy 2.4.6.)
 
 `.python-version` fixe 3.12 : un venv séparé (`.venv311`) évite d'écraser `.venv`.
 
