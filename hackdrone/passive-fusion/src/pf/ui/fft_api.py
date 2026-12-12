@@ -243,12 +243,18 @@ def channel_snapshot(hub: Any) -> dict[str, Any]:
         listen = _clean_bounds(listen_raw)
     preset = _match_preset(listen, bounds)
     shortcuts, channels = _catalog_for_bounds(bounds)
+    full_spectrum = bool(spec.get("full_spectrum")) if isinstance(spec, dict) else False
+    full_supported = bool(spec.get("full_spectrum_supported")) if isinstance(spec, dict) else False
+    rx_bounds = spec.get("receiver_bounds_hz") if isinstance(spec, dict) else None
     return {
         "bounds_hz": [[round(lo), round(hi)] for lo, hi in bounds],
         "listen_hz": None if listen is None else [[round(lo), round(hi)] for lo, hi in listen],
         "preset": preset,
         "channel_id": hub.channel.get("channel_id"),
         "control_connected": ctrl_port is not None,
+        "full_spectrum": full_spectrum,
+        "full_spectrum_supported": full_supported,
+        "receiver_bounds_hz": rx_bounds,
         "shortcuts": shortcuts,
         "channels": channels,
     }
@@ -262,6 +268,10 @@ class ChannelRequest(BaseModel):
     hi_mhz: float | None = None
     center_mhz: float | None = None
     bw_mhz: float | None = Field(default=None, gt=0.0)
+
+
+class FullSpectrumRequest(BaseModel):
+    enabled: bool
 
 
 class RoiRequest(BaseModel):
@@ -354,6 +364,35 @@ def make_fft_router() -> APIRouter:
         if not send_control(port, {"cmd": "relearn"}):
             return JSONResponse({"error": "envoi de la commande à pf-detect impossible"}, status_code=502)
         return JSONResponse({"forwarded": True})
+
+    @router.post("/api/detect/full-spectrum")
+    async def set_full_spectrum(req: FullSpectrumRequest, request: Request) -> JSONResponse:
+        """Toggle full-spectrum sweeping on pf-detect (RSA306B / HackRF)."""
+        hub = request.app.state.hub
+        spec = hub.spectrum
+        port = _control_port(spec)
+        if port is None:
+            return JSONResponse(
+                {"error": "pf-detect injoignable (pas lancé, ou --control-port -1)"},
+                status_code=503,
+            )
+        if not (isinstance(spec, dict) and spec.get("full_spectrum_supported")):
+            return JSONResponse(
+                {"error": "Plein spectre disponible uniquement avec un récepteur réel (RSA306B ou HackRF)."},
+                status_code=400,
+            )
+        if not send_control(port, {"cmd": "set_full_spectrum", "enabled": bool(req.enabled)}):
+            return JSONResponse({"error": "envoi de la commande à pf-detect impossible"}, status_code=502)
+        hub.channel = {"listen_hz": None, "channel_id": None, "updated_at": time.time()}
+        if isinstance(hub.spectrum, dict):
+            updated = {**hub.spectrum, "full_spectrum": bool(req.enabled), "listen_hz": None}
+            rx_bounds = hub.spectrum.get("receiver_bounds_hz")
+            if req.enabled and isinstance(rx_bounds, list) and len(rx_bounds) == 2:
+                updated["grid_bands_hz"] = [rx_bounds]
+            hub.spectrum = updated
+        hub.broadcast_fft()
+        hub.tick(time.time())
+        return JSONResponse({**channel_snapshot(hub), "forwarded": True})
 
     @router.get("/api/fft/roi")
     async def get_roi(request: Request) -> JSONResponse:

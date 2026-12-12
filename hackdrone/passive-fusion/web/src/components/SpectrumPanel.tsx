@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clampToBounds, nearestChannelName, postChannel, relearnReference, useChanUi } from "../lib/channel";
+import { clampToBounds, nearestChannelName, postChannel, relearnReference, toggleFullSpectrum, useChanUi } from "../lib/channel";
 import { buf, reprocess, resetPeak } from "../lib/fftbuf";
 import { fmt, fmtMHz, isNum, KINDS, signed, SIGNATURES } from "../lib/format";
 import { nearestBin, PLOT_L, PLOT_R } from "../lib/spectrum";
@@ -41,6 +41,35 @@ function BandChips() {
         </button>
       ))}
     </div>
+  );
+}
+
+function FullSpectrumButton() {
+  const ch = useFeed((s) => s.last?.channel ?? null);
+  const busy = useChanUi((s) => s.busy);
+  const active = Boolean(ch?.full_spectrum);
+  const supported = Boolean(ch?.full_spectrum_supported && ch?.control_connected);
+  const rb = ch?.receiver_bounds_hz;
+  const maxG = Array.isArray(rb) && rb.length === 2 ? fmt(rb[1] / 1e9, rb[1] % 1e9 === 0 ? 0 : 1) : "6,2";
+  const label = `0–${maxG} GHz`;
+  const title = !supported
+    ? "Plein spectre disponible uniquement avec un récepteur réel connecté (RSA306B ou HackRF)"
+    : active
+      ? "Plein spectre actif : cliquer pour revenir aux bandes drone par défaut"
+      : `Scanner tout le spectre disponible (${label})`;
+  return (
+    <Btn
+      id="full-spectrum"
+      on={active}
+      pressed={active}
+      disabled={busy || !supported}
+      title={title}
+      onClick={async () => {
+        if (await toggleFullSpectrum(!active)) resetPeak();
+      }}
+    >
+      {label}
+    </Btn>
   );
 }
 
@@ -294,6 +323,7 @@ export function SpectrumPanel() {
         <>
           {status && <span className="tag warn">{status}</span>}
           <BandChips />
+          <FullSpectrumButton />
           <span className="tool-sep" />
           <Btn on={showPeak} pressed={showPeak} onClick={() => setView({ showPeak: !showPeak })} title="Enveloppe max-hold">
             MAX

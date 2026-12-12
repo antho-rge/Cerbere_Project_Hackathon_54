@@ -433,6 +433,9 @@ class RsaSource:
             raise RsaError("bin_hz plus large que le segment : rien à émettre")
         # Step segments by the width their bins actually cover, so that dropping the ragged
         # tail never opens a gap between consecutive segments (review #11).
+        self._build_grid()
+
+    def _build_grid(self) -> None:
         self.plan = segment_plan(
             self.bands_hz, self.span_hz, min(self.span_hz, self.n_bins * self.bin_hz), max_center_hz=RSA_MAX_HZ
         )
@@ -455,6 +458,23 @@ class RsaSource:
         self.freqs_hz = freqs[keep][order].astype(np.float64)
         if self.freqs_hz.size == 0:
             raise RsaError("aucune case dans les bandes demandées")
+
+    def set_bands(self, bands_hz: Sequence[tuple[float, float]]) -> None:
+        """Reconfigure the swept bands on the fly without reconnecting the RSA."""
+        clipped = clip_bands(bands_hz, RSA_MIN_HZ, RSA_MAX_HZ)
+        if not clipped:
+            raise RsaError(
+                f"aucune bande dans la plage du RSA ({RSA_MIN_HZ / 1e3:.0f} kHz – {RSA_MAX_HZ / 1e9:.1f} GHz)"
+            )
+        if clipped == self.bands_hz:
+            return
+        self.bands_hz = clipped
+        self.focus_hz = None
+        self._focus_segs = None
+        self.listen_hz = None
+        self._listen_segs = None
+        self._since_full = 0
+        self._build_grid()
 
     def _segments_in(self, lo: float, hi: float) -> set[int]:
         half = self.bin_hz / 2

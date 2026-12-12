@@ -283,6 +283,23 @@ def _restrict(frame: SpectrumFrame, bands: Bands, cache: dict) -> SpectrumFrame:
 # --------------------------------------------------------------------------- the pipeline
 
 
+def _receiver_full_bounds(backend: str) -> tuple[float, float] | None:
+    """Full tunable span (Hz) of a live receiver, or None for sim/replay."""
+    if backend == "rsa":
+        return (9e3, 6.2e9)
+    if backend == "hackrf":
+        return (1e6, 6.0e9)
+    return None
+
+
+def _is_full_bands(bands: Bands, backend: str) -> bool:
+    bounds = _receiver_full_bounds(backend)
+    if bounds is None or len(bands) != 1:
+        return False
+    lo, hi = bands[0]
+    return lo <= bounds[0] + 1e6 and hi >= bounds[1] - 1e6
+
+
 def _grid_bands(freqs: np.ndarray, bin_hz: float) -> list[list[int]]:
     """Contiguous [lo_hz, hi_hz] spans of `freqs`, rounded to integer Hz."""
     half = bin_hz / 2.0
@@ -365,6 +382,7 @@ class Pipeline:
             self.log(f"Référence chargée : {args.ref} (apprentissage sauté)")
             self._check_ref_bands(reference, tuple(args.bands))
         self.detector = Detector(cfg, reference)
+        self._base_cfg = cfg
         self.loaded_ref = reference is not None
         self.backend = args.source
         self.source_meta: dict = {}
@@ -376,6 +394,7 @@ class Pipeline:
         self.ref_saved = False
         self.relearned = False  # a relearn was asked: the new reference replaces the --ref file
         self.recorder: Any = None
+        self._record_part = 1
         self.n_frames = 0
         self.n_msgs = 0
         self._display: np.ndarray | None = None  # last known value per bin (spectrum display)
@@ -385,6 +404,10 @@ class Pipeline:
         self._stretch_logged = False
         self._last_t: float | None = None  # time of the previous frame (clock steps back)
         self.control_port = control_port
+        self._active_bands: Bands = tuple(args.bands)
+        self._full_spectrum: bool = _is_full_bands(self._active_bands, args.source)
+        self._base_bands: Bands = SCAN_BANDS_HZ if self._full_spectrum else tuple(args.bands)
+        self._saved_refs: dict[Bands, Reference] = {}
         self._grid_bounds: Bands = tuple(args.bands)
 
     # -------------------------------------------------------------- source info
@@ -392,6 +415,8 @@ class Pipeline:
     def set_source(self, backend: str, meta: dict) -> None:
         self.backend = backend
         self.source_meta = dict(meta)
+        if _is_full_bands(self._active_bands, backend):
+            self._full_spectrum = True
         if self.loaded_ref and self.detector.reference is not None:
             self._check_ref_meta(self.detector.reference.meta)
         if self.args.record is not None and self.recorder is None:
@@ -504,7 +529,7 @@ class Pipeline:
         or "RAS" with a green "Passif" light). Repeated every SLOW_REPEAT_S while it lasts.
         """
         self._recent.append(t)
-        w = float(self.args.window)
+        w = float(self.detector.cfg.window_s)
         if evaluated and not self._stretch_logged and self.detector.window_span_s >= w - 1e-3:
             self._stretch_logged = True
             self.log(
@@ -615,6 +640,7 @@ class Pipeline:
         listen_json = None
         if listen is not None:
             listen_json = [[_finite_round(lo, None), _finite_round(hi, None)] for lo, hi in listen]
+        full_bounds = _receiver_full_bounds(self.backend)
         # Every number goes through _finite_round: one NaN/Inf must never kill pf-detect.
         return {
             "src": "rsa_spectrum",
@@ -639,6 +665,9 @@ class Pipeline:
             "listen_hz": listen_json,
             "locked_band_hz": locked_json,
             "control_port": self.control_port,
+            "full_spectrum": bool(self._full_spectrum),
+            "full_spectrum_supported": full_bounds is not None,
+            "receiver_bounds_hz": None if full_bounds is None else [round(full_bounds[0]), round(full_bounds[1])],
         }
 
     def _fill_display(self, power: np.ndarray) -> np.ndarray:
@@ -684,6 +713,60 @@ class Pipeline:
             desc = ", ".join(f"{_fr(lo / 1e6, 1)}–{_fr(hi / 1e6, 1)} MHz" for lo, hi in bounded)
             self.log(f"Écoute restreinte : {desc}")
 
+    def active_bands(self) -> Bands:
+        """Current receiver grid bands (startup bands or full receiver spectrum)."""
+        return self._active_bands
+
+    def set_full_spectrum(self, enabled: bool) -> None:
+        """Switch live between startup/default bands and the full receiver spectrum."""
+        full_span = _receiver_full_bounds(self.backend)
+        if full_span is None:
+            return
+        want = bool(enabled)
+        new_bands: Bands = (full_span,) if want else self._base_bands
+        if new_bands == self._active_bands:
+            return
+        if self.detector.state == "armed" and self.detector.reference is not None:
+            self._saved_refs[self._active_bands] = self.detector.reference
+        self._active_bands = new_bands
+        self._full_spectrum = want
+        self._grid_bounds = new_bands
+        win_s = max(self._base_cfg.window_s, 2.0) if want else self._base_cfg.window_s
+        cfg = dataclasses.replace(self._base_cfg, window_s=win_s)
+        cached = self._saved_refs.get(new_bands)
+        if cached is not None:
+            self.detector = Detector(cfg, cached)
+            self.loaded_ref = True
+            self.ref_saved = True
+        else:
+            self.detector = Detector(cfg, None)
+            self.loaded_ref = False
+            self.ref_saved = False
+        self.last_det = None
+        self._display = None
+        self._recent.clear()
+        self._eval_t = None
+        self._slow_warn_t = None
+        self._stretch_logged = False
+        if self.recorder is not None and self.args.record is not None:
+            from pf.spectrum.replay import FrameRecorder
+
+            try:
+                self.recorder.close()
+            except (OSError, ValueError) as exc:
+                self.log(f"Attention : enregistrement précédent non écrit : {exc}")
+            self._record_part += 1
+            base = self.args.record
+            next_path = base.with_name(f"{base.stem}-part{self._record_part}{base.suffix}")
+            self.recorder = FrameRecorder(next_path, meta={"backend": self.backend, **self.source_meta})
+            self.log(f"Nouvel enregistrement des spectres : {next_path}")
+        if want:
+            lo_mhz, hi_mhz = full_span[0] / 1e6, full_span[1] / 1e6
+            self.log(f"Mode plein spectre activé ({_fr(lo_mhz, 3)}–{_fr(hi_mhz, 0)} MHz)")
+        else:
+            desc = ", ".join(f"{_fr(lo / 1e6, 0)}–{_fr(hi / 1e6, 0)} MHz" for lo, hi in new_bands)
+            self.log(f"Retour aux bandes par défaut ({desc})")
+
     def relearn(self) -> None:
         """Forget the reference and learn a new one (--baseline s, no drone on).
 
@@ -699,6 +782,8 @@ class Pipeline:
 
     def _ref_target(self) -> Any:
         """File the learned reference goes to: --save-ref, else the --ref it replaced (relearn)."""
+        if self._full_spectrum and self._active_bands != tuple(self.args.bands):
+            return None  # do not overwrite the normal-bands reference on disk when toggled from the GUI
         if self.args.save_ref is not None:
             return self.args.save_ref
         return self.args.ref if self.relearned else None
@@ -707,6 +792,9 @@ class Pipeline:
         """Process one local UDP control command from pf-fusion."""
         if cmd.get("cmd") == "relearn":
             self.relearn()
+            return
+        if cmd.get("cmd") == "set_full_spectrum":
+            self.set_full_spectrum(bool(cmd.get("enabled")))
             return
         if cmd.get("cmd") != "set_listen":
             return
@@ -933,15 +1021,26 @@ def _run_simple(
     # hackrf
     from pf.spectrum.hackrf import HackrfError, HackrfSweepSource
 
-    src = HackrfSweepSource(bands_hz=bands)
-    pipe.set_source("hackrf", src.meta)
-    try:
-        _feed(pipe, ((f, True) for f in src.frames()), bands, ctrl=ctrl)
-    except HackrfError as exc:
-        raise SourceError(str(exc)) from exc
-    finally:
-        src.close()
-    return 0
+    while True:
+        cur_bands = pipe.active_bands()
+        src = HackrfSweepSource(bands_hz=cur_bands)
+        pipe.set_source("hackrf", src.meta)
+        restarted = False
+        try:
+            for frame in src.frames():
+                _poll_control(ctrl, pipe)
+                if pipe.active_bands() != cur_bands:
+                    restarted = True
+                    break
+                if pipe.expired(float(frame.t)):
+                    return 0
+                pipe.push(frame, send=True)
+        except HackrfError as exc:
+            raise SourceError(str(exc)) from exc
+        finally:
+            src.close()
+        if not restarted:
+            return 0
 
 
 def _run_rsa(
@@ -960,8 +1059,9 @@ def _run_rsa(
     while True:
         source: Any = None
         try:
+            cur_bands = pipe.active_bands()
             source = RsaSource(
-                factory(), bands_hz=tuple(args.bands), ref_level_dbm=args.ref_level, clock=pipe.clock
+                factory(), bands_hz=cur_bands, ref_level_dbm=args.ref_level, clock=pipe.clock
             )
             info = ", ".join(f"{k}={v}" for k, v in source.info.items())
             log(f"RSA connecté : {info}")
@@ -971,6 +1071,12 @@ def _run_rsa(
             for frame in source.frames():
                 failures = 0
                 _poll_control(ctrl, pipe)
+                if pipe.active_bands() != cur_bands:
+                    cur_bands = pipe.active_bands()
+                    source.set_bands(cur_bands)
+                    listen = _apply_listen(source, pipe.listen_bands(), None, log)
+                    focus = None
+                    continue  # drop frame from the previous grid; next sweep uses the new bands
                 listen = _apply_listen(source, pipe.listen_bands(), listen, log)
                 if pipe.expired(float(frame.t)):
                     return 0

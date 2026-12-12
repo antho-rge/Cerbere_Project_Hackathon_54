@@ -52,7 +52,7 @@ export const VERDICT_TEXT: Record<string, { title: string; sub: string }> = {
 };
 
 export const KINDS: Record<string, string> = { continuous: "continu", bursty: "salves" };
-export const SIGNATURES: Record<string, string> = { dji_video: "Vidéo DJI" };
+export const SIGNATURES: Record<string, string> = { dji_video: "Vidéo DJI", skydroid_video: "Vidéo Skydroid (Tundra ?)" };
 export const BACKENDS: Record<string, string> = {
   rsa: "RSA306B",
   hackrf: "HackRF (repli)",

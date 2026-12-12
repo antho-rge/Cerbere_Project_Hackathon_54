@@ -108,3 +108,32 @@ export async function relearnReference(): Promise<boolean> {
   }
   return false;
 }
+
+/** Toggle full-spectrum receiver sweep (9 kHz–6.2 GHz on RSA, 1 MHz–6 GHz on HackRF). */
+export async function toggleFullSpectrum(enabled: boolean): Promise<boolean> {
+  if (useChanUi.getState().busy) return false;
+  useChanUi.setState({ busy: true, msg: "", kind: "" });
+  try {
+    const { ok, status, json } = await postJson("/api/detect/full-spectrum", { enabled });
+    if (!ok) {
+      useChanUi.setState({ msg: json?.error || `Mode plein spectre refusé (${status})`, kind: "err" });
+      return false;
+    }
+    setView({ zoom: null, roi: null });
+    const last = useFeed.getState().last;
+    if (last) useFeed.setState({ last: { ...last, channel: json as ChannelState } });
+    const rb = json?.receiver_bounds_hz;
+    const span = Array.isArray(rb) && rb.length === 2 ? `${fmt(rb[0] / 1e6, rb[0] < 1e6 ? 3 : 0)}–${fmt(rb[1] / 1e6, 0)} MHz` : "tout le spectre";
+    useChanUi.setState(
+      enabled
+        ? { msg: `Plein spectre activé (${span}) : balayage récepteur élargi.`, kind: "warn" }
+        : { msg: "Retour aux bandes drone par défaut.", kind: "ok" },
+    );
+    return true;
+  } catch {
+    useChanUi.setState({ msg: "Serveur injoignable.", kind: "err" });
+    return false;
+  } finally {
+    useChanUi.setState({ busy: false });
+  }
+}

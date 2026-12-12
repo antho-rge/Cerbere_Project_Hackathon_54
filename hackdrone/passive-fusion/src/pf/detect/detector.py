@@ -19,7 +19,15 @@ from typing import Literal
 
 import numpy as np
 
-from pf.detect.signature import DJI_VIDEO, SignatureConfig, find_plateaus
+from pf.detect.signature import (
+    DJI_VIDEO,
+    SKYDROID_BAND_HZ,
+    SKYDROID_MODES_HZ,
+    SKYDROID_VIDEO,
+    VIDEO_SIGNATURES,
+    SignatureConfig,
+    find_plateaus,
+)
 from pf.spectrum.base import SpectrumFrame
 
 Kind = Literal["continuous", "bursty"]
@@ -71,6 +79,12 @@ class DetectorConfig:
     # take over a band lock held by another emitter. Their regrowth shoulders (weak bins up to
     # one plateau width from the walls) belong to them and are not other emitters.
     dji_video: bool = True
+    # Skydroid H16/R16 video (Hexadrone Tundra 2), same treatment, on the "bursty" statistic
+    # (TDD link, ~60 % duty) and only in 2400-2483.5 MHz. A plateau centred within
+    # skydroid_wifi_guard_hz of a Wi-Fi channel (2412 + 5k MHz) is left out: Wi-Fi HT20 has the
+    # same 17.5 MHz flat shape (limit: a Tundra sitting on a Wi-Fi channel centre is missed).
+    skydroid_video: bool = True
+    skydroid_wifi_guard_hz: float = 1.0e6
 
 
 @dataclass(frozen=True, slots=True)
@@ -577,8 +591,8 @@ class Detector:
         if (
             self._lock is not None
             and best is not None
-            and best.signature == DJI_VIDEO
-            and self._lock_sig != DJI_VIDEO
+            and best.signature in VIDEO_SIGNATURES
+            and self._lock_sig not in VIDEO_SIGNATURES
             and not (best.lo <= self._core[1] and best.hi >= self._core[0])
         ):
             # A DJI video plateau outranks the emitter the band was locked on (often a bursty
@@ -607,7 +621,7 @@ class Detector:
         if (
             ref in on_core
             and (ref.kind == self._lock_kind or ref.kind == "continuous")
-            and (ref.signature == DJI_VIDEO or self._lock_sig != DJI_VIDEO)
+            and (ref.signature in VIDEO_SIGNATURES or self._lock_sig not in VIDEO_SIGNATURES)
             and self._freqs[n_hi] - self._freqs[n_lo] + self._bin_hz <= self.cfg.lock_max_bw_hz + 1e-3
         ):
             # The band only widens: a group partly hidden in the noise at lock time (far
@@ -719,8 +733,15 @@ class Detector:
         """
         hots = [(excess[row] > self.cfg.margin_db) & ~self._ignore for row in range(len(_KINDS))]
         out: list[_Group] = []
+        video: list[tuple[_Group, np.ndarray]] = []
         if self.cfg.dji_video:
             video = self._video_groups(hots[0], excess[0], mean_lin)
+        if self.cfg.skydroid_video:
+            taken0 = np.zeros(hots[1].shape, dtype=bool)
+            for _, zone in video:
+                taken0 |= zone
+            video += self._skydroid_groups(hots[1] & ~taken0, excess[1], mean_lin)
+        if True:
             if video:
                 out.extend(g for g, _ in video)
                 taken = np.zeros(hots[0].shape, dtype=bool)
@@ -763,6 +784,37 @@ class Detector:
                         _Group(g.kind, g.lo, g.hi, g.f_center_hz, g.bw_hz, g.p_dbm, g.excess_db, DJI_VIDEO),
                         zone,
                     )
+                )
+        return out
+
+    def _skydroid_groups(
+        self, hot: np.ndarray, excess: np.ndarray, mean_lin: np.ndarray
+    ) -> list[tuple[_Group, np.ndarray]]:
+        """Skydroid H16/R16 video plateaus (Tundra 2) of the "bursty" groups in 2400-2483.5 MHz,
+        each with the bins it owns (plateau + _SHOULDER_NEAR_HZ each side)."""
+        out: list[tuple[_Group, np.ndarray]] = []
+        f, seg = self._freqs, self._segment
+        b_lo, b_hi = SKYDROID_BAND_HZ
+        guard = self.cfg.skydroid_wifi_guard_hz
+        for lo, hi in self._groups(hot & (f >= b_lo) & (f < b_hi)):
+            for p in find_plateaus(
+                self._stats[1], self._thr[1], seg, lo, hi, self._bin_hz, _SIG_CFG,
+                modes=SKYDROID_MODES_HZ, label=SKYDROID_VIDEO,
+            ):
+                if p.signature != SKYDROID_VIDEO:
+                    continue
+                fc = (f[p.lo] + f[p.hi]) / 2
+                k = round((fc - 2.412e9) / 5e6)
+                if guard > 0 and 0 <= k <= 12 and abs(fc - (2.412e9 + 5e6 * k)) <= guard:
+                    continue  # Wi-Fi channel centre: same shape as HT20 Wi-Fi
+                g = self._measure("bursty", p.lo, p.hi, excess, mean_lin)
+                zone = (
+                    (seg == seg[p.lo])
+                    & (f >= f[p.lo] - _SHOULDER_NEAR_HZ - 1e-3)
+                    & (f <= f[p.hi] + _SHOULDER_NEAR_HZ + 1e-3)
+                )
+                out.append(
+                    (_Group(g.kind, g.lo, g.hi, g.f_center_hz, g.bw_hz, g.p_dbm, g.excess_db, SKYDROID_VIDEO), zone)
                 )
         return out
 
@@ -844,7 +896,7 @@ def _best(groups: list[_Group]) -> _Group | None:
 
     A DJI video plateau (signature) comes first: it is the drone's own downlink.
     """
-    video = [g for g in groups if g.signature == DJI_VIDEO]
+    video = [g for g in groups if g.signature in VIDEO_SIGNATURES]
     if video:
         return max(video, key=lambda g: g.p_dbm)
     for kind in _KINDS:

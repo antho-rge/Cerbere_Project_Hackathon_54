@@ -94,6 +94,9 @@ export interface ChannelState {
   preset: string;
   channel_id: string | null;
   control_connected: boolean;
+  full_spectrum?: boolean;
+  full_spectrum_supported?: boolean;
+  receiver_bounds_hz?: [number, number] | null;
   shortcuts: Shortcut[];
   channels: Channel[];
 }

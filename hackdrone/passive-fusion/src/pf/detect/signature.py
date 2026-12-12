@@ -22,6 +22,16 @@ from dataclasses import dataclass
 import numpy as np
 
 DJI_VIDEO = "dji_video"
+# Skydroid H16/R16 video link (Hexadrone Tundra 2): TDD OFDM block, 3 ms on every 5 ms, so it is
+# seen on the "bursty" statistic. Public H16 IQ (RFUAV, 2440 MHz): 18.4 MHz at -10 dB, 17.8 MHz at
+# -3 dB, ripple 1.4 dB, hard walls. The 10 MHz mode is not used: never recorded, and on the
+# 2026-12-12 runs it fired on narrow Wi-Fi/RC bursts.
+SKYDROID_VIDEO = "skydroid_video"
+VIDEO_SIGNATURES = (DJI_VIDEO, SKYDROID_VIDEO)
+SKYDROID_MODES_HZ: tuple[tuple[float, float, float], ...] = (
+    (20e6, 16.8e6, 19.8e6),
+)
+SKYDROID_BAND_HZ = (2.400e9, 2.4835e9)
 
 # Occupied (plateau) widths accepted for each nominal DJI channel width, Hz.
 DJI_MODES_HZ: tuple[tuple[float, float, float], ...] = (
@@ -60,9 +70,9 @@ class Plateau:
     signature: str | None  # DJI_VIDEO when every criterion holds
 
 
-def dji_mode_hz(width_hz: float) -> float | None:
-    """Nominal DJI channel width matching an occupied width, None if none does."""
-    for nominal, lo, hi in DJI_MODES_HZ:
+def dji_mode_hz(width_hz: float, modes: tuple[tuple[float, float, float], ...] = DJI_MODES_HZ) -> float | None:
+    """Nominal channel width (DJI by default) matching an occupied width, None if none does."""
+    for nominal, lo, hi in modes:
         if lo <= width_hz <= hi:
             return nominal
     return None
@@ -76,6 +86,8 @@ def find_plateaus(
     hi: int,
     bin_hz: float,
     cfg: SignatureConfig | None = None,
+    modes: tuple[tuple[float, float, float], ...] = DJI_MODES_HZ,
+    label: str = DJI_VIDEO,
 ) -> list[Plateau]:
     """Plateaus of ``level_db`` inside bins [lo, hi] (whole-grid arrays and indices), by frequency.
 
@@ -122,7 +134,7 @@ def find_plateaus(
         else:
             merged.append([a, b, level])
     return [
-        _classify(level_db, ref_db, segment, lo + int(a), lo + int(b), bin_hz, cfg, (w_a, w_b))
+        _classify(level_db, ref_db, segment, lo + int(a), lo + int(b), bin_hz, cfg, (w_a, w_b), modes, label)
         for a, b, _ in merged
     ]
 
@@ -171,6 +183,8 @@ def _classify(
     bin_hz: float,
     cfg: SignatureConfig,
     wall_bins: tuple[int, int],
+    modes: tuple[tuple[float, float, float], ...] = DJI_MODES_HZ,
+    label: str = DJI_VIDEO,
 ) -> Plateau:
     """Measure the plateau [ga, gb] on the raw statistic (smoothing would hide the ripple)."""
     n = level_db.size
@@ -197,7 +211,7 @@ def _classify(
         enough = vals.size >= max(1, (w_b - w_a + 1) // 2)
         walls.append(level - float(np.median(vals)) if enough else float("-inf"))
     wall = float(min(walls))
-    mode = dji_mode_hz(width)
+    mode = dji_mode_hz(width, modes)
     ok = (
         mode is not None
         and body.size >= 2
@@ -206,4 +220,4 @@ def _classify(
         and ripple <= cfg.max_ripple_db
         and inside >= cfg.min_inside_frac
     )
-    return Plateau(ga, gb, width, level, snr, ripple, wall, mode, DJI_VIDEO if ok else None)
+    return Plateau(ga, gb, width, level, snr, ripple, wall, mode, label if ok else None)

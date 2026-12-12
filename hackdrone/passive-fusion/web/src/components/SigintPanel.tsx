@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { boundsExtent, postChannel, useChanUi } from "../lib/channel";
-import { buf, reprocess, WF_CAL_RANGE } from "../lib/fftbuf";
+import { boundsExtent, postChannel, toggleFullSpectrum, useChanUi } from "../lib/channel";
+import { buf, reprocess, resetPeak, WF_CAL_RANGE } from "../lib/fftbuf";
 import { fmt, isNum, storeSet } from "../lib/format";
 import { postJson } from "../lib/live";
 import { pfFft, setView, useFeed, useView } from "../lib/store";
@@ -39,6 +39,24 @@ function ChannelSection() {
           {ch?.control_connected ? "CONTRÔLE RÉCEPTEUR" : "VUE LOCALE"}
         </span>
         <span className="dim">bornes {boundsTxt || "—"} MHz</span>
+      </div>
+      <div className="row">
+        <Btn
+          on={Boolean(ch?.full_spectrum)}
+          pressed={Boolean(ch?.full_spectrum)}
+          kind={ch?.full_spectrum ? "accent" : undefined}
+          disabled={busy || !(ch?.full_spectrum_supported && ch?.control_connected)}
+          title={
+            ch?.full_spectrum_supported && ch?.control_connected
+              ? "Basculer entre les bandes drone et tout le spectre du récepteur"
+              : "Disponible uniquement avec un récepteur réel connecté (RSA306B ou HackRF)"
+          }
+          onClick={async () => {
+            if (await toggleFullSpectrum(!ch?.full_spectrum)) resetPeak();
+          }}
+        >
+          {ch?.full_spectrum ? "PLEIN SPECTRE ACTIF — REVENIR AUX BANDES DRONE" : "SCANNER TOUT LE SPECTRE DISPO"}
+        </Btn>
       </div>
       <label className="field">
         <span>Canal courant</span>
