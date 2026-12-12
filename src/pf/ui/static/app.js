@@ -253,6 +253,7 @@
     for (let s = 0; s <= WINDOW_S; s += 30) {
       const x = L + pw * (1 - s / WINDOW_S);
       ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+      ctx.textAlign = s === 0 ? "right" : s === WINDOW_S ? "left" : "center";
       ctx.fillText(s === 0 ? "maintenant" : "−" + s + " s", x, T + ph + 6);
     }
     if (!history.length) return;
@@ -392,8 +393,6 @@
       const hz = f0 + (f1 - f0) * i / 4;
       ctx.fillText(fmt(hz / 1e6, 0), xOf(hz), T + ph + 4);
     }
-    ctx.textAlign = "left";
-    ctx.fillText("MHz / dBm", 4, T + ph + 4);
 
     function trace(arr, color, width) {
       if (!Array.isArray(arr)) return;

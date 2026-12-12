@@ -26,7 +26,7 @@
 
   <section class="chart-box">
     <div class="box-title">Distance (m) — 120 dernières secondes</div>
-    <canvas id="chart"></canvas>
+    <div class="cv"><canvas id="chart"></canvas></div>
     <div class="legend">
       <span><i class="sw sw-fused"></i>estimation ± 1σ</span>
       <span><i class="sw sw-passive"></i>passif</span>
@@ -36,12 +36,12 @@
   </section>
 
   <section class="spectrum-box">
-    <div class="box-title">Spectre <span id="spec-info" class="muted"></span></div>
+    <div class="box-title">Spectre (MHz, dBm) <span id="spec-info" class="muted"></span></div>
     <div id="baseline" class="baseline hidden">
       <div class="baseline-label">Référence en cours… <span id="baseline-pct">0 %</span></div>
       <div class="bar"><div id="baseline-bar" class="bar-fill"></div></div>
     </div>
-    <canvas id="spectrum"></canvas>
+    <div class="cv"><canvas id="spectrum"></canvas></div>
     <div id="spec-band" class="spec-band"></div>
   </section>
 </main>

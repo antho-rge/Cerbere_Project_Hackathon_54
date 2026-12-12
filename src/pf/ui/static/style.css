@@ -25,7 +25,7 @@ html, body {
   font-family: system-ui, "DejaVu Sans", "Segoe UI", sans-serif;
 }
 
-body { display: flex; flex-direction: column; min-height: 100vh; }
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
 .banner {
   display: flex;
@@ -58,14 +58,15 @@ main {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(280px, 1fr) 2fr;
-  grid-template-rows: 1fr minmax(200px, 0.8fr);
+  grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr);
+  min-height: 0;
   gap: 12px;
   padding: 12px;
 }
 section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; min-width: 0; }
 
 .range-box { grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
-.range { font-size: clamp(48px, 7vw, 120px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.range { white-space: nowrap; font-size: clamp(40px, 4.6vw, 120px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .motion { font-size: clamp(20px, 2.4vw, 36px); font-weight: 600; min-height: 1.2em; }
 .motion.approach { color: #ff7b72; }
 .motion.away { color: #7ee787; }
@@ -85,7 +86,8 @@ section { background: var(--panel); border: 1px solid var(--line); border-radius
 
 .chart-box, .spectrum-box { display: flex; flex-direction: column; }
 .box-title { font-size: clamp(14px, 1.3vw, 20px); color: var(--muted); margin-bottom: 6px; }
-canvas { width: 100%; flex: 1; min-height: 160px; display: block; }
+.cv { position: relative; flex: 1; min-height: 120px; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-top: 6px; }
 .sw { display: inline-block; width: 18px; height: 10px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
 .sw-fused { background: var(--c-fused); }
@@ -115,6 +117,8 @@ canvas { width: 100%; flex: 1; min-height: 160px; display: block; }
 
 @media (max-width: 900px) {
   main { grid-template-columns: 1fr; grid-template-rows: auto; }
+  body { height: auto; overflow: auto; }
   .range-box { grid-row: auto; }
-  canvas { min-height: 220px; }
+  .range { white-space: normal; }
+  .cv { min-height: 240px; }
 }
