@@ -269,3 +269,15 @@ def test_source_missing_binary():
     src = HackrfSweepSource(command=["/nonexistent/hackrf_sweep_for_tests"])
     with pytest.raises(HackrfError, match="cannot start"):
         next(src.frames())
+
+
+def test_close_after_process_exited_closes_pipes_and_joins_stderr_thread():
+    """Review #15.2: close() must release the pipes even if hackrf_sweep already exited."""
+    src = HackrfSweepSource(command=_py_command("import sys; print('bye', file=sys.stderr)"))
+    proc = src._start()
+    proc.wait(timeout=10)
+    src.close()
+    assert proc.stdout is not None and proc.stdout.closed
+    assert proc.stderr is not None and proc.stderr.closed
+    assert src._stderr_thread is not None and not src._stderr_thread.is_alive()
+    src.close()  # idempotent

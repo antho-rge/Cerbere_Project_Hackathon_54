@@ -290,14 +290,18 @@ class HackrfSweepSource:
     def close(self) -> None:
         self._closing = True
         proc = self._proc
-        if proc is None or proc.poll() is not None:
+        if proc is None:
             return
-        proc.terminate()
-        try:
-            proc.wait(timeout=3.0)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=3.0)
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3.0)
+        # Even if hackrf_sweep had already exited: drain stderr to EOF, then release the pipes.
+        if self._stderr_thread is not None:
+            self._stderr_thread.join(timeout=1.0)
         for stream in (proc.stdout, proc.stderr):
             if stream is not None:
                 try:
