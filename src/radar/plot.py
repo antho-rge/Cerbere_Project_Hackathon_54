@@ -272,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         import matplotlib  # noqa: F401
-    except ModuleNotFoundError:
+    except ImportError:
         print("radar plot : matplotlib absent ; installer l'extra : uv sync --extra plot", file=sys.stderr)
         return 2
 
