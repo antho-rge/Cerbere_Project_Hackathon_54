@@ -1,0 +1,460 @@
+from __future__ import annotations
+
+import json
+import math
+
+import numpy as np
+import pytest
+
+from pf.contract import RadarMsg, RsaMsg
+from pf.fusion.tracker import FusionConfig, FusionEngine, FusionState, SourceHealth, state_to_dict
+from pf.model import DEFAULT_MODELS, LogDistanceModel
+
+T0 = 1_765_500_000.0
+F_5G8 = 5.8e9
+MODEL = DEFAULT_MODELS["5g8"]
+
+
+def rsa(t: float, p_dbm: float | None, *, detected: bool = True, f_hz: float | None = F_5G8,
+        range_m: float | None = None, t_msg: float | None = -1.0) -> RsaMsg:
+    if not detected:
+        return RsaMsg(t=t if t_msg == -1.0 else t_msg, detected=False)
+    return RsaMsg(t=t if t_msg == -1.0 else t_msg, detected=True, f_center_hz=f_hz, bw_hz=1e7,
+                  p_dbm=p_dbm, range_m=range_m, range_sigma_m=None)
+
+
+def radar(t: float, range_m: float | None, v: float | None = None, *, sigma: float | None = 2.5,
+          detected: bool = True) -> RadarMsg:
+    doppler = None if v is None else -2.0 * v / (299_792_458.0 / 869.85e6)
+    return RadarMsg(t=t, detected=detected, range_m=range_m, range_sigma_m=sigma, doppler_hz=doppler,
+                    v_radial_mps=v, snr_db=12.0)
+
+
+def feed_radar(eng: FusionEngine, t_start: float, t_end: float, r_of_t, v: float | None,
+               rng: np.random.Generator | None = None, rate_hz: float = 5.0, sigma: float = 2.5) -> float:
+    t = t_start
+    while t < t_end - 1e-9:
+        noise = 0.0 if rng is None else float(rng.normal(0.0, sigma))
+        eng.on_message(radar(t, r_of_t(t) + noise, v), t)
+        t += 1.0 / rate_hz
+    return t
+
+
+def feed_rsa(eng: FusionEngine, t_start: float, t_end: float, r_of_t, rng: np.random.Generator,
+             p0_error_db: float = 0.0, fast_db: float = 2.0, model: LogDistanceModel = MODEL) -> float:
+    t = t_start
+    while t < t_end - 1e-9:
+        p = model.power_at(r_of_t(t)) + p0_error_db + float(rng.normal(0.0, fast_db))
+        eng.on_message(rsa(t, p), t)
+        t += 0.5
+    return t
+
+
+# ---------------------------------------------------------------------------------------------------- basics
+def test_no_message_no_drone() -> None:
+    s = FusionEngine().state(T0)
+    assert s.status == "no_drone" and s.verdict == "none" and not s.detected
+    assert s.range_m is None and s.range_sigma_m is None and s.sources == ()
+    assert s.p0_offset_db is None and s.p0_updates == 0
+    assert set(s.health) == {"rsa", "radar"}
+    assert s.health["rsa"] == SourceHealth(age_s=None, rate_hz=0.0, clock_skew_s=None, errors=0)
+
+
+def test_state_is_pure_and_json_serialisable(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    feed_rsa(eng, T0, T0 + 6, lambda t: 80.0, rng)
+    feed_radar(eng, T0 + 6, T0 + 8, lambda t: 20.0 - (t - T0 - 6), -1.0)
+    eng.on_error("radar")
+    eng.on_error(None)
+    t = T0 + 9.3
+    a = eng.state(t)
+    b = eng.state(t)
+    assert a == b
+    assert eng.state(t + 20.0).status == "no_drone"
+    assert eng.state(t) == a  # a far-future read did not drop the track
+    d = state_to_dict(a)
+    text = json.dumps(d, allow_nan=False)
+    back = json.loads(text)
+    assert back["health"]["radar"]["errors"] == 1
+    assert back["health"]["unknown"]["errors"] == 1
+    assert back["sources"] == list(a.sources)
+    assert back["status"] == a.status
+    assert isinstance(back["health"]["rsa"], dict)
+    empty = json.loads(json.dumps(state_to_dict(FusionEngine().state(T0)), allow_nan=False))
+    assert empty["range_m"] is None and empty["health"]["rsa"]["age_s"] is None
+
+
+# ---------------------------------------------------------------------------------------------------- rule 3
+def _radar_track(eng: FusionEngine) -> float:
+    return feed_radar(eng, T0, T0 + 4, lambda t: 25.0 - 3.0 * (t - T0), -3.0)
+
+
+def test_radar_non_detection_carries_no_measurement() -> None:
+    eng = FusionEngine()
+    t = _radar_track(eng)
+    before = eng.state(t)
+    assert before.v_radial_mps == pytest.approx(-3.0, abs=0.3)
+    # the radar chain puts doppler = 0.0 and v = 0.0 in its non-detections: must not be read as v = 0
+    eng.on_message(RadarMsg(t=t, detected=False, range_m=None, range_sigma_m=None, doppler_hz=0.0,
+                            v_radial_mps=0.0, snr_db=4.2), t)
+    eng.on_message(RadarMsg(t=t, detected=False, range_m=3.0, range_sigma_m=0.5, doppler_hz=0.0,
+                            v_radial_mps=0.0, snr_db=4.2), t)
+    after = eng.state(t)
+    assert after.range_m == before.range_m
+    assert after.v_radial_mps == before.v_radial_mps
+    assert after.range_sigma_m == before.range_sigma_m
+    assert after.v_sigma_mps == before.v_sigma_mps
+
+
+def test_rsa_non_detection_carries_no_measurement(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    t = feed_rsa(eng, T0, T0 + 3, lambda t: 100.0, rng)
+    r_before = eng.state(t).range_m
+    for k in range(4):
+        eng.on_message(RsaMsg(t=t + 0.5 * k, detected=False, p_dbm=-20.0, range_m=1.0), t + 0.5 * k)
+    s = eng.state(t + 1.6)
+    assert s.verdict == "none" and s.status == "tracking"
+    assert s.range_m == pytest.approx(r_before, rel=0.05)
+
+
+def test_doppler_only_without_track() -> None:
+    eng = FusionEngine()
+    for k in range(5):
+        eng.on_message(radar(T0 + 0.2 * k, None, -2.0, sigma=None), T0 + 0.2 * k)
+    s = eng.state(T0 + 1.0)
+    assert s.verdict == "radar_only" and s.detected
+    assert s.status == "no_drone" and s.range_m is None and s.v_radial_mps is None
+
+
+def test_doppler_only_updates_existing_track_velocity() -> None:
+    eng = FusionEngine()
+    t = feed_radar(eng, T0, T0 + 2, lambda t: 20.0, None)  # no velocity info: v stays ~0
+    assert eng.state(t).v_radial_mps == pytest.approx(0.0, abs=0.5)
+    for k in range(5):
+        eng.on_message(radar(t + 0.2 * k, None, -2.0, sigma=None), t + 0.2 * k)
+    assert eng.state(t + 1.0).v_radial_mps == pytest.approx(-2.0, abs=0.3)
+
+
+def test_radar_v_sign() -> None:
+    eng = FusionEngine(FusionConfig(radar_v_sign=-1.0))
+    t = feed_radar(eng, T0, T0 + 4, lambda t: 25.0 - 3.0 * (t - T0), +3.0)  # radar counts the other way
+    s = eng.state(t)
+    assert s.v_radial_mps == pytest.approx(-3.0, abs=0.3)
+    assert s.approaching is True
+
+
+def test_radar_default_and_min_sigma() -> None:
+    eng = FusionEngine()
+    eng.on_message(radar(T0, 18.0, None, sigma=None), T0)
+    assert eng.state(T0).range_sigma_m == pytest.approx(2.5)
+    assert eng.state(T0).radar_range_sigma_m == pytest.approx(2.5)
+    eng2 = FusionEngine()
+    eng2.on_message(radar(T0, 18.0, None, sigma=0.2), T0)
+    assert eng2.state(T0).range_sigma_m == pytest.approx(1.0)
+
+
+# ---------------------------------------------------------------------------------------------------- verdicts
+def test_rsa_only_passive_within_two_sigma() -> None:
+    true_r = 120.0
+    for seed in range(5):
+        rng = np.random.default_rng(seed)
+        eng = FusionEngine()
+        # real P0 is 4 dB below the model, plus a constant shadowing of -2..+2 dB: correlated errors
+        t = feed_rsa(eng, T0, T0 + 30, lambda _: true_r, rng, p0_error_db=-4.0 + (seed - 2))
+        s = eng.state(t)
+        assert s.verdict == "passive" and s.sources == ("rsa",) and s.detected
+        assert s.status == "tracking"
+        assert abs(s.range_m - true_r) < 2.0 * s.range_sigma_m
+        assert s.f_center_hz == F_5G8 and s.bw_hz == 1e7 and s.p_dbm is not None
+        assert s.passive_range_m is not None and s.passive_range_sigma_m is not None
+        assert s.radar_range_m is None
+        assert s.p0_updates == 0 and s.p0_offset_db == 0.0
+
+
+def test_radar_only() -> None:
+    eng = FusionEngine()
+    t = _radar_track(eng)
+    s = eng.state(t)
+    assert s.verdict == "radar_only" and s.sources == ("radar",)
+    assert s.status == "tracking"
+    assert s.radar_range_m is not None and s.passive_range_m is None and s.f_center_hz is None
+
+
+def test_single_radar_detection_is_not_presence() -> None:
+    eng = FusionEngine()
+    eng.on_message(radar(T0, 20.0, None), T0)
+    assert eng.state(T0).verdict == "none"
+    eng.on_message(radar(T0 + 0.9, 20.0, None), T0 + 0.9)
+    assert eng.state(T0 + 0.9).verdict == "radar_only"
+    eng2 = FusionEngine()
+    eng2.on_message(radar(T0, 20.0, None), T0)
+    eng2.on_message(radar(T0 + 1.2, 20.0, None), T0 + 1.2)  # two detections, but not within 1 s
+    assert eng2.state(T0 + 1.2).verdict == "none"
+
+
+def test_confirmed_with_both_sources(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    true_r = lambda t: 22.0 - 1.0 * (t - T0)
+    t = T0
+    while t < T0 + 8:
+        eng.on_message(rsa(t, MODEL.power_at(true_r(t)) - 4.0 + rng.normal(0, 2.0)), t)
+        for k in range(3):
+            tr = t + 0.1 + 0.15 * k
+            eng.on_message(radar(tr, true_r(tr) + rng.normal(0, 2.5), -1.0 + rng.normal(0, 0.3)), tr)
+        t += 0.5
+    s = eng.state(t)
+    assert s.verdict == "confirmed" and set(s.sources) == {"rsa", "radar"}
+    assert s.range_sigma_m < 3.0
+    assert abs(s.range_m - true_r(t)) < 3.0
+    assert s.radar_range_m is not None and s.radar_range_sigma_m == 2.5
+
+
+# ---------------------------------------------------------------------------------------------------- P0 (rule 5)
+def test_p0_recalibration_with_radar_then_passive_alone() -> None:
+    rng = np.random.default_rng(1)
+    eng = FusionEngine()
+    true_r = 15.0
+    t = T0
+    while t < T0 + 30:
+        eng.on_message(rsa(t, MODEL.power_at(true_r) - 4.0 + rng.normal(0, 2.0)), t)
+        for k in range(3):
+            tr = t + 0.1 + 0.15 * k
+            eng.on_message(radar(tr, true_r + rng.normal(0, 2.5), 0.0 + rng.normal(0, 0.3)), tr)
+        t += 0.5
+    s = eng.state(t)
+    assert s.p0_updates >= 20
+    assert s.p0_offset_db == pytest.approx(-4.0, abs=1.5)
+    assert s.p0_offset_sigma_db < 1.5
+    # passive range with the recalibrated model is close to the truth
+    assert s.passive_range_m == pytest.approx(true_r, rel=0.3)
+    # radar goes away (drone hovering): passive alone, with the learned offset
+    t_mid = feed_rsa(eng, t, t + 2, lambda _: true_r, rng, p0_error_db=-4.0)
+    s_mid = eng.state(t_mid)  # the bucket closing within 1 s of the last radar update may still recalibrate
+    t2 = feed_rsa(eng, t_mid, t_mid + 20, lambda _: true_r, rng, p0_error_db=-4.0)
+    s2 = eng.state(t2)
+    assert s2.verdict == "passive" and s2.status == "tracking"
+    assert (s2.p0_offset_db, s2.p0_updates) == (s_mid.p0_offset_db, s_mid.p0_updates)  # no radar, no recal
+    assert abs(s2.range_m - true_r) < 2.0 * s2.range_sigma_m
+    # rule 9: floor at half a passive measurement's sigma
+    c = LogDistanceModel(MODEL.p0_dbm + s2.p0_offset_db, sigma_db=math.sqrt(2.5**2 + s2.p0_offset_sigma_db**2))
+    floor = 0.5 * s2.range_m * math.log(10) / 20.0 * c.sigma_db
+    assert s2.range_sigma_m >= floor - 1e-9
+    # sigma is lower than before recalibration (the point of the demo)
+    assert c.sigma_db < 3.0
+
+
+def test_p0_not_recalibrated_with_old_or_near_radar() -> None:
+    rng = np.random.default_rng(2)
+    eng = FusionEngine()
+    # radar at 2 m: below p0_min_range_m
+    t = T0
+    while t < T0 + 5:
+        eng.on_message(rsa(t, MODEL.power_at(2.0) + rng.normal(0, 1.0)), t)
+        eng.on_message(radar(t + 0.1, 2.0, None), t + 0.1)
+        eng.on_message(radar(t + 0.3, 2.0, None), t + 0.3)
+        t += 0.5
+    assert eng.state(t).p0_updates == 0
+
+
+def test_p0_offset_survives_track_drop_and_reset(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    t = T0
+    while t < T0 + 10:
+        eng.on_message(rsa(t, MODEL.power_at(15.0) - 4.0 + rng.normal(0, 2.0)), t)
+        eng.on_message(radar(t + 0.1, 15.0, None), t + 0.1)
+        eng.on_message(radar(t + 0.3, 15.0, None), t + 0.3)
+        t += 0.5
+    s = eng.state(t)
+    assert s.p0_updates > 0
+    eng.reset()
+    assert eng.state(t).status == "no_drone"
+    assert eng.state(t).p0_offset_db == s.p0_offset_db
+    t2 = t + 30.0
+    eng.on_message(rsa(t2, -70.0), t2)
+    s2 = eng.state(t2)
+    assert s2.p0_offset_db == s.p0_offset_db and s2.p0_updates == s.p0_updates
+
+
+def test_set_models_hot_reload() -> None:
+    eng = FusionEngine()
+    eng.on_message(rsa(T0, -70.0), T0)
+    eng.on_message(rsa(T0 + 0.5, -70.0), T0 + 0.5)
+    eng.on_message(rsa(T0 + 1.0, -70.0), T0 + 1.0)
+    r_default = eng.state(T0 + 1.0).passive_range_m
+    eng.set_models({"5g8": LogDistanceModel(p0_dbm=-38.0, n=2.0, sigma_db=4.0)})
+    r_cal = eng.state(T0 + 1.0).passive_range_m
+    assert r_cal == pytest.approx(r_default * 10 ** (-6.0 / 20.0), rel=1e-6)
+    assert eng.state(T0 + 1.0).p0_offset_sigma_db == 4.0
+
+
+# ---------------------------------------------------------------------------------------------------- rule 4
+def test_passive_bucket_mean_in_db() -> None:
+    eng = FusionEngine()
+    eng.on_message(rsa(T0, -60.0), T0)
+    eng.on_message(rsa(T0 + 0.5, -70.0), T0 + 0.5)
+    assert eng.state(T0 + 0.5).range_m is None  # bucket not closed yet
+    assert eng.state(T0 + 0.5).verdict == "passive"
+    eng.on_message(rsa(T0 + 1.0, -80.0), T0 + 1.0)  # closes [T0, T0+1)
+    expected, _ = eng._corrected("5g8").range_from_power(-65.0)
+    s = eng.state(T0 + 1.0)
+    assert s.range_m == pytest.approx(expected)
+    assert s.passive_range_m == pytest.approx(eng._corrected("5g8").range_from_power(-80.0)[0])
+
+
+def test_passive_range_recomputed_message_range_only_without_power() -> None:
+    eng = FusionEngine()
+    for k in range(3):  # message range_m is ignored when p_dbm is present
+        eng.on_message(rsa(T0 + 0.5 * k, -70.0, range_m=5.0), T0 + 0.5 * k)
+    assert eng.state(T0 + 1.0).range_m == pytest.approx(eng._corrected("5g8").range_from_power(-70.0)[0])
+    eng2 = FusionEngine()
+    for k in range(3):  # no power: the message range is used
+        eng2.on_message(rsa(T0 + 0.5 * k, None, range_m=50.0), T0 + 0.5 * k)
+    assert eng2.state(T0 + 1.0).range_m == pytest.approx(50.0)
+    eng3 = FusionEngine()
+    for k in range(3):  # neither power nor range nor band: presence only
+        eng3.on_message(rsa(T0 + 0.5 * k, None, f_hz=None), T0 + 0.5 * k)
+    s3 = eng3.state(T0 + 1.0)
+    assert s3.verdict == "passive" and s3.range_m is None
+
+
+# ---------------------------------------------------------------------------------------------------- rule 7
+def test_five_rejections_reinitialise_track() -> None:
+    eng = FusionEngine()
+    t = feed_radar(eng, T0, T0 + 3, lambda t: 20.0, None)
+    for k in range(4):
+        tr = t + 0.2 * k
+        eng.on_message(radar(tr, 120.0, None), tr)
+        assert eng.state(tr).range_m == pytest.approx(20.0, abs=1.0)  # rejected
+    tr = t + 0.8
+    eng.on_message(radar(tr, 120.0, None), tr)
+    s = eng.state(tr)
+    assert s.range_m == pytest.approx(120.0)
+    assert s.range_sigma_m == pytest.approx(2.5)
+    assert s.v_radial_mps == 0.0
+
+
+def test_rejections_spread_over_more_than_3s_do_not_reinitialise() -> None:
+    eng = FusionEngine()
+    t = T0
+    for k in range(30):  # radar keeps the track at 20 m; an outlier every 0.8 s
+        eng.on_message(radar(t, 20.0, None), t)
+        if k % 4 == 3:
+            eng.on_message(radar(t + 0.01, 120.0, None), t + 0.01)
+        t += 0.2
+    assert eng.state(t).range_m == pytest.approx(20.0, abs=1.0)
+
+
+# ---------------------------------------------------------------------------------------------------- rule 8
+def test_silence_coasting_then_no_drone(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    t = T0
+    while t < T0 + 5:
+        eng.on_message(rsa(t, MODEL.power_at(20.0) + rng.normal(0, 2.0)), t)
+        eng.on_message(radar(t + 0.1, 20.0, None), t + 0.1)
+        eng.on_message(radar(t + 0.3, 20.0, None), t + 0.3)
+        t += 0.5
+    last = t - 0.5 + 0.3
+    assert eng.state(last + 2.9).status == "tracking"
+    s = eng.state(last + 3.1)
+    assert s.status == "coasting" and s.range_m is not None
+    assert eng.state(last + 8.1).status == "no_drone"
+    assert eng.state(last + 8.1).range_m is None
+    assert eng.state(last + 8.1).verdict == "none"
+
+
+def test_coasting_while_seen_without_range_then_drop() -> None:
+    eng = FusionEngine()
+    t = feed_radar(eng, T0, T0 + 2, lambda t: 20.0, -0.0)
+    last_range = t - 0.2
+    # the radar keeps seeing (Doppler only) but no range measurement comes any more
+    while t < last_range + 9.0:
+        eng.on_message(radar(t, None, -0.1, sigma=None), t)
+        t += 0.2
+        if t - last_range < 2.9:
+            assert eng.state(t).status == "tracking"
+        elif 3.1 < t - last_range < 7.9:
+            st = eng.state(t)
+            assert st.status == "coasting" and st.verdict == "radar_only"
+        elif t - last_range > 8.1:
+            assert eng.state(t).status == "no_drone"
+    assert eng.state(t).verdict == "radar_only"
+
+
+def test_track_dropped_when_no_source_sees_for_coast_s(rng: np.random.Generator) -> None:
+    eng = FusionEngine()
+    t = feed_rsa(eng, T0, T0 + 5, lambda t: 100.0, rng)
+    # rsa now says "no detection" (heartbeat continues)
+    end = t
+    while t < end + 4.0:
+        eng.on_message(rsa(t, None, detected=False), t)
+        t += 0.5
+        if t - end < 2.9:
+            assert eng.state(t).status != "no_drone"
+    assert eng.state(t).status == "no_drone"
+    # a new detection gives birth to a new track
+    eng.on_message(rsa(t, -70.0), t)
+    eng.on_message(rsa(t + 1.0, -70.0), t + 1.0)
+    assert eng.state(t + 1.0).status == "tracking"
+
+
+# ---------------------------------------------------------------------------------------------------- rule 10
+@pytest.mark.parametrize(("v", "expected"), [(-3.0, True), (0.0, None), (3.0, False)])
+def test_approaching_flags(v: float, expected: bool | None) -> None:
+    rng = np.random.default_rng(4)
+    eng = FusionEngine()
+    r0 = 40.0
+    t = T0
+    while t < T0 + 5:
+        eng.on_message(radar(t, r0 + v * (t - T0) + rng.normal(0, 1.0), v + rng.normal(0, 0.3)), t)
+        t += 0.2
+    s = eng.state(t)
+    assert s.approaching is expected
+    if expected is True:
+        assert s.eta_s == pytest.approx(s.range_m / -s.v_radial_mps)
+        assert 0 < s.eta_s < 999
+    else:
+        assert s.eta_s is None
+
+
+def test_eta_capped() -> None:
+    eng = FusionEngine()
+    t = T0
+    while t < T0 + 5:
+        eng.on_message(radar(t, 4000.0 - 2.0 * (t - T0), -2.0, sigma=1.0), t)
+        t += 0.2
+    s = eng.state(t)
+    assert s.approaching is True and s.eta_s == 999.0
+
+
+# ---------------------------------------------------------------------------------------------------- rule 11
+def test_health() -> None:
+    eng = FusionEngine()
+    for k in range(20):  # rsa at 2 Hz, clock 0.8 s ahead
+        ta = T0 + 0.5 * k
+        eng.on_message(rsa(ta, -70.0, t_msg=ta + 0.8), ta)
+    for k in range(5):  # radar without t
+        ta = T0 + 9.0 + 0.1 * k
+        eng.on_message(RadarMsg(t=None, detected=False), ta)
+    eng.on_error("rsa")
+    eng.on_error("rsa")
+    h = eng.state(T0 + 9.6).health
+    assert h["rsa"].age_s == pytest.approx(0.1)
+    assert h["rsa"].rate_hz == pytest.approx(2.0)
+    assert h["rsa"].clock_skew_s == pytest.approx(0.8)
+    assert h["rsa"].errors == 2
+    assert h["radar"].clock_skew_s is None and h["radar"].errors == 0
+    assert h["radar"].rate_hz == pytest.approx(1.0)
+    assert h["radar"].age_s == pytest.approx(0.2)
+    assert "unknown" not in h
+    h2 = eng.state(T0 + 30.0).health
+    assert h2["rsa"].rate_hz == 0.0 and h2["rsa"].age_s == pytest.approx(20.5)
+
+
+def test_messages_out_of_order_do_not_crash() -> None:
+    eng = FusionEngine()
+    eng.on_message(radar(T0 + 1.0, 20.0, -1.0), T0 + 1.0)
+    eng.on_message(radar(T0 + 0.5, 21.0, -1.0), T0 + 0.5)
+    eng.on_message(rsa(T0 + 0.2, -70.0), T0 + 0.2)
+    eng.on_message(rsa(T0 + 2.0, -70.0), T0 + 2.0)
+    s = eng.state(T0 + 2.0)
+    assert isinstance(s, FusionState) and s.range_m is not None and math.isfinite(s.range_m)
