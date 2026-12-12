@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -331,3 +336,50 @@ def test_no_realtime_never_sleeps(monkeypatch):
     monkeypatch.setattr(detect.time, "sleep", lambda _s: pytest.fail("slept"))
     rc, msgs, _, _ = _run("--baseline", "2", "--max-seconds", "2")
     assert rc == 0 and len(msgs) == 5
+
+
+# --------------------------------------------------------------------------- review #1: SIGTERM/SIGHUP
+
+
+def _detect_cmd() -> list[str]:
+    script = Path(sys.executable).parent / "pf-detect"
+    return [str(script)] if script.exists() else [sys.executable, "-m", "pf.cli.detect"]
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
+def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
+    record = tmp_path / "spectra.npz"
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+    proc = subprocess.Popen(
+        [*_detect_cmd(), "--source", "sim", "--baseline", "2", "--record", str(record),
+         "--port", str(free_udp_port), "--telemetry-port", str(free_udp_port),
+         "--cal", str(tmp_path / "none.json")],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env,
+    )  # fmt: skip
+    try:
+        assert proc.stderr is not None
+        seen: list[str] = []
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            line = proc.stderr.readline()
+            if not line:
+                break
+            seen.append(line)
+            if "Enregistrement des spectres" in line:
+                break
+        assert any("Enregistrement des spectres" in s for s in seen), "".join(seen)
+        time.sleep(1.0)  # a few realtime frames
+        assert not record.exists()  # nothing flushed yet (60 s flush period)
+        proc.send_signal(sig)
+        rc = proc.wait(timeout=10)
+        rest = proc.stderr.read()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        if proc.stderr is not None:
+            proc.stderr.close()
+    assert rc == 0, rest
+    assert "Spectres enregistrés" in rest
+    with np.load(record) as z:
+        assert z["power_dbm"].shape[0] >= 2

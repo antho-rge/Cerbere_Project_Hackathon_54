@@ -638,7 +638,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.baseline <= 0 and args.ref is None:
         print("ÉCHEC : --baseline doit être > 0 (ou donner --ref)", file=sys.stderr)
         return 2
-    return run(args)
+    from pf.cli.sim import install_stop_handlers
+
+    install_stop_handlers()
+    try:
+        return run(args)
+    except KeyboardInterrupt:  # second signal during clean-up
+        return 0
 
 
 if __name__ == "__main__":

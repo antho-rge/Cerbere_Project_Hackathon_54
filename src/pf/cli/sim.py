@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import signal
 import sys
+import threading
 import time
 from collections.abc import Callable
 
@@ -35,6 +37,27 @@ def build_parser() -> argparse.ArgumentParser:
         help="origine Unix du scénario (défaut : maintenant) ; sert à synchroniser plusieurs pf-sim",
     )
     return p
+
+
+STOP_SIGNALS = tuple(getattr(signal, n) for n in ("SIGTERM", "SIGHUP") if hasattr(signal, n))
+
+
+def install_stop_handlers() -> None:
+    """Turn SIGTERM/SIGHUP into KeyboardInterrupt so every `finally:` runs (sources, recorder).
+
+    Further stop signals are ignored afterwards so they cannot interrupt the clean-up itself
+    (the scripts send SIGKILL after 5 s if the process is really stuck).
+    """
+
+    def _handler(signum: int, _frame: object) -> None:
+        for s in STOP_SIGNALS:
+            signal.signal(s, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    if threading.current_thread() is not threading.main_thread():
+        return  # signal.signal() only works in the main thread (main() called from a test thread)
+    for s in STOP_SIGNALS:
+        signal.signal(s, _handler)
 
 
 def truth_to_dict(truth: Truth, t: float) -> dict:
@@ -115,6 +138,7 @@ def run(
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    install_stop_handlers()
     return run(args)
 
 

@@ -31,12 +31,31 @@ fi
 BIN="$ROOT/.venv/bin"
 
 PIDS=()
+# SIGTERM to every child, wait at most STOP_WAIT_S, then SIGKILL the survivors.
+STOP_WAIT_S=5
+stop_children() {
+    local pid alive deadline
+    for pid in "${PIDS[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done
+    deadline=$((SECONDS + STOP_WAIT_S))
+    while ((SECONDS < deadline)); do
+        alive=0
+        for pid in "${PIDS[@]}"; do kill -0 "$pid" 2>/dev/null && alive=1; done
+        ((alive)) || break
+        sleep 0.1
+    done
+    for pid in "${PIDS[@]}"; do
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "PID $pid ne répond pas : kill -9" >&2
+            kill -KILL "$pid" 2>/dev/null || true
+        fi
+    done
+    for pid in "${PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
+}
 cleanup() {
     trap - INT TERM EXIT
     echo
     echo "Arrêt de la démo…"
-    for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
-    for pid in "${PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
+    stop_children
     exit 0
 }
 trap cleanup INT TERM EXIT

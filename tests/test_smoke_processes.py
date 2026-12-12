@@ -13,6 +13,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+import pytest
+
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 FIXED_PORTS = {5005, 5006, 8000}
 
@@ -113,3 +115,40 @@ def test_fusion_and_sim_processes_detect_and_stop_cleanly(tmp_path):
                 if stream is not None:
                     stream.close()
     assert all(p.poll() is not None for p in procs)
+
+
+# --------------------------------------------------------------------------- scripts (review #1, #14)
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+
+
+def _bash(snippet: str, timeout: float = 20) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", "-c", snippet], check=False, capture_output=True, text=True, timeout=timeout)
+
+
+def _extract(script: str, func: str) -> str:
+    """Source of one shell function of `script` (from `name() {` to the closing `}` line)."""
+    lines = (SCRIPTS_DIR / script).read_text().splitlines()
+    start = lines.index(f"{func}() {{")
+    end = lines.index("}", start)
+    return "\n".join(lines[start : end + 1])
+
+
+@pytest.mark.parametrize("script", ["demo_sim.sh", "run_live.sh"])
+def test_stop_children_kills_survivors_after_wait(script):
+    """A child that ignores SIGTERM is SIGKILLed after STOP_WAIT_S; a polite one exits on TERM."""
+    snippet = _extract(script, "stop_children") + """
+STOP_WAIT_S=1
+bash -c 'trap "" TERM; while true; do sleep 0.05; done' & STUCK=$!
+sleep 30 & POLITE=$!
+PIDS=("$STUCK" "$POLITE")
+sleep 0.3
+start=$SECONDS
+stop_children
+if kill -0 "$STUCK" 2>/dev/null || kill -0 "$POLITE" 2>/dev/null; then echo ALIVE; exit 1; fi
+echo "took $((SECONDS - start))"
+"""
+    r = _bash(snippet)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "kill -9" in r.stderr
+    assert int(r.stdout.split()[-1]) <= 2
