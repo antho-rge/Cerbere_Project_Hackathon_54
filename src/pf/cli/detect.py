@@ -297,6 +297,7 @@ class Pipeline:
             except (OSError, ValueError, KeyError) as exc:
                 raise SourceError(f"référence illisible {args.ref} : {exc}") from exc
             self.log(f"Référence chargée : {args.ref} (apprentissage sauté)")
+            self._check_ref_bands(reference, tuple(args.bands))
         self.detector = Detector(cfg, reference)
         self.loaded_ref = reference is not None
         self.backend = args.source
@@ -324,6 +325,40 @@ class Pipeline:
 
             self.recorder = FrameRecorder(self.args.record, meta={"backend": backend, **self.source_meta})
             self.log(f"Enregistrement des spectres : {self.args.record}")
+
+    def _check_ref_bands(self, ref: Reference, bands: Bands) -> None:
+        """Warn when the loaded reference and --bands do not cover the same bands (review-final #2).
+
+        Reference bins outside --bands get no data (never hot); parts of --bands outside the
+        reference grid are not watched at all (the detector works on the reference grid).
+        """
+        f = np.asarray(ref.freqs_hz, dtype=np.float64)
+        bin_hz = float(ref.bin_hz)
+        if f.size == 0 or bin_hz <= 0:
+            return
+        inside = np.zeros(f.shape, dtype=bool)
+        for lo, hi in bands:
+            inside |= (f >= lo) & (f < hi)
+        extra = [
+            f"{_fr((f[a] - bin_hz / 2) / 1e6, 0)}–{_fr((f[b - 1] + bin_hz / 2) / 1e6, 0)} MHz"
+            for a, b in _segments(f, bin_hz)
+            if not inside[a:b].any()
+        ]
+        if extra:
+            self.log(
+                f"Attention : la référence couvre aussi {', '.join(extra)}, hors de --bands : "
+                "bandes ignorées (pas de données)"
+            )
+        missing = [
+            f"{_fr(lo / 1e6, 0)}–{_fr(hi / 1e6, 0)} MHz"
+            for lo, hi in bands
+            if np.count_nonzero((f >= lo) & (f < hi)) * bin_hz < 0.9 * (hi - lo)
+        ]
+        if missing:
+            self.log(
+                f"Attention : --bands {', '.join(missing)} absent(es) de la référence : NON SURVEILLÉ ; "
+                "reprendre la référence sur ces bandes (sans --ref, ou run_live.sh --new-ref)"
+            )
 
     def _check_ref_meta(self, ref_meta: dict) -> None:
         rb = ref_meta.get("backend")

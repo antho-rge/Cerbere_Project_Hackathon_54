@@ -171,6 +171,7 @@ class Detector:
         if reference is not None:
             self._arm(np.asarray(reference.levels_db, dtype=np.float64))
         self._warned_grid = False
+        self._outside_cache: tuple[tuple, np.ndarray] | None = None
 
         self._window: deque[tuple[float, np.ndarray]] = deque()
         self._t_start: float | None = None  # first frame time (start of learning)
@@ -241,7 +242,31 @@ class Detector:
                 stacklevel=3,
             )
             self._warned_grid = True
-        return np.interp(self._freqs, freqs, power)
+        out = np.interp(self._freqs, freqs, power, left=np.nan, right=np.nan)
+        out[self._outside_mask(freqs, float(frame.bin_hz))] = np.nan
+        return out
+
+    def _outside_mask(self, freqs: np.ndarray, bin_hz: float) -> np.ndarray:
+        """Working-grid bins that the frame grid does not cover (review-final #2).
+
+        A bin farther than 1.5 frame bins from every frame bin is outside the frame's bands, or
+        in a hole between two of them: interpolating there would copy (or smear across the hole)
+        the power of the nearest band edge, e.g. a reference on 2 bands with ``--bands`` on one
+        made a permanent 80 MHz phantom at 2.4 GHz. Such bins are missing samples (NaN).
+        Cached on the frame grid (a source keeps its grid, SPEC §7.3).
+        """
+        key = (freqs.size, float(freqs[0]), float(freqs[-1]), bin_hz)
+        cached = self._outside_cache
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        ref = self._freqs
+        j = np.clip(np.searchsorted(freqs, ref), 1, max(1, freqs.size - 1))
+        lo = freqs[np.maximum(j - 1, 0)]
+        hi = freqs[np.minimum(j, freqs.size - 1)]
+        dist = np.minimum(np.abs(ref - lo), np.abs(ref - hi))
+        mask = dist > _JUMP_FACTOR * max(bin_hz, self._bin_hz)
+        self._outside_cache = (key, mask)
+        return mask
 
     # ------------------------------------------------------------------ push
 

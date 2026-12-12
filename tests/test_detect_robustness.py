@@ -1,0 +1,100 @@
+"""Robustness fixes of the final adversarial review (lot G2: detector, pf-detect, RSA backend).
+
+Each test reproduces one finding of `review-final.md` (number in the test name or docstring).
+"""
+
+from __future__ import annotations
+
+import warnings
+
+import numpy as np
+from test_detector import NOISE_DBM, T0, FrameGen, make_grid  # tests/ is on sys.path (rootdir conftest)
+from test_detector import Emitter as Src
+
+from pf.cli.detect import build_parser, run
+from pf.contract import RsaMsg
+from pf.detect.detector import Detector, DetectorConfig, Reference
+
+# ------------------------------------------------------------------ #2 reference on another grid
+
+
+def _two_band_reference(seed: int = 0) -> Reference:
+    det = Detector(DetectorConfig(baseline_s=5.0))
+    FrameGen(seed=seed).run(det, 5.6)
+    assert det.state == "armed" and det.reference is not None
+    return det.reference
+
+
+def test_02_reference_with_more_bands_than_frames_gives_no_phantom():
+    """Reference on 2 bands, frames on 5725:5885 only, with a noise floor 8 dB higher there
+    (RSA306B at 5.8 GHz): the 2.4 GHz bins must not be filled with the edge value of the frame."""
+    ref = _two_band_reference()
+    full = make_grid()
+    only_58 = full[full >= 5.7e9]
+    det = Detector(DetectorConfig(), ref)
+    gen = FrameGen(seed=1, freqs=only_58, t_start=6.0)
+    gen.wifi = False
+    out = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # the single "grid differs" warning
+        while gen.k / 8.0 < 10.0:
+            fr = gen.next()
+            fr = type(fr)(fr.t, fr.freqs_hz, fr.power_dbm + np.float32(8.0), fr.bin_hz, fr.rbw_hz, True)
+            d = det.push(fr)
+            if d is not None:
+                out.append(d)
+    assert len(out) >= 15
+    # 5.8 GHz is 8 dB above its own reference: real excess there; but 2.4 GHz must stay silent.
+    for d in out:
+        if d.f_center_hz is not None:
+            assert d.f_center_hz > 5.7e9, d
+    assert not any(e.f_center_hz < 3e9 for e in det.last_emitters)
+    freqs, cont = det.last_stats()
+    assert np.all(np.isnan(cont[freqs < 3e9]))  # no data there: no statistic
+    assert np.all(np.isfinite(cont[freqs > 5.7e9]))
+
+
+def test_02_reference_bins_in_a_hole_of_the_frame_grid_are_missing():
+    """Frames on both bands but with a hole (5765-5805 MHz missing): bins of the reference that
+    fall in the hole are not interpolated linearly across it."""
+    ref = _two_band_reference(seed=2)
+    full = make_grid()
+    holed = full[(full < 5.765e9) | (full >= 5.805e9)]
+    drone = {"f_center_hz": 5.760e9, "bw_hz": 10e6, "bin_dbm": NOISE_DBM + 20.0}
+    det = Detector(DetectorConfig(band_lock=False), ref)
+    gen = FrameGen(seed=3, freqs=holed, t_start=6.0, emitters=[Src(**drone)])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        dets = gen.run(det, 10.0)
+    freqs, cont = det.last_stats()
+    hole = (freqs > 5.766e9) & (freqs < 5.804e9)
+    assert np.all(np.isnan(cont[hole]))
+    late = [d for d in dets if d.t - T0 > 8.0]
+    assert late and all(d.detected for d in late)
+    # The emitter's edge sample is not smeared over the 40 MHz hole.
+    assert all(d.bw_hz < 12e6 and abs(d.f_center_hz - 5.760e9) < 1e6 for d in late)
+
+
+def test_02_pf_detect_warns_when_reference_and_bands_differ(tmp_path):
+    ref_path = tmp_path / "reference.npz"
+    _two_band_reference().save(ref_path)
+    common = ["--source", "sim", "--scenario", "none", "--no-realtime", "--t0", str(T0),
+              "--max-seconds", "4", "--cal", str(tmp_path / "cal.json"), "--ref", str(ref_path)]  # fmt: skip
+    logs: list[str] = []
+    msgs: list[RsaMsg] = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        assert run(build_parser().parse_args([*common, "--bands", "5725:5885"]), msgs, None, log=logs.append) == 0
+    assert any("hors de --bands" in s and "2400–2480 MHz" in s for s in logs), logs
+    assert msgs and not any(m.detected for m in msgs)
+    # Reference on 5.8 GHz only, --bands on both: 2.4 GHz is not watched, say it loudly.
+    det = Detector(DetectorConfig(baseline_s=3.0))
+    full = make_grid()
+    FrameGen(seed=5, freqs=full[full > 5.7e9]).run(det, 3.6)
+    det.reference.save(ref_path)
+    logs.clear()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        assert run(build_parser().parse_args([*common, "--max-seconds", "1"]), [], None, log=logs.append) == 0
+    assert any("NON SURVEILLÉ" in s and "2400–2480 MHz" in s for s in logs), logs
+    assert not any("hors de --bands" in s for s in logs)
