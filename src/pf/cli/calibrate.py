@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 import urllib.error
@@ -117,6 +118,7 @@ def cmd_show(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def cmd_add(args: argparse.Namespace, out: TextIO) -> int:
+    _check_distances(args.ground, args.alt)
     if args.seconds < 0:
         raise CliError("--seconds doit être positif")
     rng = calibration.slant_range(args.ground, args.alt)
@@ -179,9 +181,13 @@ def read_log(path: Path) -> list[tuple[float, RsaMsg]]:
 def parse_time(text: str, ref_t: float | None) -> float:
     """Unix time, or HH:MM[:SS] local time on the day of ref_t (the log's first message)."""
     try:
-        return float(text)
+        val = float(text)
     except ValueError:
         pass
+    else:
+        if not math.isfinite(val):
+            raise CliError(f"heure invalide : {text!r} (attendu : heure Unix ou HH:MM:SS)")
+        return val
     for fmt in ("%H:%M:%S", "%H:%M"):
         try:
             hms = datetime.strptime(text, fmt)
@@ -192,7 +198,17 @@ def parse_time(text: str, ref_t: float | None) -> float:
     raise CliError(f"heure invalide : {text!r} (attendu : heure Unix ou HH:MM:SS)")
 
 
+def _check_distances(ground: float, alt: float) -> None:
+    """Same rule as the HTTP API (422): finite, non-negative, and not both zero."""
+    for name, v in (("--ground", ground), ("--alt", alt)):
+        if not math.isfinite(v) or v < 0:
+            raise CliError(f"distance invalide : {name} {v} (il faut un nombre de mètres ≥ 0)")
+    if ground == 0 and alt == 0:
+        raise CliError("distance nulle : --ground et --alt valent 0")
+
+
 def cmd_fit_log(args: argparse.Namespace, out: TextIO) -> int:
+    _check_distances(args.ground, args.alt)
     msgs = read_log(args.log)
     ref = msgs[0][0] if msgs else None
     t0, t1 = parse_time(args.t_from, ref), parse_time(args.t_to, ref)
