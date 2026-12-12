@@ -285,3 +285,9 @@ main { position: relative; }
   font-weight: 600;
   color: var(--muted);
 }
+
+/* ------------------------------------------------- other emitters (B6) */
+.spec-emitters { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.spec-emitters-title { font-weight: 700; }
+.spec-emitters ul { margin: 0; padding-left: 18px; max-height: 6.5em; overflow-y: auto; }
+.spec-emitters li.stale { opacity: 0.55; }

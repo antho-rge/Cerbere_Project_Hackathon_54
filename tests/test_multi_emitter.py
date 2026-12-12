@@ -143,3 +143,18 @@ def test_close_emitters_stay_separate_and_primary_follows_the_contract(band_lock
     assert abs(dets[-1].f_center_hz - reported) < 1e6
     assert ems[0].primary and ems[0].f_center_hz == dets[-1].f_center_hz
     assert abs(ems[1].f_center_hz - other) < 1e6 and not ems[1].primary
+
+
+def test_dashboard_lists_other_emitters_under_the_spectrum():
+    from pf.ui.server import STATIC_DIR
+
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
+    body = js[js.index("function drawEmitters") :]
+    body = body[: body.index("\n  }\n")]
+    assert 'get(spec, "emitters")' in body and '!get(e, "primary")' in body
+    assert "Autres émetteurs" in body and ".slice(0, 8)" in body
+    assert "innerHTML" not in body  # network values only through textContent
+    assert "drawEmitters(spec)" in js[js.index("function drawSpectrum") :]
+    assert '".spectrum-box .spec-foot"' in js
+    assert ".spec-emitters" in css

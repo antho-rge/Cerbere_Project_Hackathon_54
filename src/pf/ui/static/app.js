@@ -434,7 +434,60 @@
     return [Math.min(band[0], band[1]), Math.max(band[0], band[1])];
   }
 
+  // ------------------------------------------- other emitters list (B6) ---
+  // `emitters` (optional key of rsa_spectrum): every emitter followed by pf-detect, the contract
+  // one flagged `primary`. Only the others are listed here, under the spectrum. Built with
+  // textContent only (values come from the network).
+  // Created here (not in index.html): looked up without $() and kept in `emBox`.
+  let emBox = null;
+  function emittersBox() {
+    if (emBox && emBox.isConnected) return emBox;
+    let box = null;
+    const anchor = document.querySelector(".spectrum-box .spec-foot");
+    if (!anchor) return null;
+    box = document.createElement("div");
+    box.id = "spec-emitters";
+    box.className = "spec-emitters hidden";
+    anchor.insertAdjacentElement("afterend", box);
+    emBox = box;
+    return box;
+  }
+
+  function drawEmitters(spec) {
+    const box = emittersBox();
+    if (!box) return;
+    const list = get(spec, "emitters");
+    const others = Array.isArray(list)
+      ? list.filter((e) => e && typeof e === "object" && !get(e, "primary") && isNum(get(e, "f_center_hz"))).slice(0, 8)
+      : [];
+    box.replaceChildren();
+    box.classList.toggle("hidden", others.length === 0);
+    if (!others.length) return;
+    const title = document.createElement("div");
+    title.className = "spec-emitters-title";
+    title.textContent = "Autres émetteurs (" + others.length + ")";
+    box.appendChild(title);
+    const ul = document.createElement("ul");
+    for (const e of others) {
+      const li = document.createElement("li");
+      const kind = get(e, "kind"), age = get(e, "age_s");
+      const parts = [
+        fmtMHz(get(e, "f_center_hz")),
+        "largeur " + fmtMHz(get(e, "bw_hz")),
+        fmt(get(e, "p_dbm"), 1) + " dBm",
+      ];
+      if (isNum(get(e, "excess_db"))) parts.push("+" + fmt(get(e, "excess_db"), 1) + " dB");
+      if (kind) parts.push(KINDS[kind] || String(kind));
+      if (isNum(age)) parts.push("depuis " + fmt(age, 0) + " s");
+      li.textContent = parts.join(" · ") + (get(e, "stale") ? " (perdu)" : "");
+      if (get(e, "stale")) li.className = "stale";
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+  }
+
   function drawSpectrum(spec, linkOk) {
+    try { drawEmitters(spec); } catch (e) { console.error(e); }
     const { ctx, w, h } = prepCanvas($("spectrum"));
     const info = $("spec-info"), bandEl = $("spec-band"), baseEl = $("baseline");
     const arr = specArrays(spec);
