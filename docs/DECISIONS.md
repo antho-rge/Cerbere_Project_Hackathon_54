@@ -1,0 +1,10 @@
+# Décisions prises cette nuit par l'orchestrateur (orch-passive-fusion)
+
+Format : heure — décision — raison.
+
+- 02:18 — Slugs des workers préfixés `pf-` (ex. `pf-l0-socle`) et branches `worktree-pf-<lot>` au lieu de `lot/<ID>-<nom>` (§9.1). — Les noms d'agents Herdr sont globaux et la chaîne radar utilise déjà `l0-socle` ; le script de workers impose `worktree-<slug>`.
+- 02:18 — Effort medium pour tous les lots, high pour L3 (fusion Kalman) et L4 (détecteur DSP). — Consignes de nuit.
+- 02:18 — Vague 1 limitée à 6 workers vivants : L2 L3 L8 (P0) + L4 L5 L6 d'abord, puis L1 et L7 dès qu'une place se libère. — Max 6 workers (consignes de nuit), ordre de priorité du §9.2.
+- 02:18 — Merges en `--ff-only` : quand `main` a avancé et que les fichiers sont disjoints, l'orchestrateur rebase lui-même la branche du worker (`git -C <worktree> rebase main`), relance la suite de tests, puis fast-forward. En cas de conflit réel, le worker rebase lui-même. — Économise les tours des workers, les lots ont des fichiers exclusifs.
+- 02:18 — `pf-sim --t0` ajouté dès L2 (et pas seulement en L12). — Nécessaire à `scripts/demo_sim.sh`, coût nul.
+- 02:25 — Bibliothèques Tektronix 1.0.0014 installées par le superviseur dans `/home/nathan/hackdrone/vendor/tekrsa/` (chargement vérifié, aucun appareil branché). Backend RSA testé sur `FakeRsaDevice` ; le test « la bibliothèque se charge » (sauté seulement si lib ou `rsa_api` absents) doit passer avec `uv sync --extra rsa`.
