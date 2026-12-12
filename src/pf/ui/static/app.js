@@ -426,23 +426,305 @@
     drawSpectrum(get(last, "spectrum"), linkOk);
   }
 
-  // ----------------------------------------------------------- bootstrap ---
-  async function fetchModels() {
+  // ---------------------------------------------------- calibration (B1) ---
+  // Collapsible panel driving /api/calibration*. Same data feeds the footer "Modèles" line.
+  const FIT_LABELS = {
+    default: "modèle par défaut",
+    p0: "P0 seul, n fixé à 2",
+    "p0+n": "P0 et n ajustés",
+    "p0+n(clamped)": "P0 et n ajustés, n borné",
+  };
+  const CAL_SECONDS = 15;
+  const N_OK = [1.8, 3.0];      // §10.6: expected n range
+  const RESIDUAL_WARN_DB = 6;   // a point this far from the fitted model is flagged
+  const cal = {
+    open: false,
+    band: null,                 // selected band key
+    busy: false,                // measurement in flight
+    confirming: false,
+  };
+
+  function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function storeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  function calBands() {
+    const b = get(models, "bands");
+    return b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  }
+
+  function modelPower(m, r) {
+    const p0 = get(m, "p0_dbm"), n = get(m, "n"), d0 = isNum(get(m, "d0_m")) && m.d0_m > 0 ? m.d0_m : 1;
+    if (!isNum(p0) || !isNum(n) || !isNum(r) || r <= 0) return null;
+    return p0 - 10 * n * Math.log10(r / d0);
+  }
+
+  function signed(v, digits) { return isNum(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), digits) : "—"; }
+  function dbm(v) { return isNum(v) ? (v < 0 ? "−" : "") + fmt(Math.abs(v), 1) + " dBm" : "—"; }
+
+  function setCalMsg(text, kind) {
+    const el = $("cal-msg");
+    el.textContent = text || "";
+    el.className = "cal-msg" + (kind ? " " + kind : "");
+  }
+
+  function setCalOpen(open) {
+    cal.open = open;
+    $("cal-panel").classList.toggle("hidden", !open);
+    const t = $("cal-toggle");
+    t.setAttribute("aria-expanded", open ? "true" : "false");
+    t.textContent = open ? "Calibration ▾" : "Calibration ▸";
+    storeSet("pf.calOpen", open ? "1" : "0");
+    if (open) { renderCalibration(); refreshCalibration(); updateSlant(); }
+    else hideConfirm();
+  }
+
+  function readInputs() {
+    const g = parseFloat($("cal-ground").value), a = parseFloat($("cal-alt").value);
+    return { ground: g, alt: a, ok: isNum(g) && isNum(a) && g >= 0 && a >= 0 && (g > 0 || a > 0) };
+  }
+
+  function updateSlant() {
+    const { ground, alt, ok } = readInputs();
+    $("cal-slant").textContent = ok ? fmt(Math.hypot(ground, alt), 1) + " m" : "—";
+    for (const chip of document.querySelectorAll(".cal-presets .chip"))
+      chip.classList.toggle("active", parseFloat(chip.dataset.ground) === ground);
+  }
+
+  function addCell(tr, text, cls) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+    return td;
+  }
+
+  function renderCalibration() {
+    const bands = calBands();
+    const keys = Object.keys(bands);
+    if (!cal.band || !(cal.band in bands)) {
+      // prefer a band that already has points
+      cal.band = keys.find((k) => (get(bands[k], "points") || []).length) || keys[0] || null;
+    }
+
+    const tabs = $("cal-tabs");
+    tabs.textContent = "";
+    for (const k of keys) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", k === cal.band ? "true" : "false");
+      const npts = (get(bands[k], "points") || []).length;
+      btn.textContent = "Bande " + k + " (" + npts + " point" + (npts > 1 ? "s" : "") + ")";
+      btn.addEventListener("click", () => { cal.band = k; hideConfirm(); renderCalibration(); });
+      tabs.appendChild(btn);
+    }
+
+    const entry = cal.band ? bands[cal.band] : null;
+    const m = get(entry, "model");
+    const pts = Array.isArray(get(entry, "points")) ? entry.points : [];
+    const modelEl = $("cal-model"), body = $("cal-points");
+    modelEl.textContent = "";
+    body.textContent = "";
+    if (!entry) {
+      modelEl.textContent = models ? "Aucune bande connue." : "Calibration indisponible (serveur injoignable ou sans API de calibration).";
+    } else {
+      const line1 = document.createElement("div");
+      const big = document.createElement("span");
+      big.className = "big";
+      big.textContent = "P0 " + dbm(get(m, "p0_dbm")) + " · n " + fmt(get(m, "n"), 2) + " · σ " + fmt(get(m, "sigma_db"), 1) + " dB";
+      line1.appendChild(big);
+      const tag = document.createElement("span");
+      const fit = get(m, "fit") || "default";
+      tag.className = "tag" + (get(m, "source") === "calibrated" ? " cal" : "");
+      tag.textContent = FIT_LABELS[fit] || fit;
+      line1.appendChild(tag);
+      modelEl.appendChild(line1);
+
+      const notes = [];
+      const d0 = get(m, "d0_m");
+      if (isNum(d0)) notes.push("P0 = puissance à " + fmt(d0, 0) + " m");
+      // residual of each point against the model in use (the fitted one once calibrated)
+      const res = pts.map((p) => {
+        const e = modelPower(m, get(p, "range_m"));
+        return isNum(e) && isNum(get(p, "p_dbm")) ? p.p_dbm - e : null;
+      });
+      const rv = res.filter(isNum);
+      let warn = null;
+      if (rv.length) {
+        const rms = Math.sqrt(rv.reduce((s, v) => s + v * v, 0) / rv.length);
+        notes.push("résidu quadratique moyen " + fmt(rms, 1) + " dB");
+        if (rv.length >= 2 && rms >= 4) warn = "résidu élevé (attendu sous 4 dB) : un point est peut-être aberrant";
+      }
+      const n = get(m, "n");
+      if (fit.startsWith("p0+n") && isNum(n) && (n < N_OK[0] || n > N_OK[1]))
+        warn = "n hors de la plage attendue (" + fmt(N_OK[0], 1) + " à " + fmt(N_OK[1], 1) + ") : réinitialiser la bande et recommencer";
+      const line2 = document.createElement("div");
+      line2.className = "muted";
+      line2.textContent = notes.join(" · ");
+      modelEl.appendChild(line2);
+      if (warn) {
+        const w = document.createElement("div");
+        w.className = "warn";
+        w.textContent = "⚠ " + warn;
+        modelEl.appendChild(w);
+      }
+
+      if (!pts.length) {
+        const tr = document.createElement("tr");
+        addCell(tr, "Aucun point mesuré pour cette bande.", "empty").colSpan = 6;
+        body.appendChild(tr);
+      }
+      pts.forEach((p, i) => {
+        const tr = document.createElement("tr");
+        const r = res[i];
+        addCell(tr, String(i + 1));
+        addCell(tr, isNum(get(p, "range_m")) ? fmt(p.range_m, 1) + " m" : "—");
+        addCell(tr, dbm(get(p, "p_dbm")));
+        addCell(tr, isNum(get(p, "p_std_db")) ? fmt(p.p_std_db, 1) + " dB" : "—");
+        addCell(tr, isNum(get(p, "n_samples")) ? String(p.n_samples) : "—");
+        addCell(tr, isNum(r) ? signed(r, 1) + " dB" : "—", isNum(r) && Math.abs(r) >= RESIDUAL_WARN_DB ? "warn" : "");
+        const t = get(p, "t");
+        if (isNum(t)) tr.title = "Mesuré le " + new Date(t * 1000).toLocaleString("fr-FR");
+        body.appendChild(tr);
+      });
+    }
+    const rb = $("cal-reset");
+    rb.textContent = cal.band ? "Réinitialiser la bande " + cal.band : "Réinitialiser la bande";
+    rb.disabled = !cal.band || cal.busy;
+  }
+
+  async function refreshCalibration() {
     try {
       const r = await fetch("/api/calibration", { cache: "no-store" });
       models = r.ok ? await r.json() : null;
     } catch (e) {
       models = null;
     }
+    if (cal.open) renderCalibration();
   }
+
+  async function errorText(r) {
+    try { const j = await r.json(); return get(j, "error") || null; } catch (e) { return null; }
+  }
+
+  async function measure(ev) {
+    ev.preventDefault();
+    if (cal.busy) return;
+    const { ground, alt, ok } = readInputs();
+    if (!ok) { setCalMsg("Distance au sol et altitude invalides (positives, au moins une non nulle).", "err"); return; }
+    cal.busy = true;
+    hideConfirm();
+    const btn = $("cal-measure");
+    btn.disabled = true;
+    $("cal-reset").disabled = true;
+    const slant = fmt(Math.hypot(ground, alt), 1);
+    const t0 = performance.now();
+    const tick = () => {
+      const left = Math.ceil(CAL_SECONDS - (performance.now() - t0) / 1000);
+      btn.textContent = left > 0 ? "Mesure… " + left + " s" : "Calcul…";
+    };
+    setCalMsg("Mesure en cours à " + slant + " m (oblique) : garder le drone immobile.", "busy");
+    tick();
+    const timer = setInterval(tick, 250);
+    try {
+      const r = await fetch("/api/calibration/point", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ground_m: ground, alt_m: alt, seconds: CAL_SECONDS }),
+      });
+      if (r.status === 409) {
+        let count = null;
+        try { count = get(await r.json(), "count"); } catch (e) { /* ignore */ }
+        setCalMsg("Pas assez de messages passifs détectés" +
+          (isNum(count) ? " (" + count + " reçu" + (count > 1 ? "s" : "") + ", il en faut au moins 5)" : "") +
+          ". Vérifier que la pastille « Passif » est verte et que le drone émet, puis recommencer.", "err");
+      } else if (!r.ok) {
+        const e = await errorText(r);
+        setCalMsg("Échec de la mesure (" + r.status + ")" + (e ? " : " + e : "") + ".", "err");
+      } else {
+        const j = await r.json();
+        const p = get(j, "point"), m = get(j, "model");
+        if (get(j, "band")) cal.band = j.band;
+        setCalMsg("Point ajouté (bande " + cal.band + ") : " + fmt(get(p, "range_m"), 1) + " m, " + dbm(get(p, "p_dbm")) +
+          " ± " + fmt(get(p, "p_std_db"), 1) + " dB sur " + get(p, "n_samples") + " messages. Nouveau modèle : P0 " +
+          dbm(get(m, "p0_dbm")) + ", n " + fmt(get(m, "n"), 2) + ".", "ok");
+      }
+    } catch (e) {
+      setCalMsg("Serveur injoignable pendant la mesure.", "err");
+    } finally {
+      clearInterval(timer);
+      cal.busy = false;
+      btn.disabled = false;
+      btn.textContent = "Mesurer " + CAL_SECONDS + " s";
+      await refreshCalibration();
+      renderCalibration();
+    }
+  }
+
+  function hideConfirm() {
+    cal.confirming = false;
+    $("cal-confirm").classList.add("hidden");
+  }
+
+  function askReset() {
+    if (!cal.band || cal.busy) return;
+    const n = (get(calBands()[cal.band], "points") || []).length;
+    $("cal-confirm-text").textContent = "Effacer " + (n ? "les " + n + " point" + (n > 1 ? "s" : "") : "la calibration") +
+      " de la bande " + cal.band + " et revenir au modèle par défaut ?";
+    cal.confirming = true;
+    $("cal-confirm").classList.remove("hidden");
+    $("cal-confirm-no").focus();
+  }
+
+  async function doReset() {
+    const band = cal.band;
+    hideConfirm();
+    if (!band || cal.busy) return;
+    try {
+      const r = await fetch("/api/calibration/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ band: band }),
+      });
+      if (r.ok) setCalMsg("Bande " + band + " réinitialisée : modèle par défaut.", "ok");
+      else {
+        const e = await errorText(r);
+        setCalMsg("Réinitialisation refusée (" + r.status + ")" + (e ? " : " + e : "") + ".", "err");
+      }
+    } catch (e) {
+      setCalMsg("Serveur injoignable.", "err");
+    }
+    await refreshCalibration();
+  }
+
+  $("cal-toggle").addEventListener("click", () => setCalOpen(!cal.open));
+  $("cal-close").addEventListener("click", () => setCalOpen(false));
+  $("cal-form").addEventListener("submit", measure);
+  $("cal-ground").addEventListener("input", updateSlant);
+  $("cal-alt").addEventListener("input", updateSlant);
+  for (const chip of document.querySelectorAll(".cal-presets .chip")) {
+    chip.addEventListener("click", () => { $("cal-ground").value = chip.dataset.ground; updateSlant(); });
+  }
+  $("cal-reset").addEventListener("click", askReset);
+  $("cal-confirm-yes").addEventListener("click", doReset);
+  $("cal-confirm-no").addEventListener("click", hideConfirm);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    if (cal.confirming) hideConfirm();
+    else if (cal.open) setCalOpen(false);
+  });
+
+  // ----------------------------------------------------------- bootstrap ---
 
   $("reset").addEventListener("click", () => {
     fetch("/api/track/reset", { method: "POST" }).catch(() => {});
   });
   window.addEventListener("resize", () => { try { render(); } catch (e) { console.error(e); } });
   setInterval(() => { try { render(); } catch (e) { console.error(e); } }, 1000);
-  setInterval(fetchModels, 10000);
-  fetchModels();
+  setInterval(() => { if (!cal.busy) refreshCalibration(); }, 10000);
+  refreshCalibration();
+  if (storeGet("pf.calOpen") === "1") setCalOpen(true);
   connect();
   render();
 })();
