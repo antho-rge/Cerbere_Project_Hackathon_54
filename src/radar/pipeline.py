@@ -19,6 +19,7 @@ from radar.channelizer import Channelizer
 from radar.config import RadarConfig, _CLI_FIELDS, add_common_args, config_from_args
 from radar.doppler import DopplerProcessor
 from radar.messages import UdpSender, detection_to_message
+from radar.tracker import MOfNConfirmer, parse_confirm
 from radar.types import Detection, IQSource
 
 Sink = Callable[[Detection], None]
@@ -119,6 +120,7 @@ _REASONS = {
     "slow_clutter": "fouillis lent",
     "unlocked": "non accroché",
     "clipping": "écrêtage",
+    "unconfirmed": "non confirmé",
 }
 
 
@@ -166,8 +168,10 @@ class ConsoleSink:
 
 # ---- live loop ------------------------------------------------------------------------
 
-def _emit(dets: list[Detection], sinks: list[Sink], recorder) -> None:
+def _emit(dets: list[Detection], sinks: list[Sink], recorder, confirmer: MOfNConfirmer | None = None) -> None:
     for det in dets:
+        if confirmer is not None:
+            det = confirmer(det)
         if recorder is not None:
             recorder.write_detection(det)
         for sink in sinks:
@@ -176,6 +180,7 @@ def _emit(dets: list[Detection], sinks: list[Sink], recorder) -> None:
 
 def _stats(framer: Framer | None, blocks: int, seconds: float, sinks: list[Sink],
            wall: float, interrupted: bool) -> dict:
+    """`detections` counts raw detections; callers subtract what a confirmer suppressed."""
     return {
         "frames": framer.frames if framer else 0,
         "detections": framer.detections if framer else 0,
@@ -190,14 +195,17 @@ def _stats(framer: Framer | None, blocks: int, seconds: float, sinks: list[Sink]
 
 def run_pipeline(cfg: RadarConfig, source: IQSource, sinks: list[Sink], recorder=None,
                  max_seconds: float | None = None, t0: float | None = None,
-                 health_check: Callable[[], None] | None = None) -> dict:
+                 health_check: Callable[[], None] | None = None,
+                 confirm: tuple[int, int] | None = None) -> dict:
     """Process `source` until it ends, `max_seconds` of signal are done, or Ctrl-C.
 
     `t0` (Unix time of the first sample) defaults to the arrival time of the first block
     minus its duration. `health_check` is called before each block and may raise RuntimeError
-    (e.g. the transmitter died) to abort the run. Returns statistics. Closing the source and
-    sinks is the caller's job.
+    (e.g. the transmitter died) to abort the run. `confirm=(M, N)` inserts an M-of-N
+    confirmation (bonus B1) between the Doppler processor and the recorder/sinks. Returns
+    statistics. Closing the source and sinks is the caller's job.
     """
+    confirmer = MOfNConfirmer(*confirm) if confirm is not None else None
     fs = int(getattr(source, "sample_rate", cfg.rx_sample_rate) or cfg.rx_sample_rate)
     if fs != cfg.rx_sample_rate:
         raise ValueError(f"débit de la source {fs} ≠ rx_sample_rate {cfg.rx_sample_rate}")
@@ -237,19 +245,30 @@ def run_pipeline(cfg: RadarConfig, source: IQSource, sinks: list[Sink], recorder
             if recorder is not None:
                 recorder.write_slow(out.z, out.locked, out.clip_fraction)
             dets = framer.push(out.z, out.locked, out.clip_fraction, out.level_dbfs, out.freq_offset_hz)
-            _emit(dets, sinks, recorder)
+            _emit(dets, sinks, recorder, confirmer)
             samples += len(x)
             blocks += 1
     except KeyboardInterrupt:
         interrupted = True
-    return _stats(framer, blocks, samples / fs, sinks, time.monotonic() - wall0, interrupted)
+    return _apply_confirm_stats(
+        _stats(framer, blocks, samples / fs, sinks, time.monotonic() - wall0, interrupted), confirmer)
+
+
+def _apply_confirm_stats(st: dict, confirmer: MOfNConfirmer | None) -> dict:
+    if confirmer is not None:
+        st["detections"] -= confirmer.suppressed
+        st["unconfirmed"] = confirmer.suppressed
+    return st
 
 
 # ---- replay of slow time -------------------------------------------------------------
 
 def replay_slow(cfg: RadarConfig, records: list[dict], sinks: list[Sink], realtime: bool = False,
-                t0: float | None = None) -> dict:
-    """Feed recorded slow time (see `recorder.load_slow`) through the same Framer."""
+                t0: float | None = None, confirm: tuple[int, int] | None = None) -> dict:
+    """Feed recorded slow time (see `recorder.load_slow`) through the same Framer.
+
+    `confirm=(M, N)`: M-of-N confirmation, its history restarts at each discontinuity."""
+    confirmer = MOfNConfirmer(*confirm) if confirm is not None else None
     slow_rate = cfg.slow_rate
     proc = DopplerProcessor(cfg)
     framer: Framer | None = None
@@ -280,10 +299,12 @@ def replay_slow(cfg: RadarConfig, records: list[dict], sinks: list[Sink], realti
                 else:
                     seg_t0 = framer.t0
                 framer = Framer(cfg, proc, t0=seg_t0, start_index=index0)
+                if confirmer is not None:
+                    confirmer.reset()
             for a in range(0, z.shape[1], step):
                 b = min(a + step, z.shape[1])
                 dets = framer.push(z[:, a:b], rec["locked"][:, a:b], rec["clip"][a:b])
-                _emit(dets, sinks, None)
+                _emit(dets, sinks, None, confirmer)
                 total += b - a
                 blocks += 1
                 if realtime:
@@ -295,7 +316,7 @@ def replay_slow(cfg: RadarConfig, records: list[dict], sinks: list[Sink], realti
     st = _stats(framer, blocks, total / slow_rate, sinks, time.monotonic() - wall0, interrupted)
     st["frames"] += frames
     st["detections"] += detections
-    return st
+    return _apply_confirm_stats(st, confirmer)
 
 
 def find_slow_files(path: Path) -> list[Path]:
@@ -326,12 +347,17 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--mirror", type=_host_port, action="append", default=[], metavar="HOTE:PORT",
                    help="copie UDP supplémentaire (répétable)")
     p.add_argument("--quiet", action="store_true", help="n'affiche que les détections")
+    p.add_argument("--confirm", type=parse_confirm, default=None, metavar="M/N",
+                   help="ne publie une détection que si M des N dernières trames ont un pic à ±15 Hz "
+                        "du même Doppler (recommandé : 3/5 ; désactivé par défaut)")
 
 
 def _print_stats(prog: str, st: dict, recorder=None) -> None:
     msg = (f"{prog} : {st['frames']} trames, {st['detections']} détections, "
            f"{st['seconds']:.1f} s de signal en {st['wall_s']:.1f} s "
            f"(×{st['realtime_ratio']:.1f} temps réel), erreurs UDP {st['udp_errors']}")
+    if "unconfirmed" in st:
+        msg += f", {st['unconfirmed']} non confirmées"
     if st.get("interrupted"):
         msg += " — interrompu"
     print(msg, file=sys.stderr)
@@ -440,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
         t0 = getattr(source, "t0", None) if args.source == "file" else None
         try:
             st = run_pipeline(cfg, source, sinks, recorder=recorder, max_seconds=args.max_seconds, t0=t0,
-                              health_check=health_check)
+                              health_check=health_check, confirm=args.confirm)
         except RuntimeError as e:
             print(f"radar run : {e}", file=sys.stderr)
             return 1
@@ -543,7 +569,8 @@ def main_replay(argv: list[str] | None = None) -> int:
                 print(f"radar replay : {e}", file=sys.stderr)
                 return 1
             t0 = getattr(source, "t0", None)
-            st = run_pipeline(cfg, source, sinks, t0=t0 if t0 is not None else time.time())
+            st = run_pipeline(cfg, source, sinks, t0=t0 if t0 is not None else time.time(),
+                              confirm=args.confirm)
         else:
             from radar.recorder import load_slow
             try:
@@ -551,7 +578,7 @@ def main_replay(argv: list[str] | None = None) -> int:
             except (OSError, ValueError, KeyError) as e:
                 print(f"radar replay : lecture impossible : {e}", file=sys.stderr)
                 return 1
-            st = replay_slow(cfg, records, sinks, realtime=args.realtime)
+            st = replay_slow(cfg, records, sinks, realtime=args.realtime, confirm=args.confirm)
         _print_stats("radar replay", st)
         return 0
     except ValueError as e:
