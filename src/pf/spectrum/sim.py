@@ -25,7 +25,7 @@ def make_grid(bin_hz: float, bands_hz: tuple[tuple[float, float], ...] = BANDS_H
     """Bin centres covering each band with spacing `bin_hz`, strictly increasing."""
     parts = []
     for lo, hi in sorted(bands_hz):
-        n = int(math.floor((hi - lo) / bin_hz + 1e-9))
+        n = math.floor((hi - lo) / bin_hz + 1e-9)
         parts.append(lo + bin_hz / 2.0 + bin_hz * np.arange(n, dtype=np.float64))
     return np.concatenate(parts)
 
@@ -81,9 +81,7 @@ class SimSource:
         self.freqs_hz = make_grid(self.bin_hz)
         self.drone_mask = np.abs(self.freqs_hz - scenario.f_center_hz) < scenario.bw_hz / 2.0
         self.n_drone_bins = int(self.drone_mask.sum())
-        self.wifi_masks = [
-            np.abs(self.freqs_hz - fc) < WIFI_BW_HZ / 2.0 for fc in WIFI_CENTERS_HZ
-        ]
+        self.wifi_masks = [np.abs(self.freqs_hz - fc) < WIFI_BW_HZ / 2.0 for fc in WIFI_CENTERS_HZ]
 
     def frames(self) -> Iterator[SpectrumFrame]:
         rng = np.random.default_rng(self.seed)
