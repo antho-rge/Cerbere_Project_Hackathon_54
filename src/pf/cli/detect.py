@@ -27,12 +27,13 @@ import numpy as np
 from pf import calibration
 from pf.config import BANDS_HZ, MSG_PERIOD_S, PORT_CONTRACT, PORT_TELEMETRY, band_key
 from pf.contract import RsaMsg, UdpSender
-from pf.detect.detector import Detection, Detector, DetectorConfig, Reference
+from pf.detect.detector import Detection, Detector, DetectorConfig, Emitter, Reference
 from pf.model import LogDistanceModel
 from pf.scenario import SCENARIOS
 from pf.spectrum.base import SpectrumFrame
 
 MAX_SPECTRUM_POINTS = 512
+MAX_EMITTERS = 8  # entries of the `emitters` telemetry list (bonus B6)
 RECONNECT_ATTEMPTS = 5
 RECONNECT_WAIT_S = 2.0
 LATE_TOLERANCE_S = 0.5  # sim realtime with a past --t0: frames older than this are not sent
@@ -133,6 +134,20 @@ def _finite_round(v: float | None, decimals: int | None) -> float | int | None:
     if not math.isfinite(v):
         return None
     return round(v) if decimals is None else round(v, decimals)
+
+
+def _emitter_json(e: Emitter) -> dict:
+    """One entry of the `emitters` telemetry list (bonus B6); non-finite numbers become null."""
+    return {
+        "f_center_hz": _finite_round(e.f_center_hz, None),
+        "bw_hz": _finite_round(e.bw_hz, None),
+        "p_dbm": _finite_round(e.p_dbm, 1),
+        "kind": e.kind,
+        "excess_db": _finite_round(e.excess_db, 1),
+        "age_s": _finite_round(e.age_s, 1),
+        "stale": bool(e.stale),
+        "primary": bool(e.primary),
+    }
 
 
 def _round_list(values: np.ndarray, decimals: int | None) -> list:
@@ -435,6 +450,7 @@ class Pipeline:
             "band_hz": band,
             "kind": None if measured is None else measured.kind,
             "excess_db": None if measured is None else _finite_round(measured.excess_db, 1),
+            "emitters": [_emitter_json(e) for e in self.detector.last_emitters[:MAX_EMITTERS]],
         }
 
     def _fill_display(self, power: np.ndarray) -> np.ndarray:

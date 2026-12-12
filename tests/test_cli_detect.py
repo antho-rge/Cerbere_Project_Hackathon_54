@@ -29,7 +29,7 @@ DEMO = SCENARIOS["demo"]
 FIXTURES = Path(__file__).parent / "fixtures"
 SPECTRUM_KEYS = [
     "src", "t", "backend", "state", "baseline_progress", "calibrated", "overrange",
-    "f_hz", "p_dbm", "ref_dbm", "band_hz", "kind", "excess_db",
+    "f_hz", "p_dbm", "ref_dbm", "band_hz", "kind", "excess_db", "emitters",
 ]  # fmt: skip
 
 

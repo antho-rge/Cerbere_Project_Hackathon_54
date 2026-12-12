@@ -30,6 +30,7 @@ _SPREAD_PCT = 20.0  # low percentile of the per-bin spread, robust to a Wi-Fi ma
 _SPREAD_PCT_GAIN = 1.33  # noise-only median / p20 of the per-bin spread (exponential noise)
 _SPREAD_MIN_DB = 3.0
 _SPREAD_MAX_DB = 9.0
+_MAX_TRACKS = 32  # bound on the emitter tracks kept by the multi-emitter list (bonus B6)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +109,35 @@ class Detection:
 
 
 @dataclass(frozen=True, slots=True)
+class Emitter:
+    """One confirmed emitter of the multi-emitter list (bonus B6, side channel only).
+
+    The contract still carries a single emitter (the :class:`Detection`); this list adds every
+    emitter seen, each with its own confirm/release hysteresis.
+    """
+
+    f_center_hz: float
+    bw_hz: float
+    p_dbm: float
+    kind: Kind
+    excess_db: float
+    age_s: float  # time since the emitter was first seen
+    n_seen: int  # evaluations in which it was measured
+    stale: bool  # inside its release delay: last measurement kept, not seen this evaluation
+    primary: bool  # the emitter reported in the contract (Detection)
+
+
+@dataclass(slots=True)
+class _Track:
+    group: _Group  # last measurement
+    t_first: float
+    n_seen: int = 1
+    pos: int = 1
+    neg: int = 0
+    confirmed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class _Group:
     kind: Kind
     lo: int  # first bin index (inclusive)
@@ -159,6 +189,10 @@ class Detector:
         self._lock_kind: Kind | None = None
         self._n_measured = 0  # consecutive evaluations with detected=True and a measured group
         self._lock_miss = 0  # consecutive evaluations without excess inside the frozen band
+
+        # Multi-emitter list (B6).
+        self._tracks: list[_Track] = []
+        self.last_emitters: tuple[Emitter, ...] = ()
 
     @property
     def locked_band_hz(self) -> tuple[float, float] | None:
@@ -263,11 +297,92 @@ class Detector:
         self._hysteresis(group is not None)
         if self.cfg.band_lock:
             group = self._band_lock(groups, group, excess, mean_lin)
+        self._update_tracks(t, groups, group if self._detected else None)
         if self._detected and group is not None:
             return Detection(
                 t, True, group.f_center_hz, group.bw_hz, group.p_dbm, group.kind, group.excess_db
             )
         return Detection(t, self._detected, None, None, None, None, None)
+
+    # ------------------------------------------------------- multi-emitter (B6)
+
+    def _update_tracks(self, t: float, groups: list[_Group], reported: _Group | None) -> None:
+        """Associate this evaluation's emitters with the tracks, then refresh `last_emitters`.
+
+        Candidates: every group, "continuous" first; a "bursty" group overlapping an already
+        kept candidate is the same emitter seen by the other statistic and is dropped. Each
+        candidate (strongest first) takes the overlapping track (else the nearest one whose
+        centre is within half a width plus `max_gap_hz`). A track is listed after `confirm`
+        evaluations in a row, kept `release` evaluations without being seen (stale), then dropped.
+        The reported group (contract) marks its track as primary and gives it its measurement,
+        so that the list and the contract agree (band lock included).
+        """
+        cands: list[_Group] = []
+        for kind in _KINDS:
+            for g in sorted((g for g in groups if g.kind == kind), key=lambda g: -g.p_dbm):
+                if not any(_overlap(g, c) for c in cands):
+                    cands.append(g)
+        cands.sort(key=lambda g: -g.p_dbm)
+
+        free = list(self._tracks)
+        seen: list[_Track] = []
+        for g in cands:
+            tr = self._match(g, free)
+            if tr is None:
+                if len(self._tracks) >= _MAX_TRACKS:
+                    continue
+                tr = _Track(group=g, t_first=t)
+                self._tracks.append(tr)
+            else:
+                free.remove(tr)
+                tr.group = g
+                tr.n_seen += 1
+                tr.pos += 1
+                tr.neg = 0
+            tr.confirmed |= tr.pos >= self.cfg.confirm
+            seen.append(tr)
+        for tr in free:
+            tr.pos = 0
+            tr.neg += 1
+        self._tracks = [
+            tr for tr in self._tracks if tr in seen or (tr.confirmed and tr.neg < max(1, self.cfg.release))
+        ]
+
+        primary: _Track | None = None
+        if reported is not None:
+            over = [tr for tr in self._tracks if tr.neg == 0 and _overlap(tr.group, reported)]
+            if over:
+                primary = max(over, key=lambda tr: tr.group.p_dbm)
+                primary.group = reported
+        out = []
+        for tr in self._tracks:
+            if not tr.confirmed and tr is not primary:
+                continue
+            g = tr.group
+            out.append(
+                Emitter(
+                    f_center_hz=g.f_center_hz,
+                    bw_hz=g.bw_hz,
+                    p_dbm=g.p_dbm,
+                    kind=g.kind,
+                    excess_db=g.excess_db,
+                    age_s=t - tr.t_first,
+                    n_seen=tr.n_seen,
+                    stale=tr.neg > 0,
+                    primary=tr is primary,
+                )
+            )
+        out.sort(key=lambda e: (not e.primary, -e.p_dbm))
+        self.last_emitters = tuple(out)
+
+    def _match(self, g: _Group, tracks: list[_Track]) -> _Track | None:
+        best, best_d = None, float("inf")
+        for tr in tracks:
+            d = abs(tr.group.f_center_hz - g.f_center_hz)
+            near = d <= max(tr.group.bw_hz, g.bw_hz) / 2 + self.cfg.max_gap_hz
+            if (_overlap(tr.group, g) or near) and d < best_d:
+                best, best_d = tr, d
+        return best
 
     # ------------------------------------------------------------- band lock
 
@@ -443,6 +558,10 @@ class Detector:
 
 
 # ------------------------------------------------------------------ helpers
+
+
+def _overlap(a: _Group, b: _Group) -> bool:
+    return a.lo <= b.hi and b.lo <= a.hi
 
 
 def _best(groups: list[_Group]) -> _Group | None:
