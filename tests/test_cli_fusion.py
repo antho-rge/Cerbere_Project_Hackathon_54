@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import io
 import json
 import math
@@ -20,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from pf import calibration
 from pf.cli import calibrate
+from pf.cli import fusion as fusion_cli
 from pf.cli.fusion import CalWatcher, build, build_parser, status_line
 from pf.contract import RadarMsg, RsaMsg, encode
 from pf.fusion.tracker import FusionEngine, SourceHealth
@@ -302,3 +305,104 @@ def test_real_server_with_pf_calibrate(tmp_path, capsys):
     assert "DRONE DÉTECTÉ" in text  # console status lines
     assert "pf-fusion arrêté." in text
     assert "Traceback" not in text
+
+
+# --- start-up / shutdown races (review #2) --------------------------------------------------------
+
+
+def _run_fusion(args, during=None) -> tuple[int, str, list]:
+    """asyncio.run(fusion.run(args)); `during(loop)` is called once the loop runs. Returns rc, output,
+    and the tasks still pending when run() returned (must be none)."""
+    out = io.StringIO()
+    leftovers: list = []
+
+    async def main() -> int:
+        if during is not None:
+            during(asyncio.get_running_loop())
+        rc = await fusion_cli.run(args, out)
+        leftovers.extend(t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done())
+        return rc
+
+    rc = asyncio.run(asyncio.wait_for(main(), 15))
+    return rc, out.getvalue(), leftovers
+
+
+@pytest.mark.parametrize("extra", [(), ("--no-http",)])
+def test_max_seconds_zero_stops_cleanly(tmp_path, extra):
+    rc, text, leftovers = _run_fusion(_args(tmp_path, "--no-log", "--max-seconds", "0", *extra))
+    assert rc == 0, text
+    assert "pf-fusion arrêté." in text
+    assert leftovers == []
+
+
+@pytest.mark.parametrize("delay", [0.0, 0.01, 0.05, 0.2])
+def test_sigint_during_startup_stops_cleanly(tmp_path, delay):
+    def during(loop):
+        loop.call_later(delay, os.kill, os.getpid(), signal.SIGINT)
+
+    rc, text, leftovers = _run_fusion(_args(tmp_path, "--no-log", "--max-seconds", "30"), during)
+    assert rc == 0, text
+    assert "pf-fusion arrêté." in text
+    assert leftovers == []
+
+
+@pytest.mark.parametrize("delay", [0.0, 0.01, 0.05])
+def test_cancel_during_startup_leaves_no_task(tmp_path, delay):
+    args = _args(tmp_path, "--no-log", "--max-seconds", "30")
+    leftovers: list = []
+
+    async def main() -> None:
+        task = asyncio.create_task(fusion_cli.run(args, io.StringIO()))
+        await asyncio.sleep(delay)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(0)
+        leftovers.extend(t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done())
+
+    asyncio.run(asyncio.wait_for(main(), 15))
+    assert leftovers == []
+
+
+def test_max_seconds_timer_cancelled(tmp_path, monkeypatch):
+    handles: list = []
+    real = asyncio.BaseEventLoop.call_later
+
+    def spy(self, delay, cb, *a, **kw):
+        h = real(self, delay, cb, *a, **kw)
+        if delay == 30:
+            handles.append(h)
+        return h
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "call_later", spy)
+
+    def during(loop):
+        loop.call_later(0.3, os.kill, os.getpid(), signal.SIGINT)
+
+    rc, _, _ = _run_fusion(_args(tmp_path, "--no-log", "--max-seconds", "30"), during)
+    assert rc == 0
+    assert len(handles) == 1 and handles[0].cancelled()
+
+
+def test_http_port_busy_exits_1_without_traceback(tmp_path):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen(1)
+        args = _args(tmp_path, "--no-log", "--max-seconds", "10")
+        args.http_port = busy.getsockname()[1]
+        rc, text, leftovers = _run_fusion(args)
+    assert rc == 1
+    assert "Erreur" in text
+    assert leftovers == []
+
+
+def test_process_max_seconds_zero_exit_0(tmp_path):
+    env = {**os.environ, "PYTHONPATH": str(SRC_DIR), "PYTHONUNBUFFERED": "1"}
+    r = subprocess.run(
+        [sys.executable, "-m", "pf.cli.fusion", "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
+         "--http-port", "0", "--no-log", "--cal", str(tmp_path / "c.json"), "--max-seconds", "0"],
+        check=False, capture_output=True, text=True, env=env, timeout=30,
+    )  # fmt: skip
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Traceback" not in r.stdout + r.stderr
+    assert "pf-fusion arrêté." in r.stdout

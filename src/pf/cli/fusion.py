@@ -26,6 +26,7 @@ log = logging.getLogger("pf.fusion")
 
 STATUS_PERIOD_S = 1.0
 CAL_POLL_S = 1.0
+SERVE_STOP_S = 5.0
 
 VERDICT_TEXT = {
     "none": "RAS",
@@ -167,43 +168,87 @@ async def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
             loop.add_signal_handler(sig, on_signal)
-    if args.max_seconds is not None:
-        loop.call_later(args.max_seconds, on_signal)
+    timer = None if args.max_seconds is None else loop.call_later(args.max_seconds, on_signal)
 
     tasks: list[asyncio.Task[Any]] = []
+    serve_task: asyncio.Task[None] | None = None
     try:
         if args.no_http:
             async with app.router.lifespan_context(app):
-                _announce(app, cfg, args, None, out)
-                tasks.append(asyncio.create_task(_console(engine, watcher, out)))
-                await stop.wait()
-        else:
+                if not stop.is_set():
+                    _announce(app, cfg, args, None, out)
+                    tasks.append(asyncio.create_task(_console(engine, watcher, out)))
+                    await stop.wait()
+        elif not stop.is_set():
             server = _Server(uvicorn.Config(app, host=cfg.http_host, port=cfg.http_port, log_level="warning"))
-            serve_task = asyncio.create_task(server.serve())
-            while not server.started and not serve_task.done():
+            serve_task = asyncio.create_task(_serve(server))
+            while not server.started and not serve_task.done() and not stop.is_set():
                 await asyncio.sleep(0.02)
-            if serve_task.done():
-                serve_task.result()  # re-raise a start-up error
-                _say(out, "Erreur : le serveur web n'a pas démarré.")
+            if serve_task.done() and not stop.is_set():
+                exc = serve_task.exception()
+                if isinstance(exc, OSError):
+                    raise exc
+                detail = f" ({exc})" if exc is not None else ""
+                _say(out, f"Erreur : le serveur web n'a pas démarré{detail}.")
                 return 1
-            http_port = server.servers[0].sockets[0].getsockname()[1]
-            _announce(app, cfg, args, http_port, out)
-            tasks.append(asyncio.create_task(_console(engine, watcher, out)))
-            await serve_task
+            if not stop.is_set():
+                http_port = _http_port(server)
+                _announce(app, cfg, args, cfg.http_port if http_port is None else http_port, out)
+                tasks.append(asyncio.create_task(_console(engine, watcher, out)))
+                await asyncio.shield(serve_task)
     except OSError as e:
         _say(out, f"Erreur : impossible d'ouvrir un port ({e}).")
         return 1
     finally:
+        if timer is not None:
+            timer.cancel()
         for t in tasks:
             t.cancel()
         for t in tasks:
             with contextlib.suppress(asyncio.CancelledError):
                 await t
+        if serve_task is not None:
+            await _finish_serve(server, serve_task)
         for sig in (signal.SIGINT, signal.SIGTERM):
             with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
                 loop.remove_signal_handler(sig)
     _say(out, "pf-fusion arrêté.")
     return 0
+
+
+class StartupError(RuntimeError):
+    """uvicorn gave up starting (it calls sys.exit(), which must not escape the event loop)."""
+
+
+async def _serve(server: _Server) -> None:
+    try:
+        await server.serve()
+    except SystemExit as e:
+        raise StartupError(f"uvicorn code {e.code}, port HTTP déjà pris ?") from None
+
+
+def _http_port(server: _Server) -> int | None:
+    """Port actually bound by uvicorn, or None if its sockets are not (or no longer) there."""
+    for srv in getattr(server, "servers", None) or ():
+        for sock in getattr(srv, "sockets", None) or ():
+            with contextlib.suppress(OSError, IndexError, TypeError):
+                return int(sock.getsockname()[1])
+    return None
+
+
+async def _finish_serve(server: _Server | None, serve_task: asyncio.Task[None]) -> None:
+    """Ask uvicorn to stop and wait for it (at most SERVE_STOP_S, then cancel); never raises."""
+    if not serve_task.done():
+        if server is not None:
+            server.should_exit = True
+        done, _ = await asyncio.wait({serve_task}, timeout=SERVE_STOP_S)
+        if not done:
+            if server is not None:
+                server.force_exit = True
+            serve_task.cancel()
+            await asyncio.wait({serve_task}, timeout=SERVE_STOP_S)
+    if serve_task.done() and not serve_task.cancelled():
+        serve_task.exception()  # retrieved: no "exception was never retrieved" log
 
 
 def _announce(app: FastAPI, cfg: ServerConfig, args: argparse.Namespace, http_port: int | None, out: TextIO) -> None:
