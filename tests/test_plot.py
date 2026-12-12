@@ -72,3 +72,49 @@ def test_plot_without_matplotlib(tmp_path, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "matplotlib", None)
     assert cli.main(["plot", str(tmp_path)]) == 2
     assert "uv sync --extra plot" in capsys.readouterr().err
+
+
+# ---- review F7: `radar plot x.cu8` takes the recording's config, like `radar replay` ----------
+
+def _legal_cu8(tmp_path: Path) -> Path:
+    from radar.sim import main as sim_main
+
+    out = tmp_path / "legal.cu8"
+    assert sim_main(["--profile", "legal", "--scenario", "approach", "--echo-dbc", "-50", "--seconds", "2",
+                     "--out", str(out)]) == 0
+    return out
+
+
+def test_plot_cu8_uses_recording_config(tmp_path, monkeypatch):
+    """Runs without matplotlib: the figure step is replaced, the .cu8 processing is real."""
+    import types
+
+    from radar import plot
+    from radar.plot import load_detections, load_run_config
+
+    cu8 = _legal_cu8(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setitem(sys.modules, "matplotlib", types.ModuleType("matplotlib"))
+    seen = {}
+
+    def fake_figures(run_dir, out_dir, title=None):
+        seen["cfg"] = load_run_config(run_dir)
+        seen["dets"] = load_detections(run_dir / "detections.jsonl")
+        return []
+
+    monkeypatch.setattr(plot, "make_figures", fake_figures)
+    assert cli.main(["plot", str(cu8), "--out", str(tmp_path / "figs")]) == 0
+    assert seen["cfg"].profile == "legal"
+    assert seen["cfg"].tones_hz == RadarConfig.from_profile("legal").tones_hz
+    dets = seen["dets"]
+    assert dets and sum(bool(d["detected"]) for d in dets) >= len(dets) // 2
+    assert not any(d.get("reason") == "unlocked" for d in dets[-4:])
+
+
+def test_plot_legal_cu8(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    cu8 = _legal_cu8(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "figs"
+    assert cli.main(["plot", str(cu8), "--out", str(out)]) == 0
+    _check_pngs(out)

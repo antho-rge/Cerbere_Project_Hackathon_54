@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radar.config import RadarConfig, add_common_args, config_from_args
+from radar.config import RadarConfig, add_common_args
 from radar.doppler import DopplerProcessor
 
 F_MAX_PLOT_HZ = 200.0
@@ -282,8 +282,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         if path.suffix == ".cu8":
-            cfg = config_from_args(args)
+            from radar.pipeline import _config_for_replay, preflight
+
+            cfg = _config_for_replay(args, path)  # same as `radar replay`: <file>.cu8.json first
             cfg.validate()
+            preflight(cfg)
             out = Path(args.out) if args.out else path.parent / f"{path.stem}_figures"
             with tempfile.TemporaryDirectory() as tmp:
                 run_dir = run_cu8(cfg, path, Path(tmp))
