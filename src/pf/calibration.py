@@ -41,6 +41,11 @@ def _valid_point(p: CalPoint) -> bool:
     return math.isfinite(p.range_m) and p.range_m > 0.0 and math.isfinite(p.p_dbm)
 
 
+def _fully_finite(p: CalPoint) -> bool:
+    """A new point must be finite everywhere: NaN would end up as non-standard JSON (review #17)."""
+    return _valid_point(p) and math.isfinite(p.p_std_db) and math.isfinite(p.t)
+
+
 def _single_distance(ranges: Sequence[float]) -> bool:
     return max(ranges) <= DISTINCT_RATIO * min(ranges)
 
@@ -120,14 +125,17 @@ def _points_from_entry(entry: Any) -> list[CalPoint]:
             pt = CalPoint(
                 range_m=float(raw["range_m"]),
                 p_dbm=float(raw["p_dbm"]),
-                p_std_db=float(raw.get("p_std_db", 0.0)),
-                n_samples=int(raw.get("n_samples", 0)),
-                t=float(raw.get("t", 0.0)),
+                p_std_db=float(raw.get("p_std_db") or 0.0),  # null (sanitised legacy NaN) -> 0
+                n_samples=int(raw.get("n_samples") or 0),
+                t=float(raw.get("t") or 0.0),
             )
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
         if _valid_point(pt):
-            out.append(pt)
+            # Legacy files may hold NaN metadata (written before allow_nan=False): keep the measurement.
+            std = pt.p_std_db if math.isfinite(pt.p_std_db) else 0.0
+            t = pt.t if math.isfinite(pt.t) else 0.0
+            out.append(CalPoint(pt.range_m, pt.p_dbm, std, pt.n_samples, t))
     return out
 
 
@@ -158,12 +166,24 @@ def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def _strict_json(obj: Any) -> Any:
+    """Non-finite floats (only possible from a legacy file read back) -> null, so allow_nan=False never raises."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _strict_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_strict_json(v) for v in obj]
+    return obj
+
+
 def _write_atomic(path: Path, data: dict[str, Any]) -> None:
+    data = _strict_json(data)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=1)
+            json.dump(data, f, indent=1, allow_nan=False)  # strict JSON: the dashboard uses JSON.parse
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
@@ -204,7 +224,7 @@ def add_point(path: Path, band: str, point: CalPoint) -> LogDistanceModel:
     """Add a point to a band, refit it, write the file atomically; return the new model."""
     if band not in DEFAULT_MODELS:
         raise ValueError(f"unknown band {band!r}")
-    if not _valid_point(point):
+    if not _fully_finite(point):
         raise ValueError(f"invalid calibration point {point!r}")
     path = Path(path)
     data = _load_for_update(path)

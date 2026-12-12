@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import os
@@ -197,3 +198,37 @@ def test_reset_band_and_all(tmp_path):
     assert load(path) == DEFAULT_MODELS
     assert load_points(path) == {}
     assert os.listdir(tmp_path) == ["calibration.json"]
+
+
+# ---------------------------------------------------------------------------------------------------- review #17
+@pytest.mark.parametrize("field", ["p_std_db", "t"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_add_point_refuses_non_finite_fields(tmp_path, field, bad):
+    path = tmp_path / "calibration.json"
+    good = CalPoint(range_m=20.0, p_dbm=-60.0, p_std_db=1.0, n_samples=10, t=1.0)
+    with pytest.raises(ValueError):
+        add_point(path, "5g8", dataclasses.replace(good, **{field: bad}))
+    assert not path.exists()
+
+
+def test_file_never_contains_nan_even_from_legacy_points(tmp_path):
+    path = tmp_path / "calibration.json"
+    legacy = '{"version":1,"bands":{"5g8":{"p0_dbm":-34.0,"points":[' \
+             '{"range_m":20.0,"p_dbm":-60.0,"p_std_db":NaN,"n_samples":3,"t":Infinity}]}}}'
+    path.write_text(legacy)
+    assert len(load_points(path)["5g8"]) == 1  # the measurement itself is kept
+    add_point(path, "5g8", _pt(40, -66.0))
+    text = path.read_text()
+    assert "NaN" not in text and "Infinity" not in text
+    json.loads(text, parse_constant=lambda c: pytest.fail(f"non-standard JSON constant {c}"))
+    assert len(load_points(path)["5g8"]) == 2
+
+
+def test_reset_one_band_of_legacy_file_with_nan(tmp_path):
+    path = tmp_path / "calibration.json"
+    path.write_text('{"version":1,"bands":{"5g8":{"p0_dbm":-34.0},"2g4":{"p0_dbm":-20.0,"points":['
+                    '{"range_m":20.0,"p_dbm":-46.0,"p_std_db":NaN,"n_samples":3,"t":0.0}]}}}')
+    reset(path, "5g8")
+    text = path.read_text()
+    assert "NaN" not in text
+    assert load(path)["2g4"].p0_dbm == -20.0 and len(load_points(path)["2g4"]) == 1
