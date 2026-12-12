@@ -267,6 +267,82 @@ def test_script_keeps_error_code_when_fusion_cannot_start(checks, request, scrip
     _wait_check(checks, request.node.name)
 
 
-def test_demo_tmux_live_installs_rsa_extra():
-    text = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
-    assert 'if [[ "$MODE" == "live" ]]; then uv sync -q --extra rsa' in text
+# --------------------------------------------------------------------------- final review #4.1: rsa extra
+
+_FAKE_PYTHON = """#!/bin/sh
+# import rsa_api succeeds only once the fake `uv sync --extra rsa` has run
+[ "$1" = "-c" ] && [ ! -e "$(dirname "$0")/rsa_ok" ] && exit 1
+exit 0
+"""
+_FAKE_UV = """#!/bin/sh
+echo "$@" >> "$PWD/uv.log"
+[ -n "$UV_FAIL" ] && exit 1
+mkdir -p .venv/bin && : > .venv/bin/pf-fusion && chmod +x .venv/bin/pf-fusion
+[ -e .venv/bin/python ] || { printf '#!/bin/sh\\nexit 0\\n' > .venv/bin/python; chmod +x .venv/bin/python; }
+case " $* " in *" --extra rsa "*) [ -z "$UV_NO_RSA" ] && : > .venv/bin/rsa_ok ;; esac
+exit 0
+"""
+
+
+def _ensure_venv(tmp_path: Path, script: str, need_rsa: str, *, venv: bool, rsa: bool,
+                 env: dict[str, str] | None = None) -> tuple[subprocess.CompletedProcess, str]:  # fmt: skip
+    root, bindir = tmp_path / "root", tmp_path / "fakebin"
+    (root / ".venv" / "bin").mkdir(parents=True) if venv else root.mkdir()
+    bindir.mkdir()
+    (bindir / "uv").write_text(_FAKE_UV)
+    (bindir / "uv").chmod(0o755)
+    if venv:
+        for name, text in (("pf-fusion", ""), ("python", _FAKE_PYTHON)):
+            (root / ".venv" / "bin" / name).write_text(text)
+            (root / ".venv" / "bin" / name).chmod(0o755)
+        if rsa:
+            (root / ".venv" / "bin" / "rsa_ok").write_text("")
+    snippet = _extract(script, "ensure_venv") + f'\ncd "{root}"\nensure_venv {need_rsa}\n'
+    r = subprocess.run(["bash", "-c", snippet], check=False, capture_output=True, text=True, timeout=10,
+                       env={**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", **(env or {})})  # fmt: skip
+    log = root / "uv.log"
+    return r, log.read_text() if log.exists() else ""
+
+
+LIVE_SCRIPTS = ["run_live.sh", "demo_tmux.sh"]
+
+
+@pytest.mark.parametrize("script", LIVE_SCRIPTS)
+def test_live_venv_without_rsa_api_installs_rsa_extra(tmp_path, script):
+    """.venv from a plain `uv sync` (tests, demo_sim.sh): rsa_api absent -> `uv sync --extra rsa`."""
+    r, log = _ensure_venv(tmp_path, script, "1", venv=True, rsa=False)
+    assert r.returncode == 0, r.stderr
+    assert log.split() == ["sync", "-q", "--extra", "rsa"]
+
+
+@pytest.mark.parametrize("script", LIVE_SCRIPTS)
+def test_live_venv_with_rsa_api_does_not_sync(tmp_path, script):
+    r, log = _ensure_venv(tmp_path, script, "1", venv=True, rsa=True)
+    assert r.returncode == 0 and log == "", r.stderr + log
+
+
+@pytest.mark.parametrize("script", LIVE_SCRIPTS)
+def test_missing_venv_is_created(tmp_path, script):
+    r, log = _ensure_venv(tmp_path, script, "1", venv=False, rsa=False)
+    assert r.returncode == 0 and "sync" in log and "--extra rsa" in log, r.stderr + log
+
+
+@pytest.mark.parametrize("script", LIVE_SCRIPTS)
+def test_live_venv_failed_sync_is_reported(tmp_path, script):
+    r, _ = _ensure_venv(tmp_path, script, "1", venv=True, rsa=False, env={"UV_FAIL": "1"})
+    assert r.returncode == 1 and "ÉCHEC" in r.stderr and "uv sync" in r.stderr
+    r, _ = _ensure_venv(tmp_path / "b", script, "1", venv=True, rsa=False, env={"UV_NO_RSA": "1"})
+    assert r.returncode == 1 and "rsa_api" in r.stderr
+
+
+def test_sim_venv_does_not_need_rsa_api(tmp_path):
+    """demo_tmux.sh sim (and run_live.sh with PF_SOURCE != rsa): no rsa_api check, no sync."""
+    r, log = _ensure_venv(tmp_path, "demo_tmux.sh", "0", venv=True, rsa=False)
+    assert r.returncode == 0 and log == "", r.stderr + log
+
+
+def test_live_scripts_call_ensure_venv_with_rsa_for_the_rsa_source():
+    live = (SCRIPTS_DIR / "run_live.sh").read_text()
+    assert 'ensure_venv "$([[ "$SOURCE" == rsa ]] && echo 1 || echo 0)"' in live
+    tmux = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
+    assert 'ensure_venv "$([[ "$MODE" == live && "${PF_SOURCE:-rsa}" == rsa ]] && echo 1 || echo 0)"' in tmux

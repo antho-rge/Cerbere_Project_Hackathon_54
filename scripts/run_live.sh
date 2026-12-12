@@ -19,9 +19,25 @@ NEW_REF=0
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then sed -n '2,5p' "$0" | sed 's/^# //'; exit 0; fi
 if [[ "${1:-}" == "--new-ref" ]]; then NEW_REF=1; shift; fi
 
-if [[ ! -x .venv/bin/pf-fusion ]]; then
-    uv sync -q --extra rsa
-fi
+# .venv with the console scripts; with argument 1 (RSA306B source) also the rsa extra (tekrsa-api-wrap).
+# A plain `uv sync` (tests, demo_sim.sh) leaves rsa_api out: checked by importing it, not by .venv presence.
+# Always synced WITH the rsa extra, so that a later sync never uninstalls rsa_api (uv sync is exact).
+ensure_venv() {
+    local need_rsa="$1"
+    if [[ -x .venv/bin/pf-fusion ]] && { [[ "$need_rsa" != 1 ]] || .venv/bin/python -c 'import rsa_api' 2>/dev/null; }; then
+        return 0
+    fi
+    echo "Installation de l'environnement Python : uv sync --extra rsa…" >&2
+    if ! uv sync -q --extra rsa; then
+        echo "ÉCHEC de « uv sync --extra rsa » (pas de réseau ? relancer avec une connexion)" >&2
+        return 1
+    fi
+    if [[ "$need_rsa" == 1 ]] && ! .venv/bin/python -c 'import rsa_api' 2>/dev/null; then
+        echo "ÉCHEC : module rsa_api toujours absent après « uv sync --extra rsa » (paquet tekrsa-api-wrap)" >&2
+        return 1
+    fi
+}
+ensure_venv "$([[ "$SOURCE" == rsa ]] && echo 1 || echo 0)" || exit 1
 BIN="$ROOT/.venv/bin"
 mkdir -p runs
 
