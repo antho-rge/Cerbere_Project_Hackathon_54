@@ -1,6 +1,6 @@
 # MORNING — chaîne passive + fusion
 
-> Dernière mise à jour : 03:30 — **toute la spec (L0 à L12) est fusionnée sur `main`**, plus les bonus B1 (panneau de calibration), B2 (chute d'eau), B4 (`pf-report`), B5 (alerte sonore et visuelle), et **les correctifs des 22 constats de la revue adversariale agy** (lots R1–R4 : arrêt propre sur SIGTERM, robustesse NaN, faux pistes radar isolées, plancher anti-Wi-Fi en 2,4 GHz seule, `TekRsaDevice` plus prudent…). `uv run pytest` : 453 réussis, 1 sauté (~40 s). En cours : B3 (verrouillage de bande RSA), finitions de la page ; puis B6 et revue finale.
+> Dernière mise à jour : 03:30 — **toute la spec (L0 à L12) est fusionnée sur `main`**, plus les bonus B1 (panneau de calibration), B2 (chute d'eau), B4 (`pf-report`), B5 (alerte sonore et visuelle), et **les correctifs des 22 constats de la revue adversariale agy** (lots R1–R4 : arrêt propre sur SIGTERM, robustesse NaN, fausses pistes radar isolées, plancher anti-Wi-Fi en 2,4 GHz seule, `TekRsaDevice` plus prudent…). `uv run pytest` : 453 réussis, 1 sauté (~40 s). En cours : B3 (verrouillage de bande RSA), finitions de la page ; puis B6 et revue finale.
 
 ## En 30 secondes
 ```bash
