@@ -291,6 +291,19 @@ def test_cli_run_with_fake_tx_and_rtl(tmp_path):
     assert list((tmp_path / ".cache" / "radar").glob("tones_*.cs8"))
 
 
+def test_blas_single_thread_by_default():
+    """Importing radar before numpy pins BLAS to one thread, unless the user chose otherwise."""
+    code = ("import os, radar, numpy; "
+            "print(os.environ['OPENBLAS_NUM_THREADS'], os.environ['OMP_NUM_THREADS'])")
+    env = {k: v for k, v in os.environ.items() if k not in {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"}}
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["1", "1"]
+    env["OPENBLAS_NUM_THREADS"] = "4"
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    assert r.stdout.split() == ["4", "1"]
+
+
 def test_scripts_radar_help_without_uv(tmp_path):
     """`scripts/radar --help` with a PATH free of uv (system python3, or this interpreter)."""
     system_path = "/usr/local/bin:/usr/bin:/bin"
