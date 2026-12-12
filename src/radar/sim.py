@@ -391,8 +391,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = config_from_args(args)
         cfg.validate()
-    except ValueError as e:
-        print(f"radar sim : {e}", file=sys.stderr)
+    except (ValueError, OSError) as e:
+        print(f"radar sim : configuration : {e}", file=sys.stderr)
         return 2
 
     params, targets, duration = scenario(args.scenario)

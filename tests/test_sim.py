@@ -339,3 +339,12 @@ def test_cli_lora_flag(tmp_path):
     assert main(["--scenario", "empty", "--seconds", "0.5", "--lora", "--out", str(out)]) == 0
     meta = json.loads((tmp_path / "x.cu8.json").read_text())
     assert meta["params"]["lora_bursts"] is True
+
+
+def test_cli_missing_config_is_usage_error(tmp_path, capsys):
+    """Review F8: --config absent -> French message and code 2, no traceback, no output file."""
+    out = tmp_path / "x.cu8"
+    assert main(["--config", str(tmp_path / "absent.json"), "--out", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert "radar sim : configuration" in err and "absent.json" in err
+    assert not out.exists()
