@@ -288,7 +288,9 @@ def test_real_server_with_pf_calibrate(tmp_path, capsys):
 
         stop.set()
         th.join()
-        time.sleep(2.5)  # rsa no longer fresh
+        # the collection window starts at the request (lookback 0): only datagrams already in flight
+        # could land in it, so a short pause is enough (no need to wait for any freshness timeout)
+        time.sleep(0.3)
         assert calibrate.main(["--url", url, "add", "--ground", "20", "--alt", "10", "--seconds", "0.2"]) == 1
         assert "409" in capsys.readouterr().err
 
@@ -372,14 +374,13 @@ def test_max_seconds_timer_cancelled(tmp_path, monkeypatch):
         h = real(self, delay, cb, *a, **kw)
         if delay == 30:
             handles.append(h)
+            # SIGINT as soon as the timer exists (condition, not a fixed 0.3 s wait)
+            real(self, 0.0, os.kill, os.getpid(), signal.SIGINT)
         return h
 
     monkeypatch.setattr(asyncio.BaseEventLoop, "call_later", spy)
 
-    def during(loop):
-        loop.call_later(0.3, os.kill, os.getpid(), signal.SIGINT)
-
-    rc, _, _ = _run_fusion(_args(tmp_path, "--no-log", "--max-seconds", "30"), during)
+    rc, _, _ = _run_fusion(_args(tmp_path, "--no-log", "--max-seconds", "30"))
     assert rc == 0
     assert len(handles) == 1 and handles[0].cancelled()
 

@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import urllib.request
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -104,7 +105,7 @@ def _close_all(procs: list[subprocess.Popen]) -> None:
                 stream.close()
 
 
-def test_fusion_and_sim_processes_detect_and_stop_cleanly(tmp_path):
+def _check_fusion_and_sim(tmp_path: Path) -> None:
     procs: list[subprocess.Popen] = []
     try:
         fusion, lines, url, udp, tel = _start_fusion(tmp_path, procs)
@@ -131,14 +132,15 @@ def test_fusion_and_sim_processes_detect_and_stop_cleanly(tmp_path):
     assert all(p.poll() is not None for p in procs)
 
 
-def test_fusion_and_detect_sim_processes_detect_and_stop_cleanly(tmp_path):
+def _check_fusion_and_detect_sim(tmp_path: Path) -> None:
     """pf-detect --source sim (spectra -> detector -> contract) into a real pf-fusion (review #16.5)."""
     procs: list[subprocess.Popen] = []
     try:
         fusion, lines, url, udp, tel = _start_fusion(tmp_path, procs)
-        # demo: drone on at t = 10 s. With t0 8 s in the past, the 2 s reference is learned at once
-        # (elapsed frames are processed but not sent) and the drone appears about 2 s after start.
-        t0 = time.time() - 8.0
+        # demo: drone on at t = 10 s. With t0 12 s in the past, the 2 s reference and the first drone
+        # frames are processed at once (elapsed frames are processed but not sent): the drone is
+        # reported as soon as pf-detect reaches real time, instead of after a fixed wait.
+        t0 = time.time() - 12.0
         detect = subprocess.Popen(
             [*_cmd("pf-detect", "pf.cli.detect"), "--source", "sim", "--scenario", "demo", "--baseline", "2",
              "--t0", f"{t0:.3f}", "--cal", str(tmp_path / "calibration.json"),
@@ -179,15 +181,16 @@ def _extract(script: str, func: str) -> str:
     return "\n".join(lines[start : end + 1])
 
 
-@pytest.mark.parametrize("script", ["demo_sim.sh", "run_live.sh"])
-def test_stop_children_kills_survivors_after_wait(script):
+def _check_stop_children(script: str) -> None:
     """A child that ignores SIGTERM is SIGKILLed after STOP_WAIT_S; a polite one exits on TERM."""
     snippet = _extract(script, "stop_children") + """
 STOP_WAIT_S=1
-bash -c 'trap "" TERM; while true; do sleep 0.05; done' & STUCK=$!
+READY=$(mktemp -u)
+bash -c 'trap "" TERM; : > "$1"; while true; do sleep 0.05; done' _ "$READY" & STUCK=$!
 sleep 30 & POLITE=$!
 PIDS=("$STUCK" "$POLITE")
-sleep 0.3
+until [[ -e $READY ]]; do sleep 0.01; done  # TERM trap installed (condition, not a fixed wait)
+rm -f "$READY"
 start=$SECONDS
 stop_children
 if kill -0 "$STUCK" 2>/dev/null || kill -0 "$POLITE" 2>/dev/null; then echo ALIVE; exit 1; fi
@@ -205,8 +208,7 @@ def _free_udp() -> int:
         return s.getsockname()[1]
 
 
-@pytest.mark.parametrize("script", ["demo_sim.sh", "run_live.sh"])
-def test_script_keeps_error_code_when_fusion_cannot_start(script):
+def _check_script_error_code(script: str) -> None:
     """HTTP port already taken: pf-fusion exits 1 and so must the script (not 0), without pf-detect."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
         busy.bind(("127.0.0.1", 0))
@@ -220,6 +222,54 @@ def test_script_keeps_error_code_when_fusion_cannot_start(script):
     assert r.returncode == 1, out
     assert "pf-fusion n'a pas démarré" in out
     assert "pf-detect s'est arrêté" not in out
+
+
+# --------------------------------------------------------------------------- tests
+#
+# These checks spend most of their time waiting on other processes (start-up, detection, shell
+# timeouts), not on CPU. The module fixture starts every selected check at once in a thread; each
+# test then waits for its own check, which re-raises its assertion error, if any, unchanged.
+
+SCRIPTS = ["demo_sim.sh", "run_live.sh"]
+_CHECKS: dict[str, tuple] = {
+    "test_fusion_and_sim_processes_detect_and_stop_cleanly": (_check_fusion_and_sim, "tmp"),
+    "test_fusion_and_detect_sim_processes_detect_and_stop_cleanly": (_check_fusion_and_detect_sim, "tmp"),
+    **{f"test_stop_children_kills_survivors_after_wait[{s}]": (_check_stop_children, s) for s in SCRIPTS},
+    **{f"test_script_keeps_error_code_when_fusion_cannot_start[{s}]": (_check_script_error_code, s) for s in SCRIPTS},
+}  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def checks(request, tmp_path_factory):
+    names = [it.name for it in request.session.items if it.module is sys.modules[__name__] and it.name in _CHECKS]
+    with ThreadPoolExecutor(max_workers=max(1, len(names))) as pool:
+        futures: dict[str, Future] = {}
+        for name in names:
+            fn, arg = _CHECKS[name]
+            futures[name] = pool.submit(fn, tmp_path_factory.mktemp("smoke") if arg == "tmp" else arg)
+        yield futures
+
+
+def _wait_check(checks: dict[str, Future], name: str) -> None:
+    checks[name].result(timeout=90)
+
+
+def test_fusion_and_sim_processes_detect_and_stop_cleanly(checks, request):
+    _wait_check(checks, request.node.name)
+
+
+def test_fusion_and_detect_sim_processes_detect_and_stop_cleanly(checks, request):
+    _wait_check(checks, request.node.name)
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_stop_children_kills_survivors_after_wait(checks, request, script):
+    _wait_check(checks, request.node.name)
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_script_keeps_error_code_when_fusion_cannot_start(checks, request, script):
+    _wait_check(checks, request.node.name)
 
 
 def test_demo_tmux_live_installs_rsa_extra():

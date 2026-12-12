@@ -227,12 +227,13 @@ def test_fake_rsa_through_main_and_udp(free_udp_port):
         ])  # fmt: skip
         assert rc == 0
         msgs = []
-        while (got := rx.recv(0.2)) is not None:
+        # main() has returned: every datagram is already queued on the loopback sockets
+        while (got := rx.recv(0.05)) is not None:
             ok, bad = decode_datagram(got[0])
             assert bad == 0
             msgs += ok
         tel = []
-        while (got := tel_rx.recv(0.2)) is not None:
+        while (got := tel_rx.recv(0.05)) is not None:
             tel.append(json.loads(got[0]))
     finally:
         rx.close()
@@ -413,9 +414,10 @@ def _detect_cmd() -> list[str]:
 def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
     record = tmp_path / "spectra.npz"
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+    tel_rx = UdpReceiver("127.0.0.1", 0)  # one telemetry datagram per realtime frame
     proc = subprocess.Popen(
         [*_detect_cmd(), "--source", "sim", "--baseline", "2", "--record", str(record),
-         "--port", str(free_udp_port), "--telemetry-port", str(free_udp_port),
+         "--port", str(free_udp_port), "--telemetry-port", str(tel_rx.port),
          "--cal", str(tmp_path / "none.json")],
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env,
     )  # fmt: skip
@@ -431,7 +433,12 @@ def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
             if "Enregistrement des spectres" in line:
                 break
         assert any("Enregistrement des spectres" in s for s in seen), "".join(seen)
-        time.sleep(1.0)  # a few realtime frames
+        # a few realtime frames (waited for on the telemetry channel, not with a fixed sleep)
+        n_frames = 0
+        deadline = time.monotonic() + 10
+        while n_frames < 3 and time.monotonic() < deadline:
+            n_frames += tel_rx.recv(0.5) is not None
+        assert n_frames >= 3
         assert not record.exists()  # nothing flushed yet (60 s flush period)
         proc.send_signal(sig)
         rc = proc.wait(timeout=10)
@@ -442,6 +449,7 @@ def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
             proc.wait()
         if proc.stderr is not None:
             proc.stderr.close()
+        tel_rx.close()
     assert rc == 0, rest
     assert "Spectres enregistrés" in rest
     with np.load(record) as z:

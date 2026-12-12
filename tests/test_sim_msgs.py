@@ -233,7 +233,7 @@ def test_cli_main_sends_real_udp():
     datagrams: list[bytes] = []
     truths: list[bytes] = []
     result: list[int] = []
-    argv = ["--scenario", "approach", "--speed", "20", "--max-seconds", "2",
+    argv = ["--scenario", "approach", "--speed", "40", "--max-seconds", "1",
             "--port", str(rx.port), "--telemetry-port", str(tel.port)]
     th = threading.Thread(target=lambda: result.append(sim_cli.main(argv)))
     t_start = time.time()
@@ -273,7 +273,7 @@ def test_cli_telemetry_goes_to_localhost_even_with_lan_host():
     tel = UdpReceiver(port=0)
     try:
         args = sim_cli.build_parser().parse_args(
-            ["--scenario", "approach", "--speed", "50", "--max-seconds", "0.5", "--host", "127.0.0.2",
+            ["--scenario", "approach", "--speed", "50", "--max-seconds", "0.1", "--host", "127.0.0.2",
              "--port", "9", "--telemetry-port", str(tel.port)])  # fmt: skip
         assert args.telemetry_host == "127.0.0.1"
         assert sim_cli.run(args) == 0
