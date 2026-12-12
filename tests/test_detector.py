@@ -1,0 +1,316 @@
+"""Detector core (SPEC §7.6, acceptance list L4 in §9.3).
+
+Frames come from a small local generator (the L5 simulator is developed in parallel):
+noise -105 dBm per bin with exponential fluctuation, bursty Wi-Fi (p = 0.3) and flat emitters.
+"""
+
+from __future__ import annotations
+
+import warnings
+from dataclasses import dataclass, field
+
+import numpy as np
+import pytest
+
+from pf.config import BANDS_HZ
+from pf.detect.detector import Detection, Detector, DetectorConfig, Reference
+from pf.spectrum.base import SpectrumFrame
+
+BIN_HZ = 200e3
+RATE_HZ = 8.0
+T0 = 1_765_500_000.0
+NOISE_DBM = -105.0
+WIFI_DBM = -80.0
+WIFI_CHANNELS_HZ = (2.412e9, 2.437e9, 2.462e9, 5.745e9)
+WIFI_BW_HZ = 20e6
+WIFI_P = 0.3
+
+
+def make_grid(bin_hz: float = BIN_HZ, offset_hz: float = 0.0) -> np.ndarray:
+    return np.concatenate([np.arange(lo + bin_hz / 2 + offset_hz, hi, bin_hz) for lo, hi in BANDS_HZ])
+
+
+def dbm(x: float) -> float:
+    return 10.0 ** (x / 10.0)
+
+
+@dataclass
+class Emitter:
+    f_center_hz: float
+    bw_hz: float
+    bin_dbm: float  # mean power per bin
+    t_on: float = 0.0  # seconds since T0
+    t_off: float = float("inf")
+    duty: float = 1.0  # 1.0: always on; 0.5: one frame out of two
+
+    def mask(self, freqs: np.ndarray) -> np.ndarray:
+        return np.abs(freqs - self.f_center_hz) < self.bw_hz / 2
+
+    def total_dbm(self, freqs: np.ndarray) -> float:
+        return 10.0 * np.log10(dbm(self.bin_dbm) * int(np.sum(self.mask(freqs))))
+
+    def active(self, k: int, ts: float) -> bool:
+        if not (self.t_on <= ts < self.t_off):
+            return False
+        if self.duty >= 1.0:
+            return True
+        period = round(1.0 / self.duty)
+        return k % period == 0
+
+
+@dataclass
+class FrameGen:
+    seed: int = 0
+    emitters: list[Emitter] = field(default_factory=list)
+    wifi: bool = True
+    freqs: np.ndarray = field(default_factory=make_grid)
+    bin_hz: float = BIN_HZ
+    t_start: float = 0.0  # seconds since T0 of the first frame
+
+    def __post_init__(self) -> None:
+        self.rng = np.random.default_rng(self.seed)
+        self.k = 0
+        self.wifi_masks = [np.abs(self.freqs - f) < WIFI_BW_HZ / 2 for f in WIFI_CHANNELS_HZ]
+
+    def next(self) -> SpectrumFrame:
+        ts = self.t_start + self.k / RATE_HZ
+        n = self.freqs.size
+        mean = np.full(n, dbm(NOISE_DBM))
+        if self.wifi:
+            for m in self.wifi_masks:
+                if self.rng.random() < WIFI_P:
+                    mean[m] += dbm(WIFI_DBM)
+        for e in self.emitters:
+            if e.active(self.k, ts):
+                mean[e.mask(self.freqs)] += dbm(e.bin_dbm)
+        lin = mean * self.rng.exponential(1.0, n)
+        frame = SpectrumFrame(
+            t=T0 + ts,
+            freqs_hz=self.freqs,
+            power_dbm=(10.0 * np.log10(lin)).astype(np.float32),
+            bin_hz=self.bin_hz,
+            rbw_hz=self.bin_hz,
+            calibrated=True,
+        )
+        self.k += 1
+        return frame
+
+    def run(self, det: Detector, until_s: float) -> list[Detection]:
+        out = []
+        while self.t_start + self.k / RATE_HZ < until_s:
+            d = det.push(self.next())
+            if d is not None:
+                out.append(d)
+        return out
+
+
+def rel(d: Detection) -> float:
+    return d.t - T0
+
+
+DRONE = dict(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 10.0)
+
+
+# ---------------------------------------------------------------- baseline
+
+
+def test_baseline_then_armed_and_period():
+    cfg = DetectorConfig(baseline_s=20.0)
+    det = Detector(cfg)
+    gen = FrameGen(seed=1)
+    assert det.state == "baseline" and det.reference is None and det.last_stats() is None
+    # fewer than 3 frames in the window: nothing to say
+    assert det.push(gen.next()) is None
+    assert det.push(gen.next()) is None
+
+    dets = gen.run(det, 19.9)
+    assert det.state == "baseline" and det.reference is None
+    assert all(not d.detected and d.f_center_hz is None for d in dets)
+    assert 0.9 < det.baseline_progress < 1.0
+
+    dets += gen.run(det, 20.6)
+    assert det.state == "armed" and det.baseline_progress == 1.0
+    ref = det.reference
+    assert ref is not None
+    assert ref.levels_db.shape == (2, gen.freqs.size)
+    assert np.array_equal(ref.freqs_hz, gen.freqs) and ref.bin_hz == BIN_HZ
+    # Wi-Fi bins got a higher threshold than quiet bins
+    wifi_bins = np.abs(gen.freqs - 2.437e9) < 8e6
+    quiet_bins = np.abs(gen.freqs - 5.85e9) < 8e6
+    assert np.median(ref.levels_db[1, wifi_bins]) > np.median(ref.levels_db[1, quiet_bins]) + 15
+
+    # one Detection every period_s
+    ts = np.array([d.t for d in dets])
+    assert np.allclose(np.diff(ts), cfg.period_s)
+
+    freqs, cont = det.last_stats()
+    assert freqs.shape == cont.shape == gen.freqs.shape
+
+
+# ------------------------------------------------------------ false alarms
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_no_false_alarm_noise_and_bursty_wifi(seed):
+    det = Detector(DetectorConfig())
+    dets = FrameGen(seed=seed).run(det, 300.0)
+    assert det.state == "armed"
+    assert len(dets) >= 590
+    assert not any(d.detected for d in dets)
+
+
+# --------------------------------------------------------------- detection
+
+
+def test_detects_flat_10mhz_emitter():
+    t_on = 25.0
+    drone = Emitter(**DRONE, t_on=t_on)
+    gen = FrameGen(seed=3, emitters=[drone])
+    det = Detector(DetectorConfig())
+    dets = gen.run(det, t_on + 15.0)
+
+    before = [d for d in dets if rel(d) < t_on]
+    assert not any(d.detected for d in before)
+    first = next(d for d in dets if d.detected)
+    assert t_on <= rel(first) < t_on + 2.0
+
+    settled = [d for d in dets if rel(d) >= t_on + 3.0]
+    assert settled and all(d.detected for d in settled)
+    p_true = drone.total_dbm(gen.freqs)
+    for d in settled:
+        assert d.kind == "continuous"
+        assert abs(d.f_center_hz - 5.800e9) <= 0.5e6
+        assert abs(d.bw_hz - 10e6) <= 2e6
+        assert abs(d.p_dbm - p_true) <= 1.5
+        assert d.excess_db > DetectorConfig().margin_db
+
+
+def test_narrow_1mhz_emitter_not_detected():
+    narrow = Emitter(f_center_hz=5.800e9, bw_hz=1e6, bin_dbm=NOISE_DBM + 20.0, t_on=25.0)
+    det = Detector(DetectorConfig())
+    dets = FrameGen(seed=4, emitters=[narrow]).run(det, 60.0)
+    assert not any(d.detected for d in dets)
+
+
+def test_half_duty_emitter_is_bursty():
+    t_on = 25.0
+    burst = Emitter(**DRONE, t_on=t_on, duty=0.5)
+    det = Detector(DetectorConfig())
+    dets = FrameGen(seed=5, emitters=[burst]).run(det, t_on + 20.0)
+    first = next(d for d in dets if d.detected)
+    assert rel(first) < t_on + 2.0
+    settled = [d for d in dets if rel(d) >= t_on + 2.0]
+    assert all(d.detected for d in settled)
+    assert all(d.kind == "bursty" for d in settled)
+    assert abs(np.median([d.f_center_hz for d in settled]) - 5.800e9) <= 0.5e6
+
+
+def test_strong_emitter_on_wifi_channel_detected():
+    t_on = 25.0
+    strong = Emitter(f_center_hz=2.437e9, bw_hz=10e6, bin_dbm=-70.0, t_on=t_on)
+    det = Detector(DetectorConfig())
+    dets = FrameGen(seed=6, emitters=[strong]).run(det, t_on + 10.0)
+    assert not any(d.detected for d in dets if rel(d) < t_on)
+    settled = [d for d in dets if rel(d) >= t_on + 3.0]
+    assert settled and all(d.detected for d in settled)
+    assert all(abs(d.f_center_hz - 2.437e9) <= 1e6 for d in settled)
+
+
+def test_continuous_group_preferred_over_stronger_bursty():
+    t_on = 25.0
+    cont = Emitter(**DRONE, t_on=t_on)
+    # one frame in three, 25 dB above noise: more integrated power than the continuous one
+    burst = Emitter(f_center_hz=5.850e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 25.0, t_on=t_on, duty=1 / 3)
+    det = Detector(DetectorConfig())
+    dets = FrameGen(seed=7, emitters=[cont, burst]).run(det, t_on + 10.0)
+    settled = [d for d in dets if rel(d) >= t_on + 3.0]
+    assert settled and all(d.kind == "continuous" and abs(d.f_center_hz - 5.8e9) < 0.5e6 for d in settled)
+
+
+# -------------------------------------------------------------- hysteresis
+
+
+@pytest.mark.parametrize("release", [2, 4])
+def test_release_after_exactly_release_negative_evaluations(release):
+    t_on, t_off = 25.0, 40.0
+    drone = Emitter(**DRONE, t_on=t_on, t_off=t_off)
+    det = Detector(DetectorConfig(release=release))
+    dets = FrameGen(seed=8, emitters=[drone]).run(det, t_off + 10.0)
+    after = [d for d in dets if rel(d) >= t_on + 3.0]
+    i_neg = next(i for i, d in enumerate(after) if d.f_center_hz is None)
+    assert all(d.detected and d.f_center_hz is not None for d in after[:i_neg])
+    tail = after[i_neg:]
+    # release - 1 evaluations still detected (measurements None), then released
+    for d in tail[: release - 1]:
+        assert d.detected and d.f_center_hz is None and d.p_dbm is None and d.kind is None
+    assert not tail[release - 1].detected
+    assert all(not d.detected for d in tail[release - 1 :])
+
+
+def test_confirm_needs_consecutive_positives():
+    t_on = 25.0
+    drone = Emitter(**DRONE, t_on=t_on)
+    det = Detector(DetectorConfig(confirm=3))
+    dets = FrameGen(seed=9, emitters=[drone]).run(det, t_on + 5.0)
+    after = [d for d in dets if rel(d) >= t_on]
+    i_first = next(i for i, d in enumerate(after) if d.detected)
+    assert i_first >= 2  # at least confirm - 1 positive evaluations before
+
+
+# ------------------------------------------------------------------ ignore
+
+
+def test_ignore_hz_masks_band():
+    drone = Emitter(**DRONE, t_on=25.0)
+    det = Detector(DetectorConfig(ignore_hz=((5.79e9, 5.81e9),)))
+    dets = FrameGen(seed=10, emitters=[drone]).run(det, 40.0)
+    assert not any(d.detected for d in dets)
+
+    # same scene without ignore_hz: detected
+    det = Detector(DetectorConfig())
+    dets = FrameGen(seed=10, emitters=[drone]).run(det, 40.0)
+    assert any(d.detected for d in dets)
+
+
+# ---------------------------------------------------------------- reference
+
+
+def test_reference_save_load_roundtrip(tmp_path):
+    det = Detector(DetectorConfig(baseline_s=5.0))
+    FrameGen(seed=11).run(det, 6.0)
+    ref = det.reference
+    assert ref is not None
+    ref = Reference(ref.freqs_hz, ref.levels_db, ref.bin_hz, {**ref.meta, "backend": "sim", "gain": None})
+    path = tmp_path / "reference.npz"
+    ref.save(path)
+    assert path.exists()
+    back = Reference.load(path)
+    assert np.array_equal(back.freqs_hz, ref.freqs_hz)
+    assert np.array_equal(back.levels_db, ref.levels_db)
+    assert back.bin_hz == ref.bin_hz
+    assert back.meta == ref.meta
+
+    # a detector built on a loaded reference is armed at once and detects
+    det2 = Detector(DetectorConfig(), back)
+    assert det2.state == "armed" and det2.baseline_progress == 1.0 and det2.reference is back
+    dets = FrameGen(seed=12, emitters=[Emitter(**DRONE, t_on=2.0)]).run(det2, 6.0)
+    assert any(d.detected for d in dets)
+
+
+def test_other_grid_is_interpolated_with_single_warning():
+    det = Detector(DetectorConfig(baseline_s=10.0))
+    FrameGen(seed=13).run(det, 10.5)
+    assert det.state == "armed"
+
+    other = make_grid(bin_hz=250e3, offset_hz=30e3)
+    gen = FrameGen(seed=14, emitters=[Emitter(**DRONE, t_on=12.0)], freqs=other, bin_hz=250e3, t_start=10.625)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        dets = gen.run(det, 20.0)
+    grid_warnings = [w for w in caught if "grid" in str(w.message)]
+    assert len(grid_warnings) == 1
+    freqs, cont = det.last_stats()
+    assert freqs.size == det.reference.freqs_hz.size == cont.size
+    assert not any(d.detected for d in dets if rel(d) < 12.0)
+    settled = [d for d in dets if rel(d) >= 15.0]
+    assert settled and all(d.detected and abs(d.f_center_hz - 5.8e9) < 0.5e6 for d in settled)
