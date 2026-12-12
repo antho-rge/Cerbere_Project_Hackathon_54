@@ -164,16 +164,14 @@ class Detector:
             self._t_start = t
 
         win = self._window
-        win.append((t, power))
         while win and t - win[0][0] >= self.cfg.window_s - _EPS_T:
             win.popleft()
-            if not win:
-                break
-        if not win:  # window_s <= 0: keep at least the newest frame
-            win.append((t, power))
+        win.append((t, power))
 
         if self.state == "baseline":
-            self.baseline_progress = min(1.0, max(0.0, (t - self._t_start) / self.cfg.baseline_s))
+            elapsed = t - self._t_start
+            progress = elapsed / self.cfg.baseline_s if self.cfg.baseline_s > 0 else 1.0
+            self.baseline_progress = min(1.0, max(0.0, progress))
 
         if self._next_eval is not None and t < self._next_eval - _EPS_T:
             return None
@@ -202,7 +200,9 @@ class Detector:
         group = self._best_group(stats, mean_lin)
         self._hysteresis(group is not None)
         if self._detected and group is not None:
-            return Detection(t, True, group.f_center_hz, group.bw_hz, group.p_dbm, group.kind, group.excess_db)
+            return Detection(
+                t, True, group.f_center_hz, group.bw_hz, group.p_dbm, group.kind, group.excess_db
+            )
         return Detection(t, self._detected, None, None, None, None, None)
 
     def _finish_baseline(self, t: float) -> None:

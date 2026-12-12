@@ -108,7 +108,7 @@ def rel(d: Detection) -> float:
     return d.t - T0
 
 
-DRONE = dict(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 10.0)
+DRONE = {"f_center_hz": 5.800e9, "bw_hz": 10e6, "bin_dbm": NOISE_DBM + 10.0}
 
 
 # ---------------------------------------------------------------- baseline
