@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 import time
 from pathlib import Path
@@ -51,14 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         elapsed = time.monotonic() - t0
     except RsaError as e:
         return _fail(str(e))
-    except Exception as e:  # unexpected wrapper behaviour: still no raw traceback
+    except Exception as e:  # noqa: BLE001 - unexpected wrapper behaviour: still no raw traceback
         return _fail(f"erreur inattendue {type(e).__name__} : {e}")
     finally:
         if source is not None:
-            try:
+            with contextlib.suppress(Exception):
                 source.close()
-            except Exception:
-                pass
 
     rate = len(frames) / elapsed if elapsed > 0 else float("inf")
     print(f"Balayages : {len(frames)} en {elapsed:.2f} s → {rate:.1f} balayages/s")

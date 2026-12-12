@@ -15,6 +15,7 @@ Optional device attributes read by `RsaSource` after `configure()` (not part of 
 
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import time
@@ -154,7 +155,7 @@ class TekRsaDevice:
     def connect(self) -> dict:
         check_libs(self.lib_dir)
         try:
-            import rsa_api  # noqa: PLC0415 - lazy: optional extra + proprietary library
+            import rsa_api  # lazy: optional extra + proprietary library
         except ImportError as e:
             raise RsaError(
                 "module Python rsa_api absent : lancer `uv sync --extra rsa` (paquet tekrsa-api-wrap) ; "
@@ -187,7 +188,7 @@ class TekRsaDevice:
                 "api_version": raw.get("apiVersion", "?"),
                 "fw_version": raw.get("fwVersion", "?"),
             }
-        except Exception as e:  # informational only
+        except Exception as e:  # noqa: BLE001 - informational only
             info = {"model": "RSA (infos indisponibles)", "error": str(e)}
         return info
 
@@ -224,11 +225,9 @@ class TekRsaDevice:
         rsa, self._rsa = self._rsa, None
         if rsa is None:
             return
-        try:
+        with contextlib.suppress(Exception):  # best effort on shutdown
             rsa.DEVICE_Stop()
             rsa.DEVICE_Disconnect()
-        except Exception:  # best effort on shutdown
-            pass
 
     def _require(self) -> Any:
         if self._rsa is None:
@@ -248,7 +247,7 @@ class _wrap:
 
     def __exit__(self, _exc_type: object, exc: BaseException | None, _tb: object) -> None:
         if exc is None or isinstance(exc, RsaError) or not isinstance(exc, Exception):
-            return None  # propagate unchanged (or no exception)
+            return  # propagate unchanged (or no exception)
         raise RsaError(f"erreur du wrapper rsa_api pendant {self.step} : {exc!r}") from exc
 
 
