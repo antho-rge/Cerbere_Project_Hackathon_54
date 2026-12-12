@@ -96,7 +96,9 @@ def sim_source_at_gain(cfg: RadarConfig, scenario_name: str, seed: int, gain_db:
 
 
 def scan_gains(cfg: RadarConfig, kind: str, scenario_name: str = "approach", seed: int = 0,
-               gains=RTL_GAINS_DB, seconds: float = SCAN_SECONDS, out=None) -> list[GainMeasure]:
+               gains=None, seconds: float = SCAN_SECONDS, out=None) -> list[GainMeasure]:
+    if gains is None:
+        gains = RTL_GAINS_DB
     n = int(round(seconds * cfg.rx_sample_rate))
     res: list[GainMeasure] = []
     for g in gains:
@@ -218,8 +220,10 @@ def _tone_label(cfg: RadarConfig, k: int) -> str:
     return f"{cfg.tones_hz[k] / 1e6:.3f} MHz"
 
 
-def run_check(cfg: RadarConfig, source, seconds: float, out=sys.stdout) -> int:
+def run_check(cfg: RadarConfig, source, seconds: float, out=None) -> int:
     """Runs the check loop on `source` and prints the report. Returns the exit code."""
+    if out is None:
+        out = sys.stdout
     ch = Channelizer(cfg)
     fe = FloorEstimator(cfg)
     K = cfg.n_tones
