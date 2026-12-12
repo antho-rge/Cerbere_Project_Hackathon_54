@@ -18,6 +18,15 @@ SOURCES = ("rsa", "radar")
 RADAR_DEFAULT_SIGMA_M = 2.5  # SPEC §11.1: radar message without range_sigma_m
 RADAR_CONFIRM_WINDOW_S = 1.0
 REJECT_WINDOW_S = 3.0
+# Passive range errors come from slow, correlated shadowing (minutes-scale in the field, tau ~3 s in the
+# simulator), not independent noise: successive 1-s buckets are not independent measurements. The filter
+# therefore sees each passive measurement with its sigma inflated by this factor (L11 tuning). Without it the
+# track follows shadowing trends as if they were motion and the announced sigma is far too optimistic.
+PASSIVE_SIGMA_INFLATION = 2.0
+# Same reason for the P0 recalibrator: one update per 1-s bucket, successive buckets share the same shadowing,
+# so each is worth less than an independent 3-dB sample. With P0Recalibrator's 3 dB default the offset sigma
+# shrinks below its real error (the passive sigma then becomes overconfident after the radar leaves).
+P0_SIGMA_MEAS_DB = 5.0
 HEALTH_RATE_WINDOW_S = 5.0
 SKEW_SAMPLES = 20
 ETA_MAX_S = 999.0
@@ -279,7 +288,7 @@ class FusionEngine:
 
     def _recalibrator(self, band: str) -> P0Recalibrator:
         if band not in self._recal:
-            self._recal[band] = P0Recalibrator(self._model(band).sigma_db)
+            self._recal[band] = P0Recalibrator(self._model(band).sigma_db, sigma_meas_db=P0_SIGMA_MEAS_DB)
         return self._recal[band]
 
     def _corrected(self, band: str) -> LogDistanceModel:
@@ -379,7 +388,7 @@ class FusionEngine:
                 self._recalibrator(band).update(t_meas, p_mean, self._model(band), kf.r_m, kf.sigma_r_m)
         r, sigma = self._passive_range(*meas)  # ...then the range from the recalibrated model
         if r is not None and sigma is not None:
-            self._range_measurement("rsa", r, sigma, t_meas)
+            self._range_measurement("rsa", r, PASSIVE_SIGMA_INFLATION * sigma, t_meas)
 
     # ------------------------------------------------------------------ radar (rule 3)
     def _on_radar(self, msg: RadarMsg, t: float) -> None:
@@ -417,10 +426,17 @@ class FusionEngine:
             return
         rejects = self._rejects[src]  # rule 7
         rejects.append(t)
-        while rejects and rejects[0] < t - REJECT_WINDOW_S:
+        window = self._reject_window_s(src)
+        while rejects and rejects[0] < t - window:
             rejects.popleft()
         if len(rejects) >= cfg.reinit_after:
             self._new_track(src, z_m, sigma_m, t)
+
+    def _reject_window_s(self, src: str) -> float:
+        """Rule 7 window: 3 s, but long enough for reinit_after passive buckets (one update per bucket)."""
+        if src == "rsa":
+            return max(REJECT_WINDOW_S, (self.cfg.reinit_after + 1) * self.cfg.passive_bucket_s)
+        return REJECT_WINDOW_S
 
     def _new_track(self, src: str, z_m: float, sigma_m: float, t: float) -> None:
         self._kf = RangeKalman(z_m, sigma_m, t, sigma_a_mps2=self.cfg.sigma_a_mps2)
