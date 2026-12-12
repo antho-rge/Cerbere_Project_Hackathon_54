@@ -204,8 +204,8 @@ class FloorEstimator:
     ρ relative to the direct path (level ρ² in dBc, i.e. 20·log10 ρ) at Doppler f gives
     |d + e| ≈ |d|·(1 + ρ·cos(2πft + ψ)), so a carries a sinusoid of amplitude ρ. With a Hann window
     w, its spectral peak is |X(f)| ≈ (ρ/2)·Σw, i.e. P_peak = ρ²·(Σw)²/4. The detector declares a
-    detection when P_peak ≥ T·noise, with noise = median(P[Doppler band])/ln 2 (mean noise power per
-    bin) and T = 10^(detect_snr_db/10) (13 dB). Hence the smallest detectable echo:
+    detection when P_peak ≥ T·noise, with noise = median(P[Doppler band, minus the --notch bins])/ln 2
+    (mean noise power per bin) and T = 10^(detect_snr_db/10) (13 dB). Hence the smallest detectable echo:
 
         floor_dBc = 10·log10( 4·T·noise / (Σw)² )
 
@@ -218,6 +218,9 @@ class FloorEstimator:
         self.dp = DopplerProcessor(cfg)
         self.thr = 10.0 ** (cfg.detect_snr_db / 10.0)
         self.wsum = float(np.sum(self.dp.window))
+        # same noise bins as the detector: the Doppler band minus the --notch lines (B3)
+        dp = self.dp
+        self.noise_bins = dp.noise_bins if dp.noise_bins is not None else slice(dp.band_lo, dp.band_hi)
 
     def floor_dbc(self, z: np.ndarray) -> tuple[float, ...]:
         z = np.atleast_2d(np.asarray(z))
@@ -227,7 +230,7 @@ class FloorEstimator:
         a = self.dp._detrend(a)
         X = np.fft.rfft(a * self.dp.window, self.cfg.nfft, axis=1)
         P = X.real ** 2 + X.imag ** 2
-        noise = np.median(P[:, self.dp.band_lo:self.dp.band_hi], axis=1) / math.log(2.0)
+        noise = np.median(P[:, self.noise_bins], axis=1) / math.log(2.0)
         lin = 4.0 * self.thr * noise / self.wsum ** 2
         return tuple(float(10.0 * math.log10(v)) if v > 0 else -200.0 for v in lin)
 

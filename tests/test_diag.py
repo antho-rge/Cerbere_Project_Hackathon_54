@@ -255,3 +255,48 @@ def test_check_range_uses_link(cfg, capsys):
     freq = sum(cfg.tones_hz) / 2
     assert r40 == pytest.approx(detection_range_m(floor, coupling_db=-40.0, freq_hz=freq), rel=0.02)
     assert math.isfinite(r40)
+
+
+
+def _frames_with_mains(cfg, n, m=0.001, sigma=1e-3, seed=5):
+    """Two tones, slow-time noise, envelope lines at 50 and 100 Hz (~20 dB above the noise:
+    below the Hann-sidelobe limit of the notch, F9.2)."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(n) / cfg.slow_rate
+    noise = sigma * (rng.standard_normal((2, n)) + 1j * rng.standard_normal((2, n)))
+    am = 1.0 + m * np.cos(2 * np.pi * 50.0 * t + 0.3) + m * np.cos(2 * np.pi * 100.0 * t + 1.1)
+    return (1.0 + noise) * am[None, :], 1.0 + noise
+
+
+def test_floor_ignores_notched_lines(cfg):
+    """Review F9.1: the floor uses the detector's noise bins (Doppler band minus --notch)."""
+    notched = cfg.replace(notch_hz=(50.0, 100.0))
+    fe_n, fe = diag.FloorEstimator(notched), diag.FloorEstimator(cfg)
+    assert np.array_equal(np.asarray(fe_n.noise_bins), DopplerProcessor(notched).noise_bins)
+    bias_n, bias = [], []
+    for seed in range(8):
+        z_lines, z_clean = _frames_with_mains(cfg, cfg.frame_len, seed=seed)
+        ref = np.array(fe_n.floor_dbc(z_clean))
+        bias_n.append(np.array(fe_n.floor_dbc(z_lines)) - ref)
+        bias.append(np.array(fe.floor_dbc(z_lines)) - ref)
+    assert abs(float(np.mean(bias_n))) < 0.15, np.mean(bias_n)
+    assert float(np.mean(bias)) > 0.3, np.mean(bias)  # control: the lines bias an un-notched floor up
+
+
+def test_spectrogram_noise_ignores_notched_lines(cfg):
+    from radar.plot import doppler_spectrogram
+
+    notched = cfg.replace(notch_hz=(50.0, 100.0))
+    n = 16 * cfg.frame_len
+    z_lines, z_clean = _frames_with_mains(cfg, n)
+    bins = DopplerProcessor(notched).noise_bins
+
+    def med_db(c, z):
+        rec = {"z": z.astype(np.complex64), "locked": np.ones(z.shape, bool), "clip": np.zeros(n, np.float32),
+               "index0": 0, "t0": 0.0, "slow_rate": cfg.slow_rate, "path": "x"}
+        _, _, S = doppler_spectrogram(c, [rec])
+        return float(np.median(S[bins[bins < S.shape[0]]]))
+
+    ref = med_db(notched, z_clean)
+    assert abs(med_db(notched, z_lines) - ref) < 0.15
+    assert med_db(cfg, z_lines) - ref < -0.3  # control: un-notched noise is biased up, SNR down

@@ -81,6 +81,7 @@ def doppler_spectrogram(cfg: RadarConfig, records: list[dict]) -> tuple[np.ndarr
     (t_unix (n_frames,), freqs (n_bins,), S_db (n_bins, n_frames)) limited to 0–200 Hz.
     """
     proc = DopplerProcessor(cfg)
+    noise_bins = proc.noise_bins if proc.noise_bins is not None else slice(proc.band_lo, proc.band_hi)
     L, hop, rate = cfg.frame_len, cfg.hop, cfg.slow_rate
     n_bins = int(np.searchsorted(proc.freqs, F_MAX_PLOT_HZ, side="right"))
     freqs = proc.freqs[:n_bins]
@@ -100,7 +101,7 @@ def doppler_spectrogram(cfg: RadarConfig, records: list[dict]) -> tuple[np.ndarr
             a = proc._detrend(a)
             X = np.fft.rfft(a * proc.window, proc.nfft, axis=2)
             P = X.real**2 + X.imag**2
-            noise = np.median(P[:, :, proc.band_lo:proc.band_hi], axis=2) / math.log(2.0)
+            noise = np.median(P[:, :, noise_bins], axis=2) / math.log(2.0)  # --notch excluded, as the detector
             S = (P / np.maximum(noise, _EPS)[:, :, None]).mean(axis=1)  # (F, nfft/2+1)
             cols.append(10.0 * np.log10(np.maximum(S[:, :n_bins], _EPS)))
             times.append(seg_t0 + (index0 + st + L / 2.0) / rate)
