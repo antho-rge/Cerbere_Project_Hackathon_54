@@ -1,0 +1,248 @@
+"""Channelizer (spec §5.4): per-tone narrowband slow-time signals at 1 kHz.
+
+Stage 1: fixed mix by exp(-j2π·o_k·n/fs) (precomputed table, periodic over one
+slow sample = 2 400 input samples) and mean over 24 -> 100 kHz.
+Acquisition: Hann-windowed FFT (zero-padded to 32 768) of one internal block,
+strongest peak within ±40 kHz, parabolic interpolation -> δ̂_k.
+Stage 2: phase-continuous NCO at δ̂_k and mean over 100 -> 1 kHz.
+Tracking: once per internal block (100 slow samples = 0.1 s, counted globally
+from the first sample), f_res = angle(Σ z[n+1]·conj z[n])·fs_slow/2π and
+δ̂_k += 0.5·f_res. Loss of lock (level drop > 20 dB vs. the acquisition block,
+or |f_res| > 300 Hz) marks the block unlocked and re-acquires on the next one.
+
+All per-block decisions are taken on complete internal blocks, so the output
+does not depend on how the input stream is cut into calls (apart from the
+samples emitted before a block's acquisition could complete).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from .config import RadarConfig
+
+ACQ_NFFT = 32_768
+ACQ_SEARCH_HZ = 40e3
+ACQ_MIN_PEAK_DB = 20.0  # acquisition peak must stand this far above the median spectrum
+TRACK_GAIN = 0.5
+LOSS_LEVEL_DB = 20.0
+LOSS_FRES_HZ = 300.0
+MAX_LEVEL_REJECTS = 10  # after this many acquisitions refused only for low level, accept the new level
+LEVEL_FLOOR_DBFS = -200.0
+CLIP_THRESHOLD = 1.0 - 1e-6
+
+
+@dataclass
+class ChannelizerOutput:
+    z: np.ndarray  # complex64, (K, n_slow)
+    locked: np.ndarray  # bool, (K, n_slow)
+    level_dbfs: tuple[float, ...]
+    freq_offset_hz: tuple[float, ...]
+    clip_fraction: float
+
+
+def _boxcar_gain(f_hz: float, decim: int, fs: float) -> float:
+    """Amplitude response of a length-`decim` moving average at frequency f."""
+    a = math.pi * f_hz / fs
+    s = math.sin(a)
+    if abs(s) < 1e-12:
+        return 1.0
+    return math.sin(decim * a) / (decim * s)
+
+
+class _ToneTracker:
+    """Stage 2 + acquisition + tracking for one tone, fed with the 100 kHz stream."""
+
+    def __init__(self, fs1: float, fs_slow: float, d1: int, fs_in: float, d2: int, block_slow: int):
+        self.fs1 = fs1
+        self.fs_slow = fs_slow
+        self.d1 = d1
+        self.fs_in = fs_in
+        self.d2 = d2
+        self.block_slow = block_slow
+        self.block1 = block_slow * d2  # stage-1 samples per internal block
+        self.acq_buf = np.zeros(self.block1, dtype=np.complex64)
+        self.blk_z = np.zeros(block_slow, dtype=np.complex64)
+        mask_f = np.fft.fftshift(np.fft.fftfreq(ACQ_NFFT, d=1.0 / fs1))
+        self._acq_idx = np.nonzero(np.abs(mask_f) <= ACQ_SEARCH_HZ)[0]
+        self._acq_freqs = mask_f
+        self._acq_win = np.hanning(self.block1)
+        self.reset()
+
+    def reset(self) -> None:
+        self.pos = 0  # stage-1 index inside the current internal block
+        self.acquiring = True  # mode of the current internal block
+        self.has_delta = False  # an acquisition has been made at least once
+        self.delta = 0.0  # δ̂ (Hz)
+        self.phase0 = 0.0  # NCO phase at the start of the current block (rad)
+        self.ref_level: float | None = None
+        self.level_rejects = 0
+
+    # ---- signal processing ---------------------------------------------------
+
+    def _stage2(self, y: np.ndarray, start: int, delta: float) -> np.ndarray:
+        """Mix y (stage-1 samples at in-block positions start..) by the NCO and decimate."""
+        n = start + np.arange(y.size, dtype=np.float64)
+        ph = self.phase0 + (2.0 * math.pi * delta / self.fs1) * n
+        lo = np.exp(-1j * ph)
+        g = 1.0 / _boxcar_gain(delta, self.d1, self.fs_in)  # undo stage-1 droop at δ̂
+        z = (y * lo).reshape(-1, self.d2).mean(axis=1) * g
+        return z.astype(np.complex64)
+
+    def _acquire(self, buf: np.ndarray) -> tuple[float, bool]:
+        X = np.fft.fftshift(np.fft.fft(buf * self._acq_win, ACQ_NFFT))
+        P = X.real**2 + X.imag**2
+        idx = self._acq_idx
+        Pm = P[idx]
+        i = int(np.argmax(Pm))
+        k = int(idx[i])
+        peak = float(P[k])
+        f = float(self._acq_freqs[k])
+        df = self.fs1 / ACQ_NFFT
+        if 0 < k < ACQ_NFFT - 1 and P[k - 1] > 0 and P[k + 1] > 0 and peak > 0:
+            a, b, c = math.log(P[k - 1]), math.log(peak), math.log(P[k + 1])
+            den = a - 2.0 * b + c
+            if den < 0:
+                f += 0.5 * (a - c) / den * df
+        med = float(np.median(Pm))
+        ok = peak > 0 and peak >= 10 ** (ACQ_MIN_PEAK_DB / 10) * med
+        return f, ok
+
+    def _block_stats(self, z: np.ndarray) -> tuple[float, float]:
+        zd = z.astype(np.complex128)
+        r = np.sum(zd[1:] * np.conj(zd[:-1]))
+        f_res = math.atan2(r.imag, r.real) * self.fs_slow / (2.0 * math.pi)
+        level = float(np.mean(np.abs(zd)))
+        return f_res, level
+
+    # ---- streaming -------------------------------------------------------------
+
+    def feed(self, y: np.ndarray, z_out: np.ndarray, l_out: np.ndarray) -> None:
+        """Consume stage-1 samples y (multiple of d2); fill z_out/l_out (len(y)//d2)."""
+        i = 0
+        o = 0
+        n = y.size
+        while i < n:
+            take = min(n - i, self.block1 - self.pos)
+            seg = y[i : i + take]
+            ns = take // self.d2
+            s0 = self.pos // self.d2
+            if self.acquiring:
+                self.acq_buf[self.pos : self.pos + take] = seg
+                if self.has_delta:  # re-acquisition: keep the old estimate meanwhile
+                    z_out[o : o + ns] = self._stage2(seg, self.pos, self.delta)
+                else:
+                    z_out[o : o + ns] = 0
+                l_out[o : o + ns] = False
+            else:
+                zs = self._stage2(seg, self.pos, self.delta)
+                self.blk_z[s0 : s0 + ns] = zs
+                z_out[o : o + ns] = zs
+                l_out[o : o + ns] = True
+            self.pos += take
+            i += take
+            o += ns
+            if self.pos == self.block1:
+                self._end_block(z_out, l_out, o)
+                self.pos = 0
+
+    def _end_block(self, z_out: np.ndarray, l_out: np.ndarray, o_end: int) -> None:
+        o_start = max(0, o_end - self.block_slow)
+        first = self.block_slow - (o_end - o_start)  # in-block index of first sample of this call
+        delta_used = self.delta
+        if self.acquiring:
+            delta_new, peak_ok = self._acquire(self.acq_buf)
+            self.delta = delta_used = delta_new
+            self.has_delta = True
+            zs = self._stage2(self.acq_buf, 0, delta_used)
+            f_res, level = self._block_stats(zs)
+            level_ok = (
+                self.ref_level is None
+                or level >= self.ref_level * 10 ** (-LOSS_LEVEL_DB / 20)
+                or self.level_rejects + 1 >= MAX_LEVEL_REJECTS
+            )
+            accepted = peak_ok and level_ok and abs(f_res) <= LOSS_FRES_HZ
+            if peak_ok and not level_ok:
+                self.level_rejects += 1
+            z_out[o_start:o_end] = zs[first:]
+            if accepted:
+                self.ref_level = level
+                self.level_rejects = 0
+                self.acquiring = False
+                self.delta += TRACK_GAIN * f_res
+                l_out[o_start:o_end] = True
+            else:
+                l_out[o_start:o_end] = False
+        else:
+            f_res, level = self._block_stats(self.blk_z)
+            assert self.ref_level is not None
+            lost = level < self.ref_level * 10 ** (-LOSS_LEVEL_DB / 20) or abs(f_res) > LOSS_FRES_HZ
+            if lost:
+                l_out[o_start:o_end] = False
+                self.acquiring = True
+            else:
+                self.delta += TRACK_GAIN * f_res
+        self.phase0 = (self.phase0 + 2.0 * math.pi * delta_used * self.block1 / self.fs1) % (2.0 * math.pi)
+
+
+class Channelizer:
+    def __init__(self, cfg: RadarConfig):
+        fs = int(cfg.rx_sample_rate)
+        if fs % cfg.stage1_rate or cfg.stage1_rate % cfg.slow_rate:
+            raise ValueError("rx_sample_rate / stage1_rate / slow_rate doivent être des rapports entiers")
+        self.cfg = cfg
+        self.d1 = fs // cfg.stage1_rate
+        self.d2 = cfg.stage1_rate // cfg.slow_rate
+        self.unit = self.d1 * self.d2  # input samples per slow sample
+        block_slow = max(2, round(0.1 * cfg.slow_rate))
+        n = np.arange(self.unit, dtype=np.float64)
+        rows = []
+        for o in cfg.rx_offsets_hz:
+            cycles = o * self.unit / fs
+            if abs(cycles - round(cycles)) > 1e-6:
+                raise ValueError(f"décalage {o:.1f} Hz : pas un nombre entier de périodes sur {self.unit} échantillons")
+            rows.append(np.exp(-2j * math.pi * round(cycles) * n / self.unit))
+        self._table = np.array(rows, dtype=np.complex64).reshape(len(rows), 1, self.unit)
+        self._trackers = [
+            _ToneTracker(float(cfg.stage1_rate), float(cfg.slow_rate), self.d1, float(fs), self.d2, block_slow)
+            for _ in cfg.rx_offsets_hz
+        ]
+
+    @property
+    def n_tones(self) -> int:
+        return len(self._trackers)
+
+    def reset(self) -> None:
+        for t in self._trackers:
+            t.reset()
+
+    def process(self, x: np.ndarray) -> ChannelizerOutput:
+        x = np.asarray(x)
+        if x.ndim != 1:
+            raise ValueError("process() attend un tableau 1-D")
+        if x.size % self.unit:
+            raise ValueError(f"longueur {x.size} non multiple de {self.unit}")
+        x = np.ascontiguousarray(x, dtype=np.complex64)
+        K = self.n_tones
+        n_slow = x.size // self.unit
+        z = np.zeros((K, n_slow), dtype=np.complex64)
+        locked = np.zeros((K, n_slow), dtype=bool)
+        if x.size:
+            xr = x.view(np.float32)
+            clip = float(np.count_nonzero(np.abs(xr) >= CLIP_THRESHOLD)) / xr.size
+            # stage 1: fixed mix + mean over d1, one tone at a time to bound memory
+            xb = x.reshape(n_slow, self.unit)
+            for k, tr in enumerate(self._trackers):
+                y = (xb * self._table[k]).reshape(-1, self.d1).mean(axis=1)
+                tr.feed(y, z[k], locked[k])
+        else:
+            clip = 0.0
+        levels = []
+        for k in range(K):
+            m = float(np.mean(np.abs(z[k]))) if n_slow else 0.0
+            levels.append(max(LEVEL_FLOOR_DBFS, 20.0 * math.log10(m)) if m > 0 else LEVEL_FLOOR_DBFS)
+        offsets = tuple(float(t.delta) if t.has_delta else 0.0 for t in self._trackers)
+        return ChannelizerOutput(z=z, locked=locked, level_dbfs=tuple(levels), freq_offset_hz=offsets, clip_fraction=clip)

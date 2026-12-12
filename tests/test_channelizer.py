@@ -1,0 +1,260 @@
+import math
+import time
+
+import numpy as np
+import pytest
+
+from radar.channelizer import Channelizer, ChannelizerOutput
+from radar.config import RadarConfig
+from radar.iqformat import complex_to_cu8, cu8_to_complex
+
+FS = 2_400_000
+CFO_HZ = 7_300.0
+DRIFT_HZ_S = 2.0
+AMP = 0.25
+NOISE_LSB = 0.7
+
+
+def cfg_wide() -> RadarConfig:
+    return RadarConfig.from_profile("wide")
+
+
+def true_offset(t):
+    return CFO_HZ + DRIFT_HZ_S * np.asarray(t)
+
+
+def make_signal(cfg, duration_s, *, seed=0, amp_fn=None, quantize=True):
+    """Tones at the nominal rx offsets + common CFO with linear drift + noise, as seen after cu8."""
+    n = int(round(duration_s * FS))
+    t = np.arange(n) / FS
+    common = 2 * np.pi * (CFO_HZ * t + 0.5 * DRIFT_HZ_S * t * t)
+    x = np.zeros(n, dtype=np.complex128)
+    for k, o in enumerate(cfg.rx_offsets_hz):
+        a = AMP if amp_fn is None else amp_fn(k, t)
+        x += a * np.exp(1j * (2 * np.pi * o * t + common + 0.7 * k))
+    rng = np.random.default_rng(seed)
+    sigma = NOISE_LSB / 127.5
+    x += sigma * (rng.standard_normal(n) + 1j * rng.standard_normal(n))
+    if quantize:
+        return cu8_to_complex(complex_to_cu8(x))
+    return x.astype(np.complex64)
+
+
+def run_chunks(ch, x, sizes):
+    outs = []
+    i = 0
+    for s in sizes:
+        outs.append(ch.process(x[i : i + s]))
+        i += s
+    assert i == x.size
+    z = np.concatenate([o.z for o in outs], axis=1)
+    locked = np.concatenate([o.locked for o in outs], axis=1)
+    return z, locked, outs
+
+
+@pytest.fixture(scope="module")
+def sig2s():
+    return make_signal(cfg_wide(), 2.0)
+
+
+@pytest.fixture(scope="module")
+def nominal(sig2s):
+    ch = Channelizer(cfg_wide())
+    return run_chunks(ch, sig2s, [240_000] * 20)
+
+
+def test_output_shape_and_types(nominal):
+    z, locked, outs = nominal
+    assert z.shape == (2, 2000)
+    assert locked.shape == (2, 2000)
+    o = outs[0]
+    assert isinstance(o, ChannelizerOutput)
+    assert o.z.dtype == np.complex64 and o.z.shape == (2, 100)
+    assert o.locked.dtype == bool
+    assert len(o.level_dbfs) == 2 and len(o.freq_offset_hz) == 2
+    assert all(isinstance(v, float) for v in o.level_dbfs + o.freq_offset_hz)
+
+
+def test_length_not_multiple_raises():
+    ch = Channelizer(cfg_wide())
+    with pytest.raises(ValueError):
+        ch.process(np.zeros(2401, dtype=np.complex64))
+
+
+def test_empty_input():
+    ch = Channelizer(cfg_wide())
+    o = ch.process(np.zeros(0, dtype=np.complex64))
+    assert o.z.shape == (2, 0) and o.locked.shape == (2, 0)
+    assert o.level_dbfs == (-200.0, -200.0)
+    assert o.clip_fraction == 0.0
+
+
+def test_first_nominal_block_is_locked(nominal):
+    z, locked, _ = nominal
+    assert locked.all()
+
+
+def test_frequency_estimate_follows_truth(nominal):
+    _, _, outs = nominal
+    for i, o in enumerate(outs):
+        t_end = (i + 1) * 0.1
+        for k in range(2):
+            assert abs(o.freq_offset_hz[k] - true_offset(t_end)) < 10.0, (i, k, o.freq_offset_hz)
+
+
+def test_envelope_constant(nominal):
+    z, _, _ = nominal
+    env = np.abs(z[:, 100:])
+    rel = env / env.mean(axis=1, keepdims=True) - 1
+    assert np.max(np.abs(rel)) < 0.01
+
+
+def test_level_dbfs(nominal):
+    _, _, outs = nominal
+    expected = 20 * math.log10(AMP)
+    for o in outs:
+        for lv in o.level_dbfs:
+            assert abs(lv - expected) < 0.5
+
+
+def test_level_large_offset():
+    # stage-1 droop compensation: the level stays right even far from the nominal offset
+    global CFO_HZ
+    old = CFO_HZ
+    try:
+        CFO_HZ = 19_000.0
+        cfg = cfg_wide()
+        x = make_signal(cfg, 0.5, seed=3)
+        ch = Channelizer(cfg)
+        _, _, outs = run_chunks(ch, x, [240_000] * 5)
+    finally:
+        CFO_HZ = old
+    for o in outs:
+        for k in range(2):
+            assert abs(o.level_dbfs[k] - 20 * math.log10(AMP)) < 0.2
+            assert abs(o.freq_offset_hz[k] - 19_000.0) < 10
+
+
+def test_amplitude_modulation_recovered():
+    cfg = cfg_wide()
+    m, fm = 0.01, 30.0
+    x = make_signal(cfg, 1.2, seed=1, amp_fn=lambda k, t: AMP * (1 + m * np.cos(2 * np.pi * fm * t)))
+    ch = Channelizer(cfg)
+    z, locked, _ = run_chunks(ch, x, [240_000] * 12)
+    assert locked.all()
+    ts = (np.arange(z.shape[1]) + 0.5) / 1000.0
+    sel = slice(100, 1100)  # one second after acquisition -> integer number of periods
+    for k in range(2):
+        env = np.abs(z[k, sel]).astype(np.float64)
+        a = env / env.mean() - 1
+        amp = 2 * abs(np.mean(a * np.exp(-2j * np.pi * fm * ts[sel])))
+        assert abs(amp - m) < 0.1 * m, amp
+
+
+@pytest.mark.parametrize(
+    "sizes",
+    [
+        [4_800_000],
+        [24_000] * 200,
+        [7_200, 4_800] * 400,  # internal blocks straddle calls
+    ],
+    ids=["1x4.8M", "200x24k", "irregular"],
+)
+def test_chunking_invariance(sig2s, nominal, sizes):
+    z_ref, locked_ref, outs_ref = nominal
+    ch = Channelizer(cfg_wide())
+    z, locked, outs = run_chunks(ch, sig2s, sizes)
+    assert z.shape == z_ref.shape
+    s = slice(100, None)  # skip the acquisition transient (first internal block)
+    err = np.max(np.abs(z[:, s] - z_ref[:, s])) / np.max(np.abs(z_ref[:, s]))
+    assert err < 1e-4
+    np.testing.assert_array_equal(locked[:, s], locked_ref[:, s])
+    np.testing.assert_allclose(outs[-1].freq_offset_hz, outs_ref[-1].freq_offset_hz, atol=1e-3)
+
+
+def test_small_chunks_unlocked_zero_before_acquisition(sig2s):
+    ch = Channelizer(cfg_wide())
+    z, locked, outs = run_chunks(ch, sig2s[:240_000], [24_000] * 10)
+    assert not locked[:, :90].any()
+    assert np.all(z[:, :90] == 0)
+    assert outs[0].level_dbfs == (-200.0, -200.0)
+    assert outs[0].freq_offset_hz == (0.0, 0.0)
+    # acquisition completes with the 10th call: its samples come out locked
+    assert locked[:, 90:].all()
+    assert np.all(np.abs(z[:, 90:]) > 0.2)
+
+
+def test_lock_loss_and_reacquisition():
+    cfg = cfg_wide()
+    drop = 10 ** (-30 / 20)
+
+    def amp_fn(k, t):
+        if k == 0:
+            return AMP
+        return np.where((t >= 1.0) & (t < 1.5), AMP * drop, AMP)
+
+    x = make_signal(cfg, 2.5, seed=2, amp_fn=amp_fn)
+    ch = Channelizer(cfg)
+    z, locked, outs = run_chunks(ch, x, [240_000] * 25)
+    assert locked[0].all()  # the other tone is untouched
+    assert locked[1, :1000].all()
+    assert not locked[1, 1000:1500].any()
+    assert locked[1, 1500:].all()  # re-acquired as soon as it comes back
+    for i in range(15, 25):
+        assert abs(outs[i].freq_offset_hz[1] - true_offset((i + 1) * 0.1)) < 10.0
+    env = np.abs(z[1, 1600:])
+    assert np.max(np.abs(env / env.mean() - 1)) < 0.01
+
+
+def test_lock_loss_with_small_chunks():
+    cfg = cfg_wide()
+    drop = 10 ** (-30 / 20)
+    x = make_signal(cfg, 2.0, seed=4, amp_fn=lambda k, t: np.where((k == 1) & (t >= 0.8) & (t < 1.2), AMP * drop, AMP))
+    ch = Channelizer(cfg)
+    z, locked, _ = run_chunks(ch, x, [24_000] * 200)
+    assert not locked[1, 900:1200].any()
+    assert locked[1, 1300:].all()
+    assert locked[0, 100:].all()
+
+
+def test_clip_fraction():
+    ch = Channelizer(cfg_wide())
+    u = np.full(2 * 4800, 128, dtype=np.uint8)
+    u[0:200:2] = 255  # 100 I samples at +1
+    u[1:61:2] = 0  # 30 Q samples at -1
+    x = cu8_to_complex(u)
+    o = ch.process(x)
+    assert o.clip_fraction == pytest.approx(130 / (2 * 4800))
+    o = ch.process(np.full(2400, 0.5 + 0.5j, dtype=np.complex64))
+    assert o.clip_fraction == 0.0
+
+
+def test_reset_restarts_cleanly(sig2s):
+    ch = Channelizer(cfg_wide())
+    a = ch.process(sig2s[:480_000])
+    ch.process(sig2s[480_000:720_000])
+    ch.reset()
+    b = ch.process(sig2s[:480_000])
+    np.testing.assert_array_equal(a.z, b.z)
+    np.testing.assert_array_equal(a.locked, b.locked)
+
+
+def test_single_tone_profile():
+    cfg = RadarConfig.from_profile("cw")
+    x = make_signal(cfg, 0.5, seed=5)
+    ch = Channelizer(cfg)
+    z, locked, outs = run_chunks(ch, x, [240_000] * 5)
+    assert z.shape == (1, 500) and locked.all()
+    assert abs(outs[-1].freq_offset_hz[0] - true_offset(0.5)) < 10
+
+
+@pytest.mark.slow
+def test_throughput_realtime(sig2s):
+    ch = Channelizer(cfg_wide())
+    ch.process(sig2s[:240_000])  # warm-up
+    ch.reset()
+    t0 = time.perf_counter()
+    for i in range(0, sig2s.size, 240_000):
+        ch.process(sig2s[i : i + 240_000])
+    dt = time.perf_counter() - t0
+    assert dt < 2.0 / 5.0, f"{dt:.3f} s pour 2 s de signal"
