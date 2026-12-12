@@ -643,3 +643,21 @@ def test_doppler_blind_reacquisition_follows_new_velocity() -> None:
     s = eng.state(t)
     assert s.v_radial_mps == pytest.approx(5.0, abs=0.5)
     assert s.approaching is False
+
+
+def test_doppler_blind_disabled_with_zero_max_range() -> None:
+    """pf-fusion --radar-max-range 0: no F1 constraint at all (final review #1)."""
+    _, states = _approach_then_blind(FusionConfig(radar_max_range_m=0.0))
+    assert all(s.v_radial_mps == pytest.approx(-5.0, abs=0.3) for s in states)
+
+
+def test_new_track_leaves_doppler_blind_episode() -> None:
+    """Final review #1: a re-initialised track (rule 7) does not inherit the Doppler-blind flag."""
+    eng, states = _approach_then_blind(blind_s=1.5)
+    assert eng._blind
+    t = states[-1].t
+    for k in range(6):  # confirmed radar detections far from the track: rejected, then re-initialisation
+        tk = t + 0.1 * (k + 1)
+        eng.on_message(radar(tk, 60.0, None, sigma=0.5), tk)
+    assert eng.state(tk).range_m == pytest.approx(60.0, abs=1.0)
+    assert not eng._blind and eng._last_blind_t == -math.inf

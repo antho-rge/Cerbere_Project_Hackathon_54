@@ -32,3 +32,35 @@ def test_arrival_time_mode_unchanged() -> None:
     assert hub.eval_time(T0 + 0.8) == T0 + 0.8
     st = hub.compute_state(T0 + 0.8)
     assert st is not None and st["verdict"] == "radar_only"
+
+
+# ------------------------------------------------------------------------------- F1 options (final review #1)
+def test_radar_f1_options_defaults_and_help(capsys) -> None:
+    import pytest
+
+    from pf.cli.fusion import build_parser
+    from pf.fusion.tracker import FusionConfig
+
+    args = build_parser().parse_args([])
+    assert args.radar_max_range == FusionConfig().radar_max_range_m == 25.0
+    assert args.radar_min_speed == FusionConfig().radar_min_speed_mps == 2.0
+    args = build_parser().parse_args(["--radar-max-range", "0", "--radar-min-speed", "1.5"])
+    assert (args.radar_max_range, args.radar_min_speed) == (0.0, 1.5)
+    for bad in (["--radar-max-range", "-1"], ["--radar-max-range", "nan"], ["--radar-min-speed", "0"],
+                ["--radar-min-speed", "abc"]):
+        with pytest.raises(SystemExit):
+            build_parser().parse_args(bad)
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--help"])
+    out = capsys.readouterr().out
+    assert "--radar-max-range" in out and "--radar-min-speed" in out and "désactive" in out
+
+
+def test_radar_f1_options_reach_the_engine(tmp_path) -> None:
+    from pf.cli.fusion import build, build_parser
+
+    args = build_parser().parse_args(["--radar-max-range", "0", "--radar-min-speed", "1.5", "--no-log",
+                                      "--cal", str(tmp_path / "cal.json")])
+    engine, _, _ = build(args)
+    assert engine.cfg.radar_max_range_m == 0.0 and engine.cfg.radar_min_speed_mps == 1.5

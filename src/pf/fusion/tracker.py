@@ -56,7 +56,7 @@ class FusionConfig:
     # F1 — Doppler-blind radar. A live radar that stops detecting a track well inside its coverage tells us the
     # target is slower than the radar's minimum speed (no Doppler line): |v| <= radar_min_speed_mps. This is a
     # constraint derived from the absence of detections, not a velocity read from the detected:false message.
-    radar_max_range_m: float = 25.0  # coverage: the constraint needs range + 2 sigma below this
+    radar_max_range_m: float = 25.0  # coverage: the constraint needs range + 2 sigma below this; 0 disables F1
     radar_min_speed_mps: float = 2.0  # Doppler blind speed (v_min)
     radar_blind_after_s: float = 0.5  # no radar detection for that long (radar still sending) -> constraint
 
@@ -462,6 +462,8 @@ class FusionEngine:
         detected:false message itself (rule 3): only the fact that the radar, alive, sees no Doppler line.
         """
         cfg, kf = self.cfg, self._kf
+        if not cfg.radar_max_range_m > 0.0:  # 0 (or NaN): F1 disabled (pf-fusion --radar-max-range 0)
+            return
         if kf is None or t - self._last_blind_t < BLIND_CONSTRAINT_PERIOD_S:
             return
         blind_s = t - self._last_radar_det_t
@@ -507,6 +509,8 @@ class FusionEngine:
 
     def _new_track(self, src: str, z_m: float, sigma_m: float, t: float) -> None:
         self._kf = RangeKalman(z_m, sigma_m, t, sigma_a_mps2=self.cfg.sigma_a_mps2)
+        self._blind = False  # a new track starts outside any Doppler-blind episode (final review #1)
+        self._last_blind_t = -math.inf
         for d in self._rejects.values():
             d.clear()
         self._accepted(src, t)

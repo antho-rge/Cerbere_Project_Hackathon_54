@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import math
 import signal
 import sys
 import time
@@ -27,6 +28,7 @@ log = logging.getLogger("pf.fusion")
 STATUS_PERIOD_S = 1.0
 CAL_POLL_S = 1.0
 SERVE_STOP_S = 5.0
+_DEFAULT_CFG = FusionConfig()
 
 VERDICT_TEXT = {
     "none": "RAS",
@@ -34,6 +36,23 @@ VERDICT_TEXT = {
     "radar_only": "cible mobile radar (non confirmée)",
     "confirmed": "DRONE CONFIRMÉ (passif + radar)",
 }
+
+
+def _non_negative(text: str) -> float:
+    try:
+        x = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"nombre attendu : {text!r}") from None
+    if not (math.isfinite(x) and x >= 0.0):
+        raise argparse.ArgumentTypeError(f"nombre fini ≥ 0 attendu : {text!r}")
+    return x
+
+
+def _positive(text: str) -> float:
+    x = _non_negative(text)
+    if x <= 0.0:
+        raise argparse.ArgumentTypeError(f"nombre > 0 attendu : {text!r}")
+    return x
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,6 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--use-msg-time", action="store_true", help="filtrer sur le champ t des messages")
     p.add_argument("--radar-v-sign", type=float, default=1.0, choices=(1.0, -1.0),
                    help="−1 si la chaîne radar compte la vitesse dans l'autre sens")
+    p.add_argument("--radar-max-range", type=_non_negative, default=_DEFAULT_CFG.radar_max_range_m, metavar="M",
+                   help="portée réelle du radar en m (défaut : 25). Une piste que le radar vient de perdre bien en deçà "
+                        "est supposée lente (|v| ≤ --radar-min-speed). 0 désactive cette contrainte")
+    p.add_argument("--radar-min-speed", type=_positive, default=_DEFAULT_CFG.radar_min_speed_mps, metavar="V",
+                   help="vitesse radiale minimale vue par le radar Doppler, m/s (défaut : 2)")
     p.add_argument("--no-http", action="store_true", help="UDP et console seulement, sans serveur web")
     p.add_argument("--max-seconds", type=float, default=None, help="arrêt automatique après S secondes")
     return p
@@ -88,7 +112,11 @@ def status_line(state: FusionState) -> str:
 
 def build(args: argparse.Namespace) -> tuple[FusionEngine, ServerConfig, FastAPI]:
     """Engine + server config + app (with the calibration router), without starting anything."""
-    engine = FusionEngine(FusionConfig(radar_v_sign=args.radar_v_sign), models=calibration.load(args.cal))
+    engine = FusionEngine(FusionConfig(
+        radar_v_sign=args.radar_v_sign,
+        radar_max_range_m=args.radar_max_range,
+        radar_min_speed_mps=args.radar_min_speed,
+    ), models=calibration.load(args.cal))
     cfg = ServerConfig(
         bind=args.bind,
         port=args.port,
