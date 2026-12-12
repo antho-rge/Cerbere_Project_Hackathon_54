@@ -1,8 +1,8 @@
 # MORNING — chaîne RADAR
 
-Dernière mise à jour : 12/12 03:50 — orchestrateur `orch-radar`.
+Dernière mise à jour : 12/12 04:45 — orchestrateur `orch-radar`.
 
-**En bref : la spec est implémentée en entier sur `main`, testée de bout en bout sur simulateur (353 tests verts, Python 3.11/3.12, numpy 1.24/2.x), revue par un agent adverse (25 constats, tous corrigés). Rien n'a jamais tourné sur le vrai matériel.** Le runbook du matin est `docs/RUNBOOK.md` (aide-mémoire en tête).
+**En bref : la spec est implémentée en entier sur `main`, testée de bout en bout sur simulateur (414 tests verts, Python 3.11/3.12, numpy 1.24/2.x), revue deux fois par un agent adverse (25 constats corrigés et revérifiés ; 12 constats de la 2e revue en cours de correction), bonus B1–B5 faits. Rien n'a jamais tourné sur le vrai matériel.** Le runbook du matin est `docs/RUNBOOK.md` (aide-mémoire en tête).
 
 ## Décisions à valider par Nathan
 - Aucune décision bloquante. Toutes les décisions de la nuit sont dans `docs/DECISIONS.md` (une ligne chacune, préfixée par le lot).
@@ -17,6 +17,8 @@ Dernière mise à jour : 12/12 03:50 — orchestrateur `orch-radar`.
 | `radar run` / `radar replay` | radar temps réel (rtl, sim, fichier ; `--tx`, `--record`, `--record-iq`, `--mirror`) / rejeu |
 | `radar gain-scan` / `check` / `calibrate` | mise en route : gain, « isolomètre », calibration de distance |
 | `radar plot` | figures d'un enregistrement (`uv sync --extra plot`) ; exemples dans `docs/figures/` |
+
+Options bonus (désactivées par défaut) : `--confirm 3/5` (publie une détection seulement si 3 des 5 dernières trames concordent : moins de fausses alarmes), `--notch 50,100` (ignore les raies secteur ; tient jusqu'à ~40 dB), profil `wide3` (trois tons, gain de précision faible), scénario simulé `lora` (rafales LoRa/Meshtastic : aucune dégradation mesurée).
 
 Résultats de bout en bout sur simulateur (`docs/E2E_RESULTS.md`) :
 
@@ -65,6 +67,8 @@ Toujours arrêter l'émetteur avec Ctrl-C, vérifier `pgrep -a hackrf_transfer`.
 Spec §7 : puissance réelle du HackRF à `-x 30` ; écart de fréquence HackRF/RTL réel et dérive à chaud ; couplage direct et isolation (fixe la portée : ~10 m à −27 dB, ~20 m à −40 dB, ~35 m à −50 dB) ; bruit de phase/amplitude réels (plancher en dBc) ; raccord du fichier rejoué (pas de raie à ~3 Hz) ; support V4 de rtl-sdr sur la Pi ; charge CPU de la Pi ; SER réelle des drones ; biais de distance (calibration) ; parasites 50/100 Hz.
 
 ## Problèmes connus / limites
+- **Ne pas utiliser `--profile wide3` avant la correction en cours** (3e ton sur un repli du CIC : fausses raies avec un écart d'horloge réel). `wide` (défaut) et `legal` sont sains.
+- **`pi_setup.sh` (correction en cours)** : sur Raspberry Pi OS Bookworm, la compilation du pilote V4 peut coexister avec le `librtlsdr` Debian et `rtl_sdr` charger l'ancien. Parade manuelle : `sudo apt-get purge -y rtl-sdr librtlsdr0 librtlsdr-dev` avant de relancer `pi_setup.sh`, puis `rtl_test -t` doit afficher « RTL-SDR Blog V4 Detected ».
 - Le radar ne voit que ce qui s'approche ou s'éloigne (> 2 m/s) ; vol stationnaire ou passage de travers ⇒ `detected:false` (attendu).
 - Distance bruitée près du seuil (σ ≈ 5 m à 13 dB de SNR, 1 m à 30 dB) : c'est la physique (§3.3) ; la fusion doit lisser (`range_sigma_m` est fourni).
 - Sans distance (profil `cw`, ou SNR < 10 dB sur un ton), le signe du Doppler peut être `default` (approche supposée) : peu fiable.
@@ -72,8 +76,12 @@ Spec §7 : puissance réelle du HackRF à `-x 30` ; écart de fréquence HackRF/
 - `docs/SPEC.md` §5.4 étape 4 décrit l'ancien suivi de fréquence (1er ordre) ; le code utilise désormais une boucle du 2e ordre (voir DECISIONS `[fix-chan]`).
 - Tests de performance sensibles à la charge machine (ils mesurent le temps CPU, mais un échec isolé sous forte charge n'est pas un bug).
 
+## Interface avec la fusion (vérifiée)
+- 176/176 messages réels de `radar run` / `radar fake` acceptés par le décodeur de la fusion (`pf.contract.decode`).
+- Même convention de signe des deux côtés (approche ⇒ `doppler_hz > 0`, `v_radial_mps < 0`) : `pf-fusion --radar-v-sign 1` (défaut) est correct.
+
 ## En cours cette nuit
-- Bonus : confirmation M-sur-N (`--confirm 3/5`), réjection 50/100 Hz (`--notch`), trois tons, brouilleur LoRa simulé. Puis mise à jour README/RUNBOOK et revue adverse finale.
+- Corrections de la 2e revue (`.claude/orchestra/review-final.md`) : `pi_setup.sh`, `wide3`, petites robustesses (fermeture rtl_sdr bornée, seuil du gain 0,1 dB, etc.).
 
 ## Décisions de la nuit
 Voir `docs/DECISIONS.md` ; résultats chiffrés dans `docs/E2E_RESULTS.md`.
