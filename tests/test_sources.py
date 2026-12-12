@@ -263,7 +263,8 @@ def test_build_command_zero_gain_is_manual_not_agc(cfg):
 
 
 def test_rtl_source_uses_cfg_sample_rate(cfg):
-    c = cfg.replace(rx_sample_rate=1_200_000)
+    # `legal`: at 1.2 MS/s the 1 MHz spacing of `wide` wraps to 200 kHz, a refused CIC fold (F2)
+    c = RadarConfig.from_profile("legal", rx_sample_rate=1_200_000)
     c.validate()
     src = RtlSdrSource(c)
     assert src.sample_rate == 1_200_000
@@ -328,3 +329,62 @@ def test_truncation_step_follows_slow_rate(tmp_path):
     s._total = 10 * unit + 2400
     assert len(s.read(10 * unit)) == 10 * unit
     assert s.read(10 * unit) is None
+
+
+class _UnkillableProc:
+    """Stand-in for an rtl_sdr stuck in uninterruptible sleep (USB driver): ignores every signal."""
+
+    pid = 424242
+    stdout = None
+    stderr = None
+    returncode = None
+
+    def __init__(self):
+        self.signals: list[str] = []
+        self.wait_timeouts: list[float | None] = []
+
+    def poll(self):
+        return None
+
+    def send_signal(self, sig):
+        self.signals.append("INT")
+
+    def kill(self):
+        self.signals.append("KILL")
+
+    def wait(self, timeout=None):
+        self.wait_timeouts.append(timeout)
+        if timeout is None:
+            raise AssertionError("wait() sans délai : bloquerait indéfiniment")
+        raise subprocess.TimeoutExpired("rtl_sdr", timeout)
+
+
+def test_rtl_source_close_never_blocks_on_unkillable_process(cfg, capsys):
+    """Review F4: after SIGKILL, close() waits at most RTL_KILL_TIMEOUT_S, then gives up with a warning."""
+    from radar import sources
+
+    src = RtlSdrSource(cfg)
+    proc = _UnkillableProc()
+    src._proc = proc
+    src.close()
+    assert proc.signals == ["INT", "KILL"]
+    assert proc.wait_timeouts == [sources.RTL_STOP_TIMEOUT_S, sources.RTL_KILL_TIMEOUT_S]
+    assert sources.RTL_KILL_TIMEOUT_S == 5.0
+    assert src._proc is None and src.returncode is None
+    err = capsys.readouterr().err
+    assert "ne s'arrête pas" in err and "424242" in err
+
+
+def test_close_all_reaches_recorder_after_stuck_source(cfg, capsys):
+    from radar.pipeline import _close_all
+
+    src = RtlSdrSource(cfg)
+    src._proc = _UnkillableProc()
+    closed = []
+
+    class Rec:
+        def close(self):
+            closed.append("recorder")
+
+    _close_all(None, src, Rec(), None)
+    assert closed == ["recorder"]

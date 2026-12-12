@@ -13,6 +13,7 @@ import os
 import select
 import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import replace
@@ -31,6 +32,8 @@ DEFAULT_SLOW_RATE = 1_000
 RTL_READ_TIMEOUT_S = 3.0  # no byte for this long once streaming: dongle frozen (USB)
 RTL_START_TIMEOUT_S = 15.0  # first byte: device init + settle can be slow on a Pi
 RTL_MIN_MANUAL_GAIN = 0.05  # rtl_sdr: (int)(gain*10) == 0 selects AGC
+RTL_STOP_TIMEOUT_S = 2.0  # close(): SIGINT, then SIGKILL after this long
+RTL_KILL_TIMEOUT_S = 5.0  # close(): after SIGKILL, give up waiting (process stuck in the kernel, USB)
 
 
 class _Pacer:
@@ -325,14 +328,23 @@ class RtlSdrSource:
                 pass
         if proc.stdout is not None:
             proc.stdout.close()
+        stuck = False
         try:
-            proc.wait(timeout=2.0)
+            proc.wait(timeout=RTL_STOP_TIMEOUT_S)
         except subprocess.TimeoutExpired:
             proc.kill()
-            proc.wait()
-        if self._reader is not None:
+            try:
+                proc.wait(timeout=RTL_KILL_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                # uninterruptible sleep in the USB driver: SIGKILL only lands once the dongle is
+                # unplugged. Never block the shutdown (the recorder still has to be closed).
+                stuck = True
+                print(f"avertissement : rtl_sdr (pid {proc.pid}) ne s'arrête pas, même après SIGKILL "
+                      f"({RTL_KILL_TIMEOUT_S:g} s) : abandonné — débrancher/rebrancher le RTL-SDR",
+                      file=sys.stderr)
+        if self._reader is not None and not stuck:
             self._reader.join(timeout=1.0)
-        if proc.stderr is not None:
+        if proc.stderr is not None and not stuck:  # the stderr thread may still be reading it
             proc.stderr.close()
         self.returncode = proc.returncode
         self._proc = None
