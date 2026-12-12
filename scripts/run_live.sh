@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Live chain (RUNBOOK §4): pf-fusion + pf-detect --source rsa (RSA306B). Ctrl-C stops both.
+# Usage: scripts/run_live.sh [--new-ref] [extra pf-detect options, e.g. --margin 8 --ignore 2400:2480]
+#   without runs/reference.npz (or with --new-ref): learns a 30 s reference, NO drone or remote switched on.
+# Ports: PF_PORT (5005), PF_TELEMETRY_PORT (5006), PF_HTTP_PORT (8000). PF_SOURCE=hackrf for the fallback.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+PORT="${PF_PORT:-5005}"
+TELEMETRY_PORT="${PF_TELEMETRY_PORT:-5006}"
+HTTP_PORT="${PF_HTTP_PORT:-8000}"
+SOURCE="${PF_SOURCE:-rsa}"
+REF="runs/reference.npz"
+CAL="runs/calibration.json"
+
+NEW_REF=0
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then sed -n '2,5p' "$0" | sed 's/^# //'; exit 0; fi
+if [[ "${1:-}" == "--new-ref" ]]; then NEW_REF=1; shift; fi
+
+if [[ ! -x .venv/bin/pf-fusion ]]; then
+    uv sync -q --extra rsa
+fi
+BIN="$ROOT/.venv/bin"
+mkdir -p runs
+
+PIDS=()
+cleanup() {
+    trap - INT TERM EXIT
+    echo
+    echo "Arrêt…"
+    for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+    for pid in "${PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
+    exit 0
+}
+trap cleanup INT TERM EXIT
+
+"$BIN/pf-fusion" --cal "$CAL" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
+FUSION=$!
+PIDS+=("$FUSION")
+sleep 1.5
+
+RECORD="runs/spectra-$(date +%H%M).npz"
+if [[ "$NEW_REF" -eq 1 || ! -f "$REF" ]]; then
+    echo ">>> Référence 30 s : AUCUN drone ni radiocommande allumé <<<"
+    REF_ARGS=(--baseline 30 --save-ref "$REF")
+else
+    echo "Référence existante : $REF (--new-ref pour la refaire)"
+    REF_ARGS=(--ref "$REF")
+fi
+"$BIN/pf-detect" --source "$SOURCE" "${REF_ARGS[@]}" --cal "$CAL" --record "$RECORD" \
+    --port "$PORT" --telemetry-port "$TELEMETRY_PORT" "$@" &
+DETECT=$!
+PIDS+=("$DETECT")
+echo "Tableau de bord : http://localhost:${HTTP_PORT}    Enregistrement : ${RECORD}    Ctrl-C pour arrêter"
+code=0
+wait "$DETECT" || code=$?
+echo "pf-detect s'est arrêté (code $code). pf-fusion tourne encore ; Ctrl-C pour arrêter."
+wait "$FUSION"

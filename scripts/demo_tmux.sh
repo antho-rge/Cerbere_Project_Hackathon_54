@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Same as demo_sim.sh ("sim", default) or run_live.sh ("live"), one process per tmux pane.
+# Usage: scripts/demo_tmux.sh [sim|live]      Stop: tmux kill-session -t pf-demo
+# Ports: PF_PORT (5005), PF_TELEMETRY_PORT (5006), PF_HTTP_PORT (8000). Session name: PF_TMUX_SESSION.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+MODE="${1:-sim}"
+SESSION="${PF_TMUX_SESSION:-pf-demo}"
+PORT="${PF_PORT:-5005}"
+TELEMETRY_PORT="${PF_TELEMETRY_PORT:-5006}"
+HTTP_PORT="${PF_HTTP_PORT:-8000}"
+PORTS="--port $PORT --telemetry-port $TELEMETRY_PORT"
+
+if [[ "$MODE" == "-h" || "$MODE" == "--help" ]]; then sed -n '2,4p' "$0" | sed 's/^# //'; exit 0; fi
+command -v tmux >/dev/null || { echo "tmux introuvable : utiliser scripts/demo_sim.sh" >&2; exit 1; }
+if tmux has-session -t "$SESSION" 2>/dev/null; then
+    echo "La session $SESSION existe déjà : tmux attach -t $SESSION (ou tmux kill-session -t $SESSION)" >&2
+    exit 1
+fi
+if [[ ! -x .venv/bin/pf-fusion ]]; then
+    uv sync -q
+fi
+BIN="$ROOT/.venv/bin"
+
+case "$MODE" in
+    sim)
+        T0="$("$BIN/python" -c 'import time; print(f"{time.time() + 5:.3f}")')"
+        DETECT="$BIN/pf-detect --source sim --scenario demo --baseline 8 --t0 $T0 $PORTS"
+        OTHER="$BIN/pf-sim --only radar --scenario demo --t0 $T0 $PORTS"
+        ;;
+    live)
+        mkdir -p runs
+        if [[ -f runs/reference.npz ]]; then
+            REF="--ref runs/reference.npz"
+        else
+            REF="--baseline 30 --save-ref runs/reference.npz"
+        fi
+        DETECT="$BIN/pf-detect --source ${PF_SOURCE:-rsa} $REF --cal runs/calibration.json"
+        DETECT="$DETECT --record runs/spectra-$(date +%H%M).npz $PORTS"
+        OTHER="echo 'Radar réel attendu sur UDP $PORT. Sans radar : $BIN/pf-sim --only radar --scenario demo $PORTS'"
+        ;;
+    *) echo "Mode inconnu : $MODE (sim|live)" >&2; exit 2 ;;
+esac
+
+HOLD="; read -r -p 'Processus terminé. Entrée pour fermer le volet…'"
+tmux new-session -d -s "$SESSION" -n pf -c "$ROOT" \
+    "$BIN/pf-fusion --cal runs/calibration.json $PORTS --http-port $HTTP_PORT$HOLD"
+tmux split-window -v -t "$SESSION:pf" -c "$ROOT" "sleep 1.5; $DETECT$HOLD"
+tmux split-window -v -t "$SESSION:pf" -c "$ROOT" "sleep 1.5; $OTHER$HOLD"
+tmux select-layout -t "$SESSION:pf" even-vertical
+echo "Tableau de bord : http://localhost:${HTTP_PORT}"
+echo "Arrêt : tmux kill-session -t $SESSION"
+if [[ -z "${TMUX:-}" && -t 1 ]]; then
+    exec tmux attach -t "$SESSION"
+fi
