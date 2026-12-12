@@ -1,6 +1,6 @@
 # MORNING — chaîne passive + fusion
 
-> Dernière mise à jour : 02:58 — **toute la spec (lots L0 à L12) est fusionnée sur `main`**, plus les bonus B1 (panneau de calibration) et B4 (`pf-report`). `uv run pytest` : 339 réussis, 1 sauté (test de chargement de la bibliothèque Tektronix, qui ne tourne qu'avec `--extra rsa`). La démo simulée a été lancée et vérifiée pour de vrai. En cours : revue adversariale (agy), bonus B2 (chute d'eau), puis B3, B5, B6.
+> Dernière mise à jour : 03:30 — **toute la spec (L0 à L12) est fusionnée sur `main`**, plus les bonus B1 (panneau de calibration), B2 (chute d'eau), B4 (`pf-report`), B5 (alerte sonore et visuelle), et **les correctifs des 22 constats de la revue adversariale agy** (lots R1–R4 : arrêt propre sur SIGTERM, robustesse NaN, faux pistes radar isolées, plancher anti-Wi-Fi en 2,4 GHz seule, `TekRsaDevice` plus prudent…). `uv run pytest` : 453 réussis, 1 sauté (~40 s). En cours : B3 (verrouillage de bande RSA), finitions de la page ; puis B6 et revue finale.
 
 ## En 30 secondes
 ```bash
@@ -30,7 +30,7 @@ Ports occupés : `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scr
 4. Ordre de repli : vol réel → `pf-replay` d'un vol réel → `scripts/demo_sim.sh`.
 
 ## Reste à valider avec le matériel (runbook : `docs/RUNBOOK.md`)
-1. **RSA306B** (budget : 1 h). `lsusb -d 0699:` puis `uv sync --extra rsa && uv run pf-rsa-check`. Bibliothèques Tektronix 1.0.0014 déjà en place dans `/home/nathan/hackdrone/vendor/tekrsa/`, chargement vérifié cette nuit. Les appels du wrapper n'ont **jamais** tourné contre l'appareil. Tout correctif se fait **uniquement** dans `TekRsaDevice` (`src/pf/spectrum/rsa.py`). Point fragile probable : `acquire` refuse une trace si `n_valid != trace_points`. Il faut ≥ 3 balayages/s, sinon `--window 2`.
+1. **RSA306B** (budget : 1 h). `lsusb -d 0699:` puis `uv sync --extra rsa && uv run pf-rsa-check`. Bibliothèques Tektronix 1.0.0014 déjà en place dans `/home/nathan/hackdrone/vendor/tekrsa/`, chargement vérifié cette nuit. Les appels du wrapper n'ont **jamais** tourné contre l'appareil. Tout correctif se fait **uniquement** dans `TekRsaDevice` (`src/pf/spectrum/rsa.py`). `traceLength` effectif relu après configuration ; bits « référence déverrouillée » / « données perdues » signalés par un avertissement. Il faut ≥ 3 balayages/s, sinon `--window 2`.
 2. **Fausses alertes sur le vrai Wi-Fi** : 5 min sans drone, aucune alerte. Sinon : reprendre la référence, `--margin 8`, `--ignore 2400:2480`.
 3. **Forme et bande réelles des liaisons des drones** : regarder le spectre (et la chute d'eau) au premier vol ; demander au télépilote de figer la bande.
 4. **Calibration en vol** : 20 / 50 / 100 m au sol, 10 m d'altitude, `pf-calibrate add` à chaque palier. n attendu entre 1,8 et 3.
@@ -39,6 +39,8 @@ Ports occupés : `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scr
 ## Problèmes connus et écarts (détail : `NOTES.md`, `docs/DECISIONS.md`)
 - **Détecteur** : l'algorithme du §7.6 tel quel donnait des dizaines de fausses alertes sur le Wi-Fi simulé en rafales. Un plancher a été ajouté (la référence « continu » ne descend pas sous la référence « rafales » moins l'écart typique) : 0 fausse alerte sur 23 graines. À revérifier sur le vrai Wi-Fi.
 - **Fusion (réglée par L11)** : σ passif ×2 dans le filtre (masquage corrélé), bruit du recaleur P0 à 5 dB, rejets passifs comptés sur 6 s. Le critère « passif à un facteur 3 » est tenu sur l'ensemble des 5 graines (91 %) mais pas sur une graine défavorable (54 %, masquage ≈ 3σ). L'incertitude affichée reste honnête (vérité dans ± 3σ : 96 à 100 %).
+- Canal annexe (spectre) : `pf-detect`/`pf-sim` l'envoient à `127.0.0.1` par défaut (`--telemetry-host` sinon) : `pf-fusion` ne l'écoute qu'en local.
+- Une détection radar isolée (non confirmée) ne crée plus de piste : il faut `radar_confirm` = 2 détections en 1 s.
 - `scripts/demo_sim.sh` utilise `--baseline 8`, car le drone simulé s'allume à 10 s. En réel, garder 30 s **sans drone**.
 - Le Doppler radar ne voit pas un drone immobile : un stationnaire reste « passif », jamais « confirmé ».
 
