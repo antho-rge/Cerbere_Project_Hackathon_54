@@ -22,6 +22,14 @@ bash scripts/demo_tmux.sh            # la même chose dans des volets tmux (arr�
 
 L'histoire (130 s) : RAS → drone détecté en passif vers 200 m → approche → le radar l'accroche sous 25 m (verdict « confirmé », distance au mètre, recalage de la puissance d'émission P0) → éloignement suivi en passif seul, plus précis qu'à l'aller → extinction, retour à RAS. Ports changeables : `PF_PORT`, `PF_TELEMETRY_PORT`, `PF_HTTP_PORT`.
 
+## Démo complète avec le vrai simulateur radar
+
+```bash
+bash scripts/demo_full.sh            # pf-fusion + pf-detect --source sim + « radar fake » du dépôt radar
+```
+
+Passif simulé (scénario `demo`, en boucle) et vrai simulateur de la chaîne radar (`radar fake --scenario flyby --loop`, lancé depuis `PF_RADAR_DIR`, défaut `../radar`, avec `uv run --no-sync` : le dépôt radar n'est jamais modifié). Les deux chaînes voient la cible en même temps ~8 s toutes les 18,6 s → verdict « confirmé ». Les deux simulateurs ne jouent pas le même drone (radar : aller-retour 45 m ↔ 6 m ; passif : passage lent vers 200 m) : seule la présence est cohérente, la distance fusionnée saute de l'un à l'autre. Mêmes ports que `demo_sim.sh` ; code 2 si le dépôt radar ou son `.venv` manque. Détails : `docs/RUNBOOK.md` §1.
+
 Chaîne réelle : `bash scripts/run_live.sh` (voir `docs/RUNBOOK.md`). Rejeu d'un vol enregistré : `uv run pf-replay runs/msgs-XXXX.jsonl`.
 
 ## Architecture

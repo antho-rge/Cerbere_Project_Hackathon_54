@@ -19,6 +19,19 @@ bash scripts/demo_sim.sh          # puis ouvrir http://localhost:8000 ; Ctrl-C a
 - Ports occupés ? `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scripts/demo_sim.sh`.
 - Variante en volets tmux : `bash scripts/demo_tmux.sh` (arrêt : `tmux kill-session -t pf-demo`).
 
+### Démo complète avec le vrai simulateur radar
+
+```bash
+bash scripts/demo_full.sh                                   # Ctrl-C arrête tout
+PF_RADAR_DIR=/chemin/vers/radar bash scripts/demo_full.sh   # si le dépôt radar n'est pas à côté
+```
+
+Lance `pf-fusion`, `pf-detect --source sim --scenario demo --baseline 8` (en boucle ; `--once` pour un seul passage) et, depuis le dépôt radar, `uv run --no-sync radar fake --scenario flyby --loop --host 127.0.0.1 --port $PF_PORT` (jamais `uv sync` ni rien qui émet de la RF côté radar). Code 2 et message clair si le dépôt radar ou son `.venv` manque ; arrêt comme `demo_sim.sh` (TERM, 5 s, `kill -9`). `--scenario` / `--radar-scenario` changent les histoires.
+
+Ce qu'on voit : RAS + « Cible mobile radar, non confirmée » par intermittence pendant la référence passive (t < 10 s), puis « DRONE CONFIRMÉ » ~8 s toutes les 18,6 s (fenêtres où `radar fake` détecte, < 26 m en mouvement) et « passif seul » entre deux. Écart assumé entre les simulateurs : `radar fake flyby` = 45 m → 6 m à 5 m/s, 3 s immobile à 6 m (aveugle : pas de Doppler), 6 m → 45 m, en boucle ; `pf-detect demo` = 200 m (allumé à 10 s) → 40 m (60 s) → 10 m (72 s) → 150 m (110 s), éteint à 115 s, 130 s par tour. Ce ne sont pas les mêmes trajectoires ni la même horloge de scénario : seul le verdict (présence simultanée) est démonstratif ; la distance fusionnée suit le radar quand il voit et la distance passive sinon (sauts, réinitialisations de piste). Pour une histoire cohérente en distance, utiliser `demo_sim.sh`.
+
+Mesuré cette nuit (ports 5188/5189/8188, 60 s) : premier « confirmé » à 14 s, 0 erreur de contrat (`health.radar.errors` = 0), pastille radar verte en continu (7,8 msg/s, décalage d'horloge < 1 ms), arrêt SIGTERM propre sans processus restant. Test automatique : `tests/test_integration_radar.py` (sauté sans dépôt radar).
+
 Montrer `--only radar` / `--only rsa` à l'équipe radar pour qu'elle teste sa chaîne contre l'affichage :
 
 ```bash
@@ -120,7 +133,7 @@ echo '{"src":"radar","t":0,"detected":false}' | nc -u -w1 <IP_DU_PC> 5005
 
 La pastille « Radar » du tableau de bord passe au vert. Sinon : même réseau ? bonne IP (`ip -4 -br addr` sur le PC) ? `pf-fusion` lancé avec `--bind 0.0.0.0` (défaut) ? Aucun pare-feu n'est actif sur le PC à ce jour. Si le signe de la vitesse radar est inversé (la fusion dit « s'éloigne » quand le drone approche) : relancer `pf-fusion --radar-v-sign -1`. Si les horloges du Pi et du PC divergent, la fusion le signale (`clock_skew_s`) mais continue : elle filtre sur l'heure d'arrivée (sauf `--use-msg-time`).
 
-En attendant le vrai radar : `uv run pf-sim --only radar --scenario demo`.
+En attendant le vrai radar : `uv run pf-sim --only radar --scenario demo`, ou le simulateur de l'équipe radar via `bash scripts/demo_full.sh` (§1).
 
 ## 8. Démo et secours
 
