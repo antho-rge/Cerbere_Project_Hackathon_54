@@ -422,3 +422,27 @@ def test_step_not_dividing_span_leaves_no_gap():
         assert fr.freqs_hz[m][0] - lo < fr.bin_hz and hi - fr.freqs_hz[m][-1] < fr.bin_hz
     # emitter on a segment boundary still conserved
     assert _integrated_dbm(fr, 5.805e9 - 6e6, 5.805e9 + 6e6) == pytest.approx(-60.0, abs=0.5)
+
+
+@pytest.mark.parametrize("bw", [0.0, -1e6, float("nan")])
+def test_fake_rejects_non_positive_emitter_width(bw):
+    with pytest.raises(ValueError, match="largeur"):
+        FakeRsaDevice([(2.44e9, bw, -60.0)])
+
+
+def test_tek_reports_unlocked_reference_and_lost_data_once(fake_libdir, monkeypatch, caplog):
+    """Review #22: acqDataStatus bit 2 (reference unlocked) and 32 (data lost) are counted
+    and reported once each, without raising."""
+    mod, _ = _fake_rsa_api(status=2 | 32)
+    monkeypatch.setitem(sys.modules, "rsa_api", mod)
+    dev = TekRsaDevice(lib_dir=fake_libdir)
+    dev.connect()
+    dev.configure(span_hz=40e6, rbw_hz=100e3, trace_points=801, ref_level_dbm=-30)
+    with caplog.at_level("WARNING", logger="pf.spectrum.rsa"):
+        for _ in range(3):
+            trace, ovr = dev.acquire(2.42e9)
+            assert ovr is False and trace.shape == (801,)
+    assert dev.ref_unlocked_count == 3 and dev.data_lost_count == 3
+    msgs = [r.getMessage() for r in caplog.records]
+    assert sum("référence" in m for m in msgs) == 1
+    assert sum("perdues" in m for m in msgs) == 1

@@ -17,6 +17,7 @@ Optional device attributes read by `RsaSource` after `configure()` (not part of 
 from __future__ import annotations
 
 import contextlib
+import logging
 import math
 import os
 import time
@@ -34,6 +35,9 @@ REQUIRED_LIBS = ("libRSA_API.so", "libcyusb_shared.so")
 RUNBOOK_HINT = "voir INSTALL-passive-fusion.md (étape 1) et docs/RUNBOOK.md §10.2"
 WAIT_POLL_MS = 50
 WAIT_TOTAL_S = 2.0
+log = logging.getLogger(__name__)
+# acqDataStatus bits (§7.8.1): 1 = ADC overrange, 2 = reference unlocked, 32 = data lost.
+STATUS_OVERRANGE, STATUS_REF_UNLOCKED, STATUS_DATA_LOST = 1, 2, 32
 LIN_FLOOR_MW = 1e-30  # floor for empty/invalid bins before log10 (-300 dBm)
 
 
@@ -93,6 +97,9 @@ class FakeRsaDevice:
         self.overrange_centers = tuple(overrange_centers)
         self.noise_jitter_db = noise_jitter_db
         self.step_hz = step_hz
+        for fc, bw, _p in self.emitters:
+            if not bw > 0:
+                raise ValueError(f"FakeRsaDevice : largeur d'émetteur invalide ({bw} Hz à {fc / 1e6:.1f} MHz)")
         self._rng = np.random.default_rng(seed)
         self._connected = False
         self._settings: dict[str, float] | None = None
@@ -159,6 +166,10 @@ class TekRsaDevice:
         self.actual_rbw_hz: float | None = None
         self.actual_step_hz: float | None = None
         self.actual_trace_points: int | None = None
+        # Traces acquired with the frequency reference unlocked / with data lost (reported
+        # once each in the log; the trace is still used).
+        self.ref_unlocked_count = 0
+        self.data_lost_count = 0
 
     def connect(self) -> dict:
         check_libs(self.lib_dir)
@@ -234,7 +245,24 @@ class TekRsaDevice:
             status = int(rsa.SPECTRUM_GetTraceInfo()["acqDataStatus"])
         if int(n_valid) != self._trace_points:
             raise RsaError(f"trace incomplète : {n_valid} points sur {self._trace_points}")
-        return np.asarray(trace, dtype=np.float64)[: self._trace_points], bool(status & 1)
+        self._note_status(status, center_hz)
+        return np.asarray(trace, dtype=np.float64)[: self._trace_points], bool(status & STATUS_OVERRANGE)
+
+    def _note_status(self, status: int, center_hz: float) -> None:
+        if status & STATUS_REF_UNLOCKED:
+            self.ref_unlocked_count += 1
+            if self.ref_unlocked_count == 1:
+                log.warning(
+                    "RSA : référence de fréquence déverrouillée (acqDataStatus=%d à %.1f MHz) ; "
+                    "trace conservée, avertissement non répété", status, center_hz / 1e6,
+                )
+        if status & STATUS_DATA_LOST:
+            self.data_lost_count += 1
+            if self.data_lost_count == 1:
+                log.warning(
+                    "RSA : données d'acquisition perdues (acqDataStatus=%d à %.1f MHz, débit USB ?) ; "
+                    "trace conservée, avertissement non répété", status, center_hz / 1e6,
+                )
 
     def close(self) -> None:
         rsa, self._rsa = self._rsa, None

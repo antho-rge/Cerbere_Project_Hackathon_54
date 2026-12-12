@@ -154,3 +154,24 @@ def test_shadowing_is_slow_with_expected_spread():
     smooth = np.convolve(dev, np.ones(8) / 8, mode="valid")
     c1 = np.corrcoef(smooth[:-8], smooth[8:])[0, 1]
     assert c1 > 0.5
+
+
+# ------------------------------------------------------------------ review fixes (R2, #22)
+
+
+def test_zero_range_scenario_does_not_crash():
+    from pf.scenario import Scenario
+
+    sc = Scenario("zero", waypoints=((0.0, 0.0), (1.0, 0.0)), t_on_s=0.0, t_off_s=1.0)
+    frames = take(SimSource(sc, t0=0.0, wifi=False), 4)
+    assert len(frames) == 4
+    assert all(np.all(np.isfinite(f.power_dbm)) for f in frames)
+
+
+def test_make_grid_without_bands_raises_clear_error():
+    from pf.spectrum.sim import make_grid
+
+    with pytest.raises(ValueError, match="bande"):
+        make_grid(200e3, ())
+    with pytest.raises(ValueError, match="bande"):
+        make_grid(200e3, ((2.4e9, 2.4e9 + 100e3),))  # narrower than one bin

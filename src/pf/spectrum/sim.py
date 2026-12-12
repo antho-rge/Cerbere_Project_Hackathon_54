@@ -22,12 +22,18 @@ TRUE_P0_OFFSET_DB = -4.0
 
 
 def make_grid(bin_hz: float, bands_hz: tuple[tuple[float, float], ...] = BANDS_HZ) -> np.ndarray:
-    """Bin centres covering each band with spacing `bin_hz`, strictly increasing."""
+    """Bin centres covering each band with spacing `bin_hz`, strictly increasing.
+
+    Raises `ValueError` when the bands hold no whole bin (no band, or bands narrower than `bin_hz`).
+    """
     parts = []
     for lo, hi in sorted(bands_hz):
         n = math.floor((hi - lo) / bin_hz + 1e-9)
-        parts.append(lo + bin_hz / 2.0 + bin_hz * np.arange(n, dtype=np.float64))
-    return np.concatenate(parts)
+        parts.append(lo + bin_hz / 2.0 + bin_hz * np.arange(max(n, 0), dtype=np.float64))
+    grid = np.concatenate(parts) if parts else np.empty(0, dtype=np.float64)
+    if grid.size == 0:
+        raise ValueError(f"aucune case de {bin_hz / 1e3:.0f} kHz dans les bandes demandées : {tuple(bands_hz)}")
+    return grid
 
 
 def default_true_model(scenario: Scenario) -> LogDistanceModel:
@@ -121,7 +127,7 @@ class SimSource:
             active = rng.random() < self.drone_duty
             r = self.scenario.range_at(ts)
             if r is not None and active and self.n_drone_bins > 0:
-                total_dbm = self.true_model.power_at(r) + shadow
+                total_dbm = self.true_model.power_at(max(r, 0.1)) + shadow  # log-distance undefined at 0
                 per_bin = float(_db_to_lin(total_dbm)) / self.n_drone_bins
                 lin[self.drone_mask] += per_bin * rng.standard_exponential(self.n_drone_bins)
 
