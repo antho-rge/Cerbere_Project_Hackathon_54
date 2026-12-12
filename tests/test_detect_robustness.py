@@ -291,3 +291,20 @@ def test_10_saved_reference_has_no_nan(tmp_path):
     assert np.all(np.isfinite(det.reference.levels_db))
     det.reference.save(tmp_path / "ref.npz")
     assert np.all(np.isfinite(Reference.load(tmp_path / "ref.npz").levels_db))
+
+
+# ------------------------------------------------------------------ #13 lone drone switching off
+
+
+def test_13_lone_drone_switching_off_stays_primary_while_stale():
+    drone = Src(f_center_hz=5.800e9, bw_hz=10e6, bin_dbm=NOISE_DBM + 12.0, t_on=21.0, t_off=27.0)
+    det = Detector(DetectorConfig(baseline_s=20.0))
+    gen = FrameGen(seed=11, emitters=[drone])
+    gen.run(det, 27.0)
+    assert [e.primary for e in det.last_emitters] == [True]
+    stale_seen = False
+    while gen.k / 8.0 < 32.0:
+        if det.push(gen.next()) is not None:
+            assert all(e.primary for e in det.last_emitters), det.last_emitters  # never "other"
+            stale_seen |= any(e.stale for e in det.last_emitters)
+    assert stale_seen and det.last_emitters == ()

@@ -197,6 +197,7 @@ class Detector:
 
         # Multi-emitter list (B6).
         self._tracks: list[_Track] = []
+        self._primary_track: _Track | None = None
         self.last_emitters: tuple[Emitter, ...] = ()
 
     @property
@@ -390,6 +391,14 @@ class Detector:
             if over:
                 primary = max(over, key=lambda tr: tr.group.p_dbm)
                 primary.group = reported
+        else:
+            # Nothing reported (release delay of the contract): the last primary emitter stays
+            # the primary one while it is stale, instead of showing up among the "other
+            # emitters" of a lone drone that just switched off (review-final #13).
+            last = self._primary_track
+            if last is not None and last.neg > 0 and any(tr is last for tr in self._tracks):
+                primary = last
+        self._primary_track = primary
         out = []
         for tr in self._tracks:
             if not tr.confirmed and tr is not primary:
