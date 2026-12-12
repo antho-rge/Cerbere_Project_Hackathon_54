@@ -43,6 +43,13 @@ class DetectorConfig:
     confirm: int = 2  # consecutive positive evaluations to trigger
     release: int = 4  # consecutive negative evaluations to release
     ignore_hz: tuple[tuple[float, float], ...] = ()  # excluded bands (e.g. 2.4 GHz full of Wi-Fi)
+    # Band lock (bonus B3, see NOTES.md): once a detection has been measured `lock_after`
+    # evaluations in a row, p_dbm is integrated over a frozen band (emitter extent widened by
+    # `lock_margin_hz` on each side), exposed as `Detector.locked_band_hz`.
+    band_lock: bool = True
+    lock_after: int = 4
+    lock_margin_hz: float = 2e6
+    min_samples: int = 3  # a bin with fewer samples in the window has no statistic (NaN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +153,22 @@ class Detector:
         self._neg = 0
         self._stats: np.ndarray | None = None  # (2, N) last statistics in dB
 
+        # Band lock (B3): emitter extent (bin indices, inclusive) and the frozen band around it.
+        self._core: tuple[int, int] | None = None
+        self._lock: tuple[int, int] | None = None
+        self._lock_kind: Kind | None = None
+        self._n_measured = 0  # consecutive evaluations with detected=True and a measured group
+        self._lock_miss = 0  # consecutive evaluations without excess inside the frozen band
+
+    @property
+    def locked_band_hz(self) -> tuple[float, float] | None:
+        """Frozen band (Hz, bin edges) while the band lock holds, else None."""
+        if self._lock is None or self._freqs is None:
+            return None
+        lo, hi = self._lock
+        half = self._bin_hz / 2
+        return (float(self._freqs[lo] - half), float(self._freqs[hi] + half))
+
     # ------------------------------------------------------------------ grid
 
     def _set_grid(self, freqs: np.ndarray, bin_hz: float) -> None:
@@ -217,7 +240,7 @@ class Detector:
     def _evaluate(self, t: float) -> Detection:
         frames_db = np.stack([p for _, p in self._window])  # (W, N), NaN = missing sample
         finite = not np.isnan(frames_db).any()
-        stats = _window_stats(frames_db, finite)
+        stats = _window_stats(frames_db, finite, self.cfg.min_samples)
         self._stats = stats
 
         if self.state == "baseline":
@@ -234,13 +257,80 @@ class Detector:
         else:
             n = np.sum(~np.isnan(lin), axis=0)
             mean_lin = np.nansum(lin, axis=0) / np.maximum(n, 1)  # 0 where no sample at all
-        group = self._best_group(stats, mean_lin)
+        excess = stats - self._thr
+        groups = self._all_groups(excess, mean_lin)
+        group = _best(groups)
         self._hysteresis(group is not None)
+        if self.cfg.band_lock:
+            group = self._band_lock(groups, group, excess, mean_lin)
         if self._detected and group is not None:
             return Detection(
                 t, True, group.f_center_hz, group.bw_hz, group.p_dbm, group.kind, group.excess_db
             )
         return Detection(t, self._detected, None, None, None, None, None)
+
+    # ------------------------------------------------------------- band lock
+
+    def _band_lock(
+        self, groups: list[_Group], best: _Group | None, excess: np.ndarray, mean_lin: np.ndarray
+    ) -> _Group | None:
+        """Update the band lock after the hysteresis; returns the group to report.
+
+        Detection itself (hysteresis on "any group") is unchanged: the lock only changes what is
+        measured. Locked, the reported group is measured over the frozen band, as long as a group
+        overlaps it; the lock is dropped when the detection is released, or after `release`
+        evaluations in a row without any group overlapping the frozen band.
+        """
+        if not self._detected:
+            self._unlock()
+            self._n_measured = 0
+            return best
+        if self._lock is None:
+            self._n_measured = self._n_measured + 1 if best is not None else 0
+            if best is not None and self._n_measured >= max(1, self.cfg.lock_after):
+                self._set_lock(best.lo, best.hi, best.kind)
+            return best
+        lo, hi = self._lock
+        over = [g for g in groups if g.lo <= hi and g.hi >= lo]
+        if not over:
+            self._lock_miss += 1
+            if self._lock_miss >= max(1, self.cfg.release):
+                self._unlock()
+                self._n_measured = 0
+            return best  # measured elsewhere (or nothing) while the frozen band is empty
+        self._lock_miss = 0
+        ref = _best(over)
+        assert ref is not None
+        if ref.kind == self._lock_kind or ref.kind == "continuous":
+            # The band only widens: a group partly hidden in the noise at lock time (far
+            # emitter) must not keep the band narrower than the emitter once it gets closer.
+            # A "continuous" group outranks a "bursty" lock (often a partial view of the same
+            # emitter while its statistics settle), never the reverse (Wi-Fi next door).
+            c_lo, c_hi = self._core
+            self._set_lock(min(c_lo, ref.lo), max(c_hi, ref.hi), ref.kind)
+            lo, hi = self._lock
+        row = _KINDS.index(ref.kind)
+        m = self._measure(ref.kind, lo, hi, excess[row], mean_lin)
+        c_lo, c_hi = self._core
+        bw = float(self._freqs[c_hi] - self._freqs[c_lo] + self._bin_hz)
+        return _Group(ref.kind, lo, hi, m.f_center_hz, bw, m.p_dbm, ref.excess_db)
+
+    def _set_lock(self, lo: int, hi: int, kind: Kind) -> None:
+        """Lock on bins [lo, hi] widened by `lock_margin_hz`, never across a jump between bands."""
+        f, seg = self._freqs, self._segment
+        margin = max(0.0, self.cfg.lock_margin_hz)
+        same = seg == seg[lo]
+        inside = same & (f >= f[lo] - margin - 1e-3) & (f <= f[hi] + margin + 1e-3)
+        idx = np.flatnonzero(inside)
+        self._core = (lo, hi)
+        self._lock = (int(idx[0]), int(idx[-1]))
+        self._lock_kind = kind
+        self._lock_miss = 0
+
+    def _unlock(self) -> None:
+        self._core = self._lock = None
+        self._lock_kind = None
+        self._lock_miss = 0
 
     def _finish_baseline(self, t: float) -> None:
         frame = self._last_frame
@@ -293,18 +383,13 @@ class Detector:
             if self._detected and self._neg >= self.cfg.release:
                 self._detected = False
 
-    def _best_group(self, stats: np.ndarray, mean_lin: np.ndarray) -> _Group | None:
-        excess = stats - self._thr
-        best: _Group | None = None
+    def _all_groups(self, excess: np.ndarray, mean_lin: np.ndarray) -> list[_Group]:
+        """Every group of both kinds ("continuous" first), measured over its own extent."""
+        out: list[_Group] = []
         for row, kind in enumerate(_KINDS):
             hot = (excess[row] > self.cfg.margin_db) & ~self._ignore
-            for lo, hi in self._groups(hot):
-                g = self._measure(kind, lo, hi, excess[row], mean_lin)
-                if best is None or g.p_dbm > best.p_dbm:
-                    best = g
-            if best is not None:  # any continuous group wins over every bursty group
-                return best
-        return best
+            out.extend(self._measure(kind, lo, hi, excess[row], mean_lin) for lo, hi in self._groups(hot))
+        return out
 
     def _groups(self, hot: np.ndarray) -> list[tuple[int, int]]:
         idx = np.flatnonzero(hot)
@@ -360,7 +445,16 @@ class Detector:
 # ------------------------------------------------------------------ helpers
 
 
-def _window_stats(frames_db: np.ndarray, finite: bool) -> np.ndarray:
+def _best(groups: list[_Group]) -> _Group | None:
+    """§7.6 step 6: the strongest "continuous" group, else the strongest "bursty" one."""
+    for kind in _KINDS:
+        cands = [g for g in groups if g.kind == kind]
+        if cands:
+            return max(cands, key=lambda g: g.p_dbm)
+    return None
+
+
+def _window_stats(frames_db: np.ndarray, finite: bool, min_samples: int = 3) -> np.ndarray:
     """(2, N) statistics of a (W, N) window: row 0 "continuous" (median), row 1 "bursty" (p95).
 
     The median is the *lower* median: on an even window (8 frames at 8 Hz), the plain median
@@ -368,8 +462,10 @@ def _window_stats(frames_db: np.ndarray, finite: bool) -> np.ndarray:
     (4 frames out of 8) would sit halfway between noise and signal and pass as "continuous".
     With the lower median, a source present <= 50 % of the time stays at the noise level.
 
-    ``finite=False``: the window holds NaN (missing samples), which are skipped; a bin without
-    any sample gets NaN, which never exceeds a threshold.
+    ``finite=False``: the window holds NaN (missing samples), which are skipped; a bin with fewer
+    than ``min_samples`` samples (none at all, or bins outside the focus of a band-locked RSA
+    that are only swept once in five sweeps, see NOTES.md B3) gets NaN, which never exceeds a
+    threshold, instead of a median/p95 of one or two samples.
     """
     stats = np.empty((2, frames_db.shape[1]), dtype=np.float64)
     if finite:  # fast path: nan-aware reductions are much slower
@@ -380,6 +476,7 @@ def _window_stats(frames_db: np.ndarray, finite: bool) -> np.ndarray:
         warnings.simplefilter("ignore", RuntimeWarning)  # "All-NaN slice encountered"
         stats[0] = np.nanpercentile(frames_db, 50.0, axis=0, method="lower")
         stats[1] = np.nanpercentile(frames_db, 95.0, axis=0)
+    stats[:, np.sum(~np.isnan(frames_db), axis=0) < max(1, min_samples)] = np.nan
     return stats
 
 
