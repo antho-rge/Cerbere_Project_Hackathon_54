@@ -76,6 +76,7 @@
       return;
     }
     last = msg;
+    try { wfIngest(get(msg, "spectrum")); } catch (e) { console.error(e); }
     const p = lightFrom(msg);
     if (p && (!history.length || p.t > history[history.length - 1].t)) {
       history.push(p);
@@ -325,18 +326,106 @@
     ctx.restore();
   }
 
+  // ------------------------------------------- frequency axis (B2, shared) ---
+  // Piecewise-linear axis: each contiguous run of bins (2.4 GHz, 5.8 GHz, ...) gets a width
+  // proportional to its span, separated by a fixed hatched gap, so that the bands are not
+  // squeezed into a few pixels of a linear 2.4-5.9 GHz axis. Spectrum and waterfall share it.
+  const PLOT_L = 56, PLOT_R = 12;
+  const GAP_PX = 26;           // width of the "no measurement" strip between two bands
+  const GAP_FACTOR = 4;        // a frequency step this many times the median step is a gap
+
+  // Finite, ascending copies of f_hz / p_dbm / ref_dbm (null where not a number).
+  function specArrays(spec) {
+    const f = get(spec, "f_hz"), p = get(spec, "p_dbm"), ref = get(spec, "ref_dbm");
+    if (!Array.isArray(f) || !Array.isArray(p)) return null;
+    const idx = [];
+    const n = Math.min(f.length, p.length);
+    for (let i = 0; i < n; i++) if (isNum(f[i])) idx.push(i);
+    if (idx.length < 2) return null;
+    for (let k = 1; k < idx.length; k++) {
+      if (f[idx[k]] < f[idx[k - 1]]) { idx.sort((a, b) => f[a] - f[b]); break; }
+    }
+    const pick = (arr) => idx.map((i) => (isNum(arr[i]) ? arr[i] : null));
+    return { f: idx.map((i) => f[i]), p: pick(p), ref: Array.isArray(ref) ? pick(ref) : null };
+  }
+
+  function freqAxis(f, x0, width) {
+    const n = f.length;
+    const d = [];
+    for (let i = 1; i < n; i++) if (f[i] > f[i - 1]) d.push(f[i] - f[i - 1]);
+    d.sort((a, b) => a - b);
+    const step = d.length ? d[d.length >> 1] : 1;
+    const segs = [];
+    let i0 = 0;
+    for (let i = 1; i <= n; i++) {
+      if (i === n || f[i] - f[i - 1] > GAP_FACTOR * step) {
+        segs.push({ i0, i1: i - 1, fa: f[i0] - step / 2, fb: f[i - 1] + step / 2 });
+        i0 = i;
+      }
+    }
+    const nGap = segs.length - 1;
+    const gapPx = nGap ? Math.min(GAP_PX, (width * 0.15) / nGap) : 0;
+    const usable = width - gapPx * nGap;
+    const span = segs.reduce((s, g) => s + (g.fb - g.fa), 0);
+    let x = x0;
+    for (const g of segs) {
+      g.xa = x;
+      g.xb = x + (usable * (g.fb - g.fa)) / span;
+      x = g.xb + gapPx;
+    }
+    function xOf(hz) {
+      if (hz <= segs[0].fa) return segs[0].xa;
+      for (let k = 0; k < segs.length; k++) {
+        const g = segs[k];
+        if (hz > g.fb) continue;
+        if (hz >= g.fa) return g.xa + ((g.xb - g.xa) * (hz - g.fa)) / (g.fb - g.fa);
+        const q = segs[k - 1];   // hz lies in the gap between q and g (k > 0 here)
+        return q.xb + ((g.xa - q.xb) * (hz - q.fb)) / (g.fa - q.fb);
+      }
+      return segs[segs.length - 1].xb;
+    }
+    const gaps = [];
+    for (let k = 1; k < segs.length; k++) gaps.push([segs[k - 1].xb, segs[k].xa]);
+    return { f, segs, gaps, step, x0, width, xOf };
+  }
+
+  function hatch(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.fillStyle = "#21262d";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#444c56";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let s = -h; s < w; s += 8) { ctx.moveTo(x + s, y + h); ctx.lineTo(x + s + h, y); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function niceStepMHz(pxPerMHz) {
+    for (const s of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) if (s * pxPerMHz >= 64) return s;
+    return 1000;
+  }
+
+  function bandOf(spec) {
+    const band = get(spec, "band_hz");
+    if (!Array.isArray(band) || band.length !== 2 || !isNum(band[0]) || !isNum(band[1])) return null;
+    return [Math.min(band[0], band[1]), Math.max(band[0], band[1])];
+  }
+
   function drawSpectrum(spec, linkOk) {
     const { ctx, w, h } = prepCanvas($("spectrum"));
     const info = $("spec-info"), bandEl = $("spec-band"), baseEl = $("baseline");
-    const f = get(spec, "f_hz"), p = get(spec, "p_dbm"), ref = get(spec, "ref_dbm");
+    const arr = specArrays(spec);
     const serverT = get(get(last, "server"), "t"), tRx = get(spec, "t_rx");
     const fresh = linkOk && spec && isNum(serverT) && isNum(tRx) && serverT - tRx < 5;
-    if (!spec || !Array.isArray(f) || !Array.isArray(p) || f.length < 2) {
+    if (!arr) {
       info.textContent = "(pas de spectre reçu)";
       bandEl.textContent = "";
       baseEl.classList.add("hidden");
       return;
     }
+    const { f, p, ref } = arr;
     info.textContent = fresh ? "" : "(spectre figé : plus de données)";
     const inBaseline = get(spec, "state") === "baseline";
     baseEl.classList.toggle("hidden", !inBaseline);
@@ -347,28 +436,26 @@
       $("baseline-bar").style.width = pct + "%";
     }
 
-    const L = 56, R = 12, T = 8, B = 24;
+    const L = PLOT_L, R = PLOT_R, T = 8, B = 24;
     const pw = w - L - R, ph = h - T - B;
     if (pw < 10 || ph < 10) return;
-    const fNum = f.filter(isNum);
-    if (fNum.length < 2) return;
-    const f0 = Math.min(...fNum), f1 = Math.max(...fNum);
-    const vals = p.concat(Array.isArray(ref) ? ref : []).filter(isNum);
-    if (!vals.length || f1 <= f0) return;
+    const vals = p.concat(ref || []).filter(isNum);
+    if (!vals.length) return;
     let lo = Math.floor((Math.min(...vals) - 5) / 10) * 10, hi = Math.ceil((Math.max(...vals) + 5) / 10) * 10;
     if (hi - lo < 20) hi = lo + 20;
-    const xOf = (hz) => L + pw * (hz - f0) / (f1 - f0);
+    const axis = freqAxis(f, L, pw);
+    const xOf = axis.xOf;
     const yOf = (db) => T + ph * (1 - (db - lo) / (hi - lo));
 
+    for (const [a, b] of axis.gaps) hatch(ctx, a, T, b - a, ph);
+
     // detected band
-    const band = get(spec, "band_hz");
-    if (Array.isArray(band) && band.length === 2 && isNum(band[0]) && isNum(band[1])) {
-      const a = Math.max(Math.min(band[0], band[1]), f0), b = Math.min(Math.max(band[0], band[1]), f1);
-      if (b > a) {
-        ctx.fillStyle = "rgba(255, 23, 68, 0.28)";
-        ctx.fillRect(xOf(a), T, Math.max(xOf(b) - xOf(a), 2), ph);
-      }
-      const c = (band[0] + band[1]) / 2, bw = Math.abs(band[1] - band[0]);
+    const band = bandOf(spec);
+    if (band) {
+      const xa = xOf(band[0]), xb = xOf(band[1]);
+      ctx.fillStyle = "rgba(255, 23, 68, 0.28)";
+      ctx.fillRect(xa, T, Math.max(xb - xa, 2), ph);
+      const c = (band[0] + band[1]) / 2, bw = band[1] - band[0];
       const ex = get(spec, "excess_db"), kind = get(spec, "kind");
       bandEl.textContent = "Bande détectée : centre " + fmtMHz(c) + ", largeur " + fmtMHz(bw) +
         (isNum(ex) ? ", +" + fmt(ex, 1) + " dB" : "") + (kind ? " (" + kind + ")" : "");
@@ -389,19 +476,27 @@
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    for (let i = 0; i <= 4; i++) {
-      const hz = f0 + (f1 - f0) * i / 4;
-      ctx.fillText(fmt(hz / 1e6, 0), xOf(hz), T + ph + 4);
+    let lastLabelX = -Infinity;
+    for (const g of axis.segs) {
+      const mhzA = g.fa / 1e6, mhzB = g.fb / 1e6;
+      const s = niceStepMHz((g.xb - g.xa) / Math.max(mhzB - mhzA, 1e-6));
+      for (let m = Math.ceil(mhzA / s) * s; m <= mhzB; m += s) {
+        const x = xOf(m * 1e6);
+        if (x - lastLabelX < 44) continue;
+        ctx.beginPath(); ctx.moveTo(x, T + ph); ctx.lineTo(x, T + ph + 3); ctx.stroke();
+        ctx.fillText(String(m), x, T + ph + 4);
+        lastLabelX = x;
+      }
     }
 
-    function trace(arr, color, width) {
-      if (!Array.isArray(arr)) return;
+    function trace(vals, color, width) {
+      if (!vals) return;
       ctx.beginPath();
       let open = false;
-      const n = Math.min(arr.length, f.length);
-      for (let i = 0; i < n; i++) {
-        if (!isNum(arr[i]) || !isNum(f[i])) { open = false; continue; }
-        const x = xOf(f[i]), y = yOf(arr[i]);
+      for (let i = 0; i < f.length; i++) {
+        if (!isNum(vals[i]) || (i > 0 && f[i] - f[i - 1] > GAP_FACTOR * axis.step)) open = false;
+        if (!isNum(vals[i])) continue;
+        const x = xOf(f[i]), y = yOf(vals[i]);
         open ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
         open = true;
       }
@@ -416,6 +511,201 @@
     ctx.restore();
   }
 
+  // ------------------------------------------------------- waterfall (B2) ---
+  // One row per new rsa_spectrum (deduplicated on its `t`), newest on top, WF_ROWS rows
+  // (~2 min at 2 spectra/s). Pixels live in an offscreen canvas one column per CSS pixel:
+  // a new spectrum scrolls it down by one row (drawImage onto itself) and writes only the
+  // new row (putImageData). A full repaint happens only on resize or frequency-grid change.
+  const WF_ROWS = 240;
+  const WF_REWIND_S = 5;       // t going back further than this: new stream, start over
+  const WF_CAL_RANGE = [-110, -50];   // dBm, calibrated receivers (RSA, sim)
+  const WF_REL_SPAN = 60;             // dB above (noise - 5 dB) when calibrated=false
+  // dark-theme ramp: navy (noise) -> indigo -> magenta -> red -> orange -> pale yellow
+  const WF_STOPS = [
+    [0.0, [11, 13, 43]], [0.2, [42, 15, 94]], [0.4, [122, 31, 110]],
+    [0.6, [196, 54, 61]], [0.8, [240, 138, 36]], [1.0, [255, 245, 160]],
+  ];
+  const rgba32 = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;  // little-endian ImageData
+  const WF_HATCH_A = rgba32(33, 38, 45), WF_HATCH_B = rgba32(68, 76, 86);
+  const WF_NODATA = rgba32(13, 17, 23);
+  const WF_MARK = rgba32(0, 229, 255);
+  const WF_LUT = (function () {
+    const lut = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const x = i / 255;
+      let k = 1;
+      while (k < WF_STOPS.length - 1 && WF_STOPS[k][0] < x) k++;
+      const [xa, ca] = WF_STOPS[k - 1], [xb, cb] = WF_STOPS[k];
+      const u = (x - xa) / (xb - xa);
+      const c = ca.map((v, j) => Math.round(v + (cb[j] - v) * u));
+      lut[i] = rgba32(c[0], c[1], c[2]);
+    }
+    return lut;
+  })();
+
+  const wf = {
+    key: null,          // frequency grid + calibrated flag: a change resets the waterfall
+    f: null,            // frequency grid (ascending)
+    rows: [],           // {t, n, p: Float32Array, band}; oldest first
+    lastT: null,
+    serial: 0,          // row counter, phases the gap hatching so it scrolls with the rows
+    lo: WF_CAL_RANGE[0], hi: WF_CAL_RANGE[1], calibrated: true,
+    W: 0, buf: null, bctx: null, rowImg: null, rowU32: null, axis: null, colLo: null, colHi: null,
+  };
+
+  function lowerBound(a, v, lo, hi) {   // first i in [lo, hi] with a[i] >= v, else hi + 1
+    hi += 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < v) lo = m + 1; else hi = m; }
+    return lo;
+  }
+
+  // For each buffer column, the range of bins it covers (max-hold), or -1 in a gap.
+  function wfColumns() {
+    const { axis, W, f } = wf;
+    const lo = new Int32Array(W).fill(-1), hi = new Int32Array(W).fill(-1);
+    for (const g of axis.segs) {
+      const ca = Math.max(0, Math.floor(g.xa)), cb = Math.min(W, Math.ceil(g.xb));
+      const hzAt = (x) => g.fa + ((Math.min(Math.max(x, g.xa), g.xb) - g.xa) / (g.xb - g.xa)) * (g.fb - g.fa);
+      for (let c = ca; c < cb; c++) {
+        const ha = hzAt(c), hb = hzAt(c + 1);
+        let a = lowerBound(f, ha - axis.step / 2, g.i0, g.i1);
+        let b = lowerBound(f, hb + axis.step / 2, g.i0, g.i1) - 1;
+        a = Math.min(a, g.i1); b = Math.max(b, g.i0);
+        if (a > b) a = b = Math.min(a, b);
+        lo[c] = a; hi[c] = b;
+      }
+    }
+    wf.colLo = lo; wf.colHi = hi;
+  }
+
+  function wfPaintRow(row) {
+    const out = wf.rowU32, W = wf.W, lo = wf.lo, k = 255 / (wf.hi - wf.lo);
+    for (let c = 0; c < W; c++) {
+      const a = wf.colLo[c];
+      if (a < 0) { out[c] = (c + row.n) % 6 < 2 ? WF_HATCH_B : WF_HATCH_A; continue; }
+      let v = -Infinity;
+      for (let i = a; i <= wf.colHi[c]; i++) if (row.p[i] > v) v = row.p[i];   // NaN never wins
+      out[c] = v === -Infinity ? WF_NODATA : WF_LUT[Math.min(255, Math.max(0, Math.round((v - lo) * k)))];
+    }
+    if (row.band) {
+      for (const hz of row.band) {
+        const c = Math.floor(wf.axis.xOf(hz));
+        if (c >= 0 && c < W) out[c] = WF_MARK;
+      }
+    }
+  }
+
+  // (Re)build the offscreen buffer when the plot width changes; false if not laid out yet.
+  function wfLayout() {
+    const c = $("waterfall");
+    const W = Math.round(Math.max(c.clientWidth, 50) - PLOT_L - PLOT_R);
+    if (W < 10 || !wf.f) return false;
+    if (W === wf.W && wf.buf) return true;
+    wf.W = W;
+    if (!wf.buf) wf.buf = document.createElement("canvas");
+    wf.buf.width = W;
+    wf.buf.height = WF_ROWS;            // also clears it
+    wf.bctx = wf.buf.getContext("2d");
+    wf.rowImg = wf.bctx.createImageData(W, 1);
+    wf.rowU32 = new Uint32Array(wf.rowImg.data.buffer);
+    wf.axis = freqAxis(wf.f, 0, W);
+    wfColumns();
+    const n = wf.rows.length;
+    for (let j = 0; j < n; j++) {       // newest row at y = 0
+      wfPaintRow(wf.rows[j]);
+      wf.bctx.putImageData(wf.rowImg, 0, n - 1 - j);
+    }
+    return true;
+  }
+
+  function wfReset(key, arr, calibrated) {
+    wf.key = key;
+    wf.f = arr.f;
+    wf.rows = [];
+    wf.calibrated = calibrated;
+    if (calibrated) {
+      [wf.lo, wf.hi] = WF_CAL_RANGE;
+    } else {                            // relative powers: anchor the fixed scale on the noise floor
+      const v = arr.p.filter(isNum).sort((a, b) => a - b);
+      const floor = v.length ? v[v.length >> 1] : 0;
+      wf.lo = Math.floor((floor - 5) / 5) * 5;
+      wf.hi = wf.lo + WF_REL_SPAN;
+    }
+    wf.W = 0;                           // forces a rebuild of the buffer
+    const unit = calibrated ? " dBm" : " dB (relatif)";
+    $("wf-lo").textContent = String(wf.lo).replace("-", "−");
+    $("wf-hi").textContent = String(wf.hi).replace("-", "−") + unit;
+  }
+
+  function wfIngest(spec) {
+    if (!spec) return;
+    const t = isNum(get(spec, "t")) ? spec.t : get(spec, "t_rx");
+    if (!isNum(t)) return;
+    const rewind = wf.lastT !== null && t <= wf.lastT - WF_REWIND_S;
+    if (wf.lastT !== null && t <= wf.lastT && !rewind) return;   // already drawn
+    const arr = specArrays(spec);
+    if (!arr) return;
+    const calibrated = get(spec, "calibrated") !== false;
+    const key = (calibrated ? "c:" : "r:") + arr.f.join(",");
+    if (key !== wf.key || rewind) wfReset(key, arr, calibrated);
+    wf.lastT = t;
+    const row = {
+      t,
+      n: wf.serial++,
+      p: Float32Array.from(arr.p, (v) => (v === null ? NaN : v)),
+      band: bandOf(spec),
+    };
+    wf.rows.push(row);
+    if (wf.rows.length > WF_ROWS) wf.rows.shift();
+    const fresh = wf.W === 0;
+    if (!wfLayout()) return;            // painted at the first layout
+    if (fresh) return;                  // wfLayout just painted every row, including this one
+    wf.bctx.globalCompositeOperation = "copy";
+    wf.bctx.drawImage(wf.buf, 0, 0, wf.W, WF_ROWS - 1, 0, 1, wf.W, WF_ROWS - 1);
+    wf.bctx.globalCompositeOperation = "source-over";
+    wfPaintRow(row);
+    wf.bctx.putImageData(wf.rowImg, 0, 0);
+  }
+
+  function drawWaterfall() {
+    const { ctx, w, h } = prepCanvas($("waterfall"));
+    const L = PLOT_L, R = PLOT_R, T = 2, B = 2;
+    const pw = w - L - R, ph = h - T - B;
+    if (pw < 10 || ph < 10) return;
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillStyle = "#8b949e";
+    if (!wf.rows.length || !wfLayout()) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Chute d'eau : en attente de spectres…", L + pw / 2, T + ph / 2);
+      return;
+    }
+    ctx.fillStyle = "#0d1117";
+    ctx.fillRect(L, T, pw, ph);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(wf.buf, 0, 0, wf.W, WF_ROWS, L, T, pw, ph);
+    ctx.strokeStyle = "#30363d";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(L + 0.5, T + 0.5, pw - 1, ph - 1);
+
+    // time axis: label the rows 30, 60, 90... s older than the newest one
+    const rowH = ph / WF_ROWS, n = wf.rows.length, newest = wf.rows[n - 1].t;
+    ctx.fillStyle = "#8b949e";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText("0 s", L - 6, T);
+    ctx.textBaseline = "middle";
+    let k = 1;
+    for (let j = n - 1; j >= 0; j--) {
+      if (newest - wf.rows[j].t < k * 30) continue;
+      const y = T + (n - 1 - j + 0.5) * rowH;
+      if (y > T + ph - 6) break;
+      ctx.fillText("−" + k * 30 + " s", L - 6, y);
+      ctx.beginPath(); ctx.moveTo(L - 3, y); ctx.lineTo(L, y); ctx.stroke();
+      k++;
+    }
+  }
+
   function render() {
     const linkOk = performance.now() - lastRx < STALE_LINK_S * 1000 && ws !== null;
     const st = get(last, "state");
@@ -424,6 +714,7 @@
     renderFooter(last);
     drawChart();
     drawSpectrum(get(last, "spectrum"), linkOk);
+    drawWaterfall();
   }
 
   // ---------------------------------------------------- calibration (B1) ---

@@ -45,7 +45,15 @@
       <div class="bar"><div id="baseline-bar" class="bar-fill"></div></div>
     </div>
     <div class="cv"><canvas id="spectrum"></canvas></div>
-    <div id="spec-band" class="spec-band"></div>
+    <div class="cv cv-wf"><canvas id="waterfall" role="img" aria-label="Chute d'eau du spectre, environ 2 dernières minutes, plus récent en haut"></canvas></div>
+    <div class="spec-foot">
+      <div id="spec-band" class="spec-band"></div>
+      <div class="wf-legend">
+        <span><span id="wf-lo">−110</span> <i class="wf-ramp"></i> <span id="wf-hi">−50 dBm</span></span>
+        <span><i class="sw sw-gap"></i>pas de mesure</span>
+        <span><i class="sw sw-band"></i>bande détectée</span>
+      </div>
+    </div>
   </section>
 
   <section id="cal-panel" class="cal-panel hidden" aria-label="Calibration">
