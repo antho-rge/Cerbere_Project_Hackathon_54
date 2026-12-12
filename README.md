@@ -84,7 +84,7 @@ ces options communes (`radar <cmd> --help`).
 |---|---|---|---|
 | `wide` (défaut) | 868,95 et 869,95 MHz | 1 MHz | 150 m |
 | `legal` | 869,73 et 869,97 MHz | 240 kHz | 625 m |
-| `wide3` (bonus B4) | 868,95, 869,85 et 869,95 MHz | 1 MHz (paire extrême) | 150 m ; σ_R ≈ 9 % plus petite |
+| `wide3` (bonus B4) | 868,95, 869,80 et 869,95 MHz | 1 MHz (paire extrême) | 150 m ; σ_R ≈ 7 % plus petite |
 | `cw` | un seul ton | — | pas de distance |
 
 ---

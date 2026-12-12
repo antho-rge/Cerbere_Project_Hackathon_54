@@ -84,7 +84,7 @@ celui qu'écoute la fusion (`pf fusion`, voir README, « Interface avec la chaî
 ## Étape 0 — Autorisation (5 min)
 
 Demander aux organisateurs l'accord pour émettre deux porteuses de quelques mW à **868,95 et
-869,95 MHz** (trois avec `--profile wide3` : + 869,85 MHz). Refus ⇒ ajouter `--profile legal` à
+869,95 MHz** (trois avec `--profile wide3` : + 869,80 MHz). Refus ⇒ ajouter `--profile legal` à
 **toutes** les commandes (869,73 et 869,97 MHz, ≤ 5 mW rayonnés).
 
 Pour montrer les fréquences exactes et la commande d'émission sans rien émettre :
@@ -499,7 +499,7 @@ Options utiles selon ce qu'on voit (toutes désactivées par défaut, testées e
 - `--notch 50,100` : ignore les raies d'enveloppe à 50 et 100 Hz (±3,9 Hz), c'est-à-dire les
   parasites du secteur (8,6 et 17 m/s). À utiliser si le spectrogramme de `radar plot` montre des
   lignes horizontales à ces fréquences ou si des `DET` à ±50/100 Hz apparaissent sans cible.
-- `--profile wide3` : trois tons (ajoute 869,85 MHz), distance un peu plus précise (σ ≈ −9 %).
+- `--profile wide3` : trois tons (ajoute 869,80 MHz), distance un peu plus précise (σ ≈ −7 %).
   Nécessite l'accord pour la bande large ; à passer **à la fois** à `tx`/`run --tx` (émission) et à
   `run` (réception).
 - Brouilleur LoRa : des rafales LoRa simulées dans la bande reçue (125 kHz, SF9, jusqu'à −6 dBFS)
