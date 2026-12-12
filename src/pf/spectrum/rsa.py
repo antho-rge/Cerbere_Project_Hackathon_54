@@ -1,0 +1,371 @@
+"""RSA306B spectrum backend (SPEC §7.8, §7.8.1).
+
+Split in two so that everything but the thin hardware layer is testable without the
+device or the proprietary library:
+
+- `RsaDevice`: the minimal device protocol (connect / configure / acquire / close);
+- `FakeRsaDevice`: deterministic mock (noise + band-limited emitters);
+- `TekRsaDevice`: the real device through `rsa_api` (tekrsa-api-wrap), imported lazily;
+- `RsaSource`: the `SpectrumSource` that sweeps a fixed segment plan and builds frames.
+
+Optional device attributes read by `RsaSource` after `configure()` (not part of the
+§7.8 signatures, they default to the requested values when absent):
+`actual_rbw_hz` (frame `rbw_hz`) and `actual_step_hz` (spacing of trace points).
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import time
+from collections.abc import Collection, Iterator, Sequence
+from pathlib import Path
+from typing import Any, Protocol
+
+import numpy as np
+
+from pf.config import BANDS_HZ
+from pf.spectrum.base import SpectrumFrame
+
+DEFAULT_LIB_DIR = Path("/home/nathan/hackdrone/vendor/tekrsa")
+REQUIRED_LIBS = ("libRSA_API.so", "libcyusb_shared.so")
+RUNBOOK_HINT = "voir INSTALL-passive-fusion.md (étape 1) et docs/RUNBOOK.md §10.2"
+WAIT_POLL_MS = 50
+WAIT_TOTAL_S = 2.0
+
+
+class RsaError(RuntimeError):
+    """Any failure of the RSA backend, with a message meant for the operator."""
+
+
+class RsaDevice(Protocol):
+    def connect(self) -> dict: ...
+
+    def configure(self, *, span_hz: float, rbw_hz: float, trace_points: int, ref_level_dbm: float) -> None: ...
+
+    def acquire(self, center_hz: float) -> tuple[np.ndarray, bool]: ...
+
+    def close(self) -> None: ...
+
+
+def default_lib_dir() -> Path:
+    env = os.environ.get("PF_RSA_LIB_DIR")
+    return Path(env) if env else DEFAULT_LIB_DIR
+
+
+# --------------------------------------------------------------------------- fake
+
+
+class FakeRsaDevice:
+    """Deterministic mock: noise floor plus flat emitters `(f_center_hz, bw_hz, p_dbm total)`.
+
+    Each trace point is the power seen in one RBW around its frequency (like the real
+    trace): an emitter of total power P and width B contributes `P * rbw / B` times the
+    fraction of the point's `[f - step/2, f + step/2)` cell it covers. Summing points
+    `x step / rbw` therefore gives back P exactly.
+
+    `fail_after=n`: acquisitions after the n-th successful one all fail.
+    `fail_at`: 0-based indices of acquire calls that fail (isolated errors).
+    `overrange_centers`: segment centres (Hz) for which `overrange=True` is reported.
+    """
+
+    def __init__(
+        self,
+        emitters: Sequence[tuple[float, float, float]] = (),
+        *,
+        noise_dbm: float = -105.0,
+        seed: int = 0,
+        fail_after: int | None = None,
+        fail_at: Collection[int] = (),
+        overrange_centers: Collection[float] = (),
+        noise_jitter_db: float = 0.5,
+    ) -> None:
+        self.emitters = tuple(emitters)
+        self.noise_dbm = noise_dbm
+        self.fail_after = fail_after
+        self.fail_at = frozenset(fail_at)
+        self.overrange_centers = tuple(overrange_centers)
+        self.noise_jitter_db = noise_jitter_db
+        self._rng = np.random.default_rng(seed)
+        self._connected = False
+        self._settings: dict[str, float] | None = None
+        self.calls = 0  # acquire() calls, failed ones included
+        self.successes = 0
+        self.actual_rbw_hz: float | None = None
+        self.actual_step_hz: float | None = None
+
+    def connect(self) -> dict:
+        self._connected = True
+        return {"model": "RSA306B (simulé)", "serial": "FAKE0001", "api_version": "fake"}
+
+    def configure(self, *, span_hz: float, rbw_hz: float, trace_points: int, ref_level_dbm: float) -> None:
+        if not self._connected:
+            raise RsaError("FakeRsaDevice : configure() avant connect()")
+        if trace_points < 2:
+            raise RsaError("trace_points doit être >= 2")
+        self._settings = {"span": span_hz, "rbw": rbw_hz, "n": trace_points, "ref": ref_level_dbm}
+        self.actual_rbw_hz = rbw_hz
+        self.actual_step_hz = span_hz / (trace_points - 1)
+
+    def acquire(self, center_hz: float) -> tuple[np.ndarray, bool]:
+        if self._settings is None:
+            raise RsaError("FakeRsaDevice : acquire() avant configure()")
+        idx = self.calls
+        self.calls += 1
+        if idx in self.fail_at or (self.fail_after is not None and self.successes >= self.fail_after):
+            raise RsaError(f"FakeRsaDevice : échec simulé de l'acquisition n°{idx}")
+        span, rbw, n = self._settings["span"], self._settings["rbw"], int(self._settings["n"])
+        step = span / (n - 1)
+        f = center_hz - span / 2 + np.arange(n) * step
+        jitter = self._rng.normal(0.0, self.noise_jitter_db, n) if self.noise_jitter_db > 0 else 0.0
+        lin = 10.0 ** ((self.noise_dbm + jitter) / 10.0)
+        lo_cell, hi_cell = f - step / 2, f + step / 2
+        for fc, bw, p_dbm in self.emitters:
+            lo, hi = fc - bw / 2, fc + bw / 2
+            overlap = np.clip(np.minimum(hi_cell, hi) - np.maximum(lo_cell, lo), 0.0, None) / step
+            lin = lin + 10.0 ** (p_dbm / 10.0) * rbw / bw * overlap
+        overrange = any(abs(center_hz - c) < 1.0 for c in self.overrange_centers)
+        self.successes += 1
+        return (10.0 * np.log10(lin)).astype(np.float64), overrange
+
+    def close(self) -> None:
+        self._connected = False
+
+
+# --------------------------------------------------------------------------- real
+
+
+class TekRsaDevice:
+    """Real RSA306B through `rsa_api` (tekrsa-api-wrap 2.0.1, Tektronix API 1.0.0014).
+
+    Never touched by the tests beyond the constructor. If a wrapper call turns out
+    wrong on the real device, fix it here only (runbook §10.2).
+    """
+
+    def __init__(self, lib_dir: Path | None = None) -> None:
+        self.lib_dir = Path(lib_dir) if lib_dir is not None else default_lib_dir()
+        check_libs(self.lib_dir)
+        self._rsa: Any = None
+        self._rsa_error: type[BaseException] = Exception
+        self._trace_points = 0
+        self.actual_rbw_hz: float | None = None
+        self.actual_step_hz: float | None = None
+
+    def connect(self) -> dict:
+        check_libs(self.lib_dir)
+        try:
+            import rsa_api  # noqa: PLC0415 - lazy: optional extra + proprietary library
+        except ImportError as e:
+            raise RsaError(
+                "module Python rsa_api absent : lancer `uv sync --extra rsa` (paquet tekrsa-api-wrap) ; "
+                + RUNBOOK_HINT
+            ) from e
+        self._rsa_error = rsa_api.RSAError
+        try:
+            rsa = rsa_api.RSA(so_dir=str(self.lib_dir) + "/")
+        except OSError as e:
+            raise RsaError(
+                f"chargement de la bibliothèque Tektronix impossible ({e}) ; vérifier "
+                f"`ldd {self.lib_dir / 'libRSA_API.so'} | grep 'not found'` ; {RUNBOOK_HINT}"
+            ) from e
+        try:
+            rsa.DEVICE_SearchAndConnect()
+        except Exception as e:
+            raise RsaError(
+                f"aucun RSA306B connecté ou connexion refusée ({e}) ; vérifier `lsusb -d 0699:`, "
+                f"port USB 3, règle udev Tektronix.rules, /etc/cyusb.conf ; {RUNBOOK_HINT}"
+            ) from e
+        self._rsa = rsa
+        info: dict[str, Any] = {}
+        with _wrap("CONFIG_Preset", self._rsa_error):
+            rsa.CONFIG_Preset()
+        try:
+            raw = rsa.DEVICE_GetInfo()
+            info = {
+                "model": raw.get("nomenclature", "?"),
+                "serial": raw.get("serialNum", "?"),
+                "api_version": raw.get("apiVersion", "?"),
+                "fw_version": raw.get("fwVersion", "?"),
+            }
+        except Exception as e:  # informational only
+            info = {"model": "RSA (infos indisponibles)", "error": str(e)}
+        return info
+
+    def configure(self, *, span_hz: float, rbw_hz: float, trace_points: int, ref_level_dbm: float) -> None:
+        rsa = self._require()
+        with _wrap("configure", self._rsa_error):
+            rsa.CONFIG_SetReferenceLevel(ref_level_dbm)
+            rsa.SPECTRUM_SetEnable(True)
+            rsa.SPECTRUM_SetSettings(span_hz, rbw_hz, False, rbw_hz, trace_points, "Kaiser", "dBm")
+            rsa.SPECTRUM_SetTraceType("Trace1", True, "AverageVRMS")
+            settings = rsa.SPECTRUM_GetSettings()
+        self._trace_points = int(trace_points)
+        self.actual_step_hz = float(settings.get("actualFreqStepSize") or span_hz / (trace_points - 1))
+        self.actual_rbw_hz = float(settings.get("actualRBW") or rbw_hz)
+
+    def acquire(self, center_hz: float) -> tuple[np.ndarray, bool]:
+        rsa = self._require()
+        with _wrap("acquire", self._rsa_error):
+            rsa.DEVICE_Stop()
+            rsa.CONFIG_SetCenterFreq(center_hz)
+            rsa.DEVICE_Run()
+            rsa.SPECTRUM_AcquireTrace()
+            deadline = time.monotonic() + WAIT_TOTAL_S
+            while not rsa.SPECTRUM_WaitForTraceReady(WAIT_POLL_MS):
+                if time.monotonic() >= deadline:
+                    raise RsaError(f"trace non prête après {WAIT_TOTAL_S:.0f} s à {center_hz / 1e6:.1f} MHz")
+            trace, n_valid = rsa.SPECTRUM_GetTrace("Trace1", self._trace_points)
+            status = int(rsa.SPECTRUM_GetTraceInfo()["acqDataStatus"])
+        if int(n_valid) != self._trace_points:
+            raise RsaError(f"trace incomplète : {n_valid} points sur {self._trace_points}")
+        return np.asarray(trace, dtype=np.float64)[: self._trace_points], bool(status & 1)
+
+    def close(self) -> None:
+        rsa, self._rsa = self._rsa, None
+        if rsa is None:
+            return
+        try:
+            rsa.DEVICE_Stop()
+            rsa.DEVICE_Disconnect()
+        except Exception:  # best effort on shutdown
+            pass
+
+    def _require(self) -> Any:
+        if self._rsa is None:
+            raise RsaError("RSA non connecté : appeler connect() d'abord")
+        return self._rsa
+
+
+class _wrap:
+    """Turn wrapper exceptions into `RsaError` naming the step."""
+
+    def __init__(self, step: str, err_type: type[BaseException]) -> None:
+        self.step = step
+        self.err_type = err_type
+
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, _exc_type: object, exc: BaseException | None, _tb: object) -> None:
+        if exc is None or isinstance(exc, RsaError) or not isinstance(exc, Exception):
+            return None  # propagate unchanged (or no exception)
+        raise RsaError(f"erreur du wrapper rsa_api pendant {self.step} : {exc!r}") from exc
+
+
+def check_libs(lib_dir: Path) -> None:
+    """Raise `RsaError` naming the first missing shared library and the searched folder."""
+    for name in REQUIRED_LIBS:
+        if not (lib_dir / name).is_file():
+            raise RsaError(f"{name} introuvable dans {lib_dir} ; {RUNBOOK_HINT}")
+
+
+# --------------------------------------------------------------------------- source
+
+
+def segment_plan(bands_hz: Sequence[tuple[float, float]], span_hz: float) -> tuple[float, ...]:
+    """Centres of contiguous `span_hz` segments covering each band, in increasing order."""
+    centers: list[float] = []
+    for lo, hi in sorted(bands_hz):
+        n = max(1, math.ceil((hi - lo) / span_hz - 1e-9))
+        centers.extend(lo + span_hz / 2 + k * span_hz for k in range(n))
+    return tuple(centers)
+
+
+class RsaSource:
+    """`SpectrumSource` over an `RsaDevice`. Connects and configures on construction."""
+
+    name = "rsa"
+
+    def __init__(
+        self,
+        device: RsaDevice,
+        *,
+        bands_hz: Sequence[tuple[float, float]] = BANDS_HZ,
+        span_hz: float = 40e6,
+        rbw_hz: float = 100e3,
+        trace_points: int = 801,
+        ref_level_dbm: float = -30.0,
+        bin_hz: float = 200e3,
+    ) -> None:
+        self.device = device
+        self.bands_hz = tuple((float(lo), float(hi)) for lo, hi in bands_hz)
+        self.span_hz = float(span_hz)
+        self.trace_points = int(trace_points)
+        self.ref_level_dbm = float(ref_level_dbm)
+        self.plan: tuple[float, ...] = segment_plan(self.bands_hz, self.span_hz)
+        self.info = device.connect()
+        device.configure(
+            span_hz=self.span_hz, rbw_hz=rbw_hz, trace_points=self.trace_points, ref_level_dbm=ref_level_dbm
+        )
+        self.rbw_hz = float(getattr(device, "actual_rbw_hz", None) or rbw_hz)
+        self.step_hz = float(getattr(device, "actual_step_hz", None) or self.span_hz / (self.trace_points - 1))
+        self.per_bin = max(1, round(bin_hz / self.step_hz))
+        self.bin_hz = self.per_bin * self.step_hz
+        # Points of a segment that fall in [centre - span/2, centre + span/2): the stop point
+        # is the next segment's first one. Group them by `per_bin`, drop the ragged tail.
+        n_used = min(self.trace_points, round(self.span_hz / self.step_hz))
+        self.n_bins = n_used // self.per_bin
+        if self.n_bins < 1:
+            raise RsaError("bin_hz plus large que le segment : rien à émettre")
+        offsets = -self.span_hz / 2 + np.arange(self.n_bins * self.per_bin) * self.step_hz
+        self._bin_offsets = offsets.reshape(self.n_bins, self.per_bin).mean(axis=1)
+        freqs = np.concatenate([c + self._bin_offsets for c in self.plan])
+        keep = np.zeros(freqs.shape, dtype=bool)
+        for lo, hi in self.bands_hz:
+            keep |= (freqs >= lo) & (freqs < hi)
+        order = np.argsort(freqs[keep], kind="stable")
+        self._keep = keep
+        self._order = order
+        self.freqs_hz = freqs[keep][order].astype(np.float64)
+        if self.freqs_hz.size == 0:
+            raise RsaError("aucune case dans les bandes demandées")
+        self._closed = False
+
+    def sweep(self) -> SpectrumFrame:
+        """Acquire every segment once and return one frame."""
+        parts: list[np.ndarray] = []
+        overrange = False
+        for center in self.plan:
+            trace, ovr = self._acquire_retry(center)
+            overrange |= ovr
+            parts.append(self._reduce(trace))
+        lin = np.concatenate(parts)[self._keep][self._order]
+        power = (10.0 * np.log10(np.maximum(lin, 1e-30))).astype(np.float32)
+        return SpectrumFrame(
+            t=time.time(),
+            freqs_hz=self.freqs_hz,
+            power_dbm=power,
+            bin_hz=self.bin_hz,
+            rbw_hz=self.rbw_hz,
+            calibrated=True,
+            overrange=overrange,
+        )
+
+    def frames(self) -> Iterator[SpectrumFrame]:
+        while not self._closed:
+            yield self.sweep()
+
+    def close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            self.device.close()
+
+    def _acquire_retry(self, center: float) -> tuple[np.ndarray, bool]:
+        last: Exception | None = None
+        for _ in range(2):
+            try:
+                trace, ovr = self.device.acquire(center)
+            except Exception as e:  # noqa: BLE001 - any device failure gets one retry
+                last = e
+                continue
+            trace = np.asarray(trace, dtype=np.float64)
+            if trace.size < self.n_bins * self.per_bin:
+                last = RsaError(f"trace trop courte ({trace.size} points)")
+                continue
+            return trace, bool(ovr)
+        raise RsaError(f"acquisition impossible à {center / 1e6:.1f} MHz après une nouvelle tentative : {last}")
+
+    def _reduce(self, trace_dbm: np.ndarray) -> np.ndarray:
+        """Linear mean of `per_bin` consecutive points -> one value per bin (linear mW)."""
+        used = trace_dbm[: self.n_bins * self.per_bin]
+        return (10.0 ** (used / 10.0)).reshape(self.n_bins, self.per_bin).mean(axis=1)
