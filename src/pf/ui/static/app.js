@@ -132,10 +132,20 @@
 
   function renderRange(st) {
     const r = get(st, "range_m"), s = get(st, "range_sigma_m");
-    $("range").textContent = isNum(r) ? fmtRange(r) + " m" + (isNum(s) ? " ± " + fmtRange(s) + " m" : "") : "— m";
+    // The banner follows `verdict` (§7.12 rule 2). While a track is ending (status coasting/tracking
+    // but verdict "none") the range is only a leftover: shown small, grey and labelled as such, so a
+    // green "RAS" never sits next to a big live-looking distance.
+    const stale = get(st, "verdict") === "none" && isNum(r);
+    const rangeEl = $("range");
+    setClass(rangeEl, "range", stale ? "stale" : "");
+    if (stale) rangeEl.textContent = "dernière estimation : " + fmtRange(r) + " m";
+    else rangeEl.textContent = isNum(r) ? fmtRange(r) + " m" + (isNum(s) ? " ± " + fmtRange(s) + " m" : "") : "— m";
     const motion = $("motion");
     const ap = get(st, "approaching"), v = get(st, "v_radial_mps"), eta = get(st, "eta_s");
-    if (ap === true) {
+    if (stale) {
+      motion.textContent = "";
+      setClass(motion, "motion", "");
+    } else if (ap === true) {
       let txt = "en approche" + (isNum(v) ? " à " + fmt(Math.abs(v), 1) + " m/s" : "");
       if (isNum(eta)) txt += " — arrivée dans " + fmt(eta, 0) + " s";
       motion.textContent = txt;
@@ -147,7 +157,7 @@
       motion.textContent = "";
       setClass(motion, "motion", "");
     }
-    $("coast").classList.toggle("hidden", get(st, "status") !== "coasting");
+    $("coast").classList.toggle("hidden", stale || get(st, "status") !== "coasting");
     const parts = [];
     const f = get(st, "f_center_hz"), bw = get(st, "bw_hz"), p = get(st, "p_dbm");
     if (isNum(f)) parts.push(fmtMHz(f) + (isNum(bw) ? " · " + fmtMHz(bw) : ""));
@@ -933,9 +943,12 @@
         body: JSON.stringify({ ground_m: ground, alt_m: alt, seconds: CAL_SECONDS }),
       });
       if (r.status === 409) {
-        let count = null;
-        try { count = get(await r.json(), "count"); } catch (e) { /* ignore */ }
-        setCalMsg("Pas assez de messages passifs détectés" +
+        let body = null;
+        try { body = await r.json(); } catch (e) { /* ignore */ }
+        const count = get(body, "count");
+        if (get(body, "busy") === true) {
+          setCalMsg("Une mesure est déjà en cours (lancée depuis un autre onglet ou poste) : attendre sa fin, puis recommencer.", "err");
+        } else setCalMsg("Pas assez de messages passifs détectés" +
           (isNum(count) ? " (" + count + " reçu" + (count > 1 ? "s" : "") + ", il en faut au moins 5)" : "") +
           ". Vérifier que la pastille « Passif » est verte et que le drone émet, puis recommencer.", "err");
       } else if (!r.ok) {

@@ -39,3 +39,16 @@ def test_app_js_uses_calibration_api_and_no_browser_dialogs():
         assert f'"{route}"' in js, route
     assert "409" in js and "pas assez de messages passifs détectés" in js.lower()
     assert not re.search(r"\b(confirm|alert|prompt)\s*\(", js)
+
+
+def test_busy_409_has_its_own_message():
+    js = _read("app.js")
+    assert re.search(r'get\(body, "busy"\) === true', js)
+    assert "une mesure est déjà en cours" in js.lower()
+
+
+def test_range_under_ras_is_a_labelled_leftover():
+    js, css = _read("app.js"), _read("style.css")
+    assert re.search(r'get\(st, "verdict"\) === "none"', js)
+    assert "dernière estimation" in js
+    assert re.search(r"\.range\.stale\s*\{[^}]*color:\s*var\(--muted\)", css)

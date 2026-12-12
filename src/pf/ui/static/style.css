@@ -275,3 +275,11 @@ main { position: relative; }
   .cv { min-height: 240px; }
   .cal-panel { position: static; width: auto; box-shadow: none; overflow: visible; }
 }
+
+/* ------------------------------------- leftover range under "RAS" (U1) */
+.range.stale {
+  white-space: normal;
+  font-size: clamp(20px, 2.2vw, 34px);
+  font-weight: 600;
+  color: var(--muted);
+}
