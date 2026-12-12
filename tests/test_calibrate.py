@@ -73,3 +73,18 @@ def test_calibrate_local_loop(in_tmp):
 def test_calibrate_bad_args(capsys):
     assert calibrate.main(["--true-range", "-1", "--source", "sim"]) == 2
     assert calibrate.main(["--true-range", "10", "--source", "rtl", "--sim-bias", "4"]) == 2
+
+
+def test_calibrate_uses_run_pipeline(monkeypatch, in_tmp):
+    import radar.pipeline as pipeline
+
+    calls = []
+    real = pipeline.run_pipeline
+
+    def spy(*a, **kw):
+        calls.append(kw)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(pipeline, "run_pipeline", spy)
+    assert _run("--seconds", "5") == 0
+    assert calls and calls[0]["max_seconds"] == 5.0
