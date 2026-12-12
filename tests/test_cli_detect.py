@@ -7,6 +7,7 @@ import json
 import math
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -410,17 +411,48 @@ def _detect_cmd() -> list[str]:
     return [str(script)] if script.exists() else [sys.executable, "-m", "pf.cli.detect"]
 
 
-@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
-def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
-    record = tmp_path / "spectra.npz"
+SIGNALS = [signal.SIGTERM, signal.SIGHUP]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def signal_procs(request, tmp_path_factory):
+    """pf-detect subprocesses of test_signal_runs_finally_and_writes_record, started with the module.
+
+    Start-up and the first realtime frames then overlap the other tests of the module instead of
+    being waited for one after the other; each test still checks its own process from the start.
+    """
+    selected = {it.name for it in request.session.items if it.module is sys.modules[__name__]}
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}
-    tel_rx = UdpReceiver("127.0.0.1", 0)  # one telemetry datagram per realtime frame
-    proc = subprocess.Popen(
-        [*_detect_cmd(), "--source", "sim", "--baseline", "2", "--record", str(record),
-         "--port", str(free_udp_port), "--telemetry-port", str(tel_rx.port),
-         "--cal", str(tmp_path / "none.json")],
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env,
-    )  # fmt: skip
+    procs: dict[int, tuple[subprocess.Popen, UdpReceiver, Path]] = {}
+    for sig in SIGNALS:
+        if f"test_signal_runs_finally_and_writes_record[{int(sig)}]" not in selected:
+            continue
+        tmp = tmp_path_factory.mktemp(f"signal{int(sig)}")
+        record = tmp / "spectra.npz"
+        tel_rx = UdpReceiver("127.0.0.1", 0)  # one telemetry datagram per realtime frame
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        proc = subprocess.Popen(
+            [*_detect_cmd(), "--source", "sim", "--baseline", "2", "--record", str(record),
+             "--port", str(port), "--telemetry-port", str(tel_rx.port),
+             "--cal", str(tmp / "none.json")],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env,
+        )  # fmt: skip
+        procs[int(sig)] = (proc, tel_rx, record)
+    yield procs
+    for proc, tel_rx, _ in procs.values():
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        if proc.stderr is not None:
+            proc.stderr.close()
+        tel_rx.close()
+
+
+@pytest.mark.parametrize("sig", SIGNALS)
+def test_signal_runs_finally_and_writes_record(signal_procs, sig):
+    proc, tel_rx, record = signal_procs[int(sig)]
     try:
         assert proc.stderr is not None
         seen: list[str] = []
@@ -447,9 +479,6 @@ def test_signal_runs_finally_and_writes_record(tmp_path, free_udp_port, sig):
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-        if proc.stderr is not None:
-            proc.stderr.close()
-        tel_rx.close()
     assert rc == 0, rest
     assert "Spectres enregistrés" in rest
     with np.load(record) as z:

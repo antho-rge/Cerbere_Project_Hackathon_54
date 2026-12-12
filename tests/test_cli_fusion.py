@@ -230,16 +230,50 @@ def _reader(stream, q: queue.Queue) -> None:
     q.put(None)
 
 
-def test_real_server_with_pf_calibrate(tmp_path, capsys):
-    cal = tmp_path / "calibration.json"
+def _fusion_cmd(*extra: str) -> list[str]:
+    return [sys.executable, "-m", "pf.cli.fusion", "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
+            "--http-port", "0", *extra]  # fmt: skip
+
+
+@pytest.fixture(scope="module", autouse=True)
+def fusion_procs(request, tmp_path_factory):
+    """pf-fusion subprocesses of the process tests below, started with the module.
+
+    Their start-up (interpreter, imports, sockets) then overlaps the in-process tests instead of being
+    waited for one after the other; each test still drives and checks its own process.
+    """
+    selected = {it.name for it in request.session.items if it.module is sys.modules[__name__]}
     env = {**os.environ, "PYTHONPATH": str(SRC_DIR), "PYTHONUNBUFFERED": "1"}
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "pf.cli.fusion", "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
-         "--http-port", "0", "--cal", str(cal), "--log-dir", str(tmp_path / "runs"), "--max-seconds", "40"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
-    )
-    q: queue.Queue = queue.Queue()
-    threading.Thread(target=_reader, args=(proc.stdout, q), daemon=True).start()
+    procs: dict = {}
+    if "test_real_server_with_pf_calibrate" in selected:
+        tmp = tmp_path_factory.mktemp("real_server")
+        proc = subprocess.Popen(
+            _fusion_cmd("--cal", str(tmp / "calibration.json"), "--log-dir", str(tmp / "runs"), "--max-seconds", "40"),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+        )  # fmt: skip
+        q: queue.Queue = queue.Queue()
+        threading.Thread(target=_reader, args=(proc.stdout, q), daemon=True).start()
+        procs["real_server"] = (proc, q, tmp / "calibration.json")
+    if "test_process_max_seconds_zero_exit_0" in selected:
+        tmp = tmp_path_factory.mktemp("max_seconds_zero")
+        procs["max_seconds_zero"] = subprocess.Popen(
+            _fusion_cmd("--no-log", "--cal", str(tmp / "c.json"), "--max-seconds", "0"),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+        )  # fmt: skip
+    yield procs
+    for entry in procs.values():
+        proc = entry[0] if isinstance(entry, tuple) else entry
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        if proc.stdout is not None:
+            proc.stdout.close()
+        if proc.stderr is not None:
+            proc.stderr.close()
+
+
+def test_real_server_with_pf_calibrate(fusion_procs, capsys):
+    proc, q, cal = fusion_procs["real_server"]
     lines: list[str] = []
     stop = threading.Event()
     try:
@@ -397,13 +431,9 @@ def test_http_port_busy_exits_1_without_traceback(tmp_path):
     assert leftovers == []
 
 
-def test_process_max_seconds_zero_exit_0(tmp_path):
-    env = {**os.environ, "PYTHONPATH": str(SRC_DIR), "PYTHONUNBUFFERED": "1"}
-    r = subprocess.run(
-        [sys.executable, "-m", "pf.cli.fusion", "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
-         "--http-port", "0", "--no-log", "--cal", str(tmp_path / "c.json"), "--max-seconds", "0"],
-        check=False, capture_output=True, text=True, env=env, timeout=30,
-    )  # fmt: skip
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "Traceback" not in r.stdout + r.stderr
-    assert "pf-fusion arrêté." in r.stdout
+def test_process_max_seconds_zero_exit_0(fusion_procs):
+    proc = fusion_procs["max_seconds_zero"]
+    out, err = proc.communicate(timeout=30)
+    assert proc.returncode == 0, out + err
+    assert "Traceback" not in out + err
+    assert "pf-fusion arrêté." in out
