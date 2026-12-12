@@ -26,6 +26,13 @@ PROFILES: dict[str, dict[str, Any]] = {
         tx_center_hz=869.850e6,
         rx_center_hz=869.850e6,
     ),
+    # bonus B4: three tones, the middle one 100 kHz below the RX centre (the ±50 kHz
+    # DC zone of the RTL-SDR forbids 869.450 MHz). Spacings 400 / 600 / 1000 kHz.
+    "wide3": dict(
+        tones_hz=(868.950e6, 869.350e6, 869.950e6),
+        tx_center_hz=869.675e6,
+        rx_center_hz=869.450e6,
+    ),
     "cw": dict(
         tones_hz=(869.850e6,),
         tx_center_hz=869.800e6,
@@ -35,6 +42,7 @@ PROFILES: dict[str, dict[str, Any]] = {
 
 
 FREQ_KEYS = ("tones_hz", "tx_center_hz", "rx_center_hz")
+NOTCH_HALF_WIDTH_HZ = 3.0
 
 
 def _is_multiple(offset_hz: float, step_hz: float) -> bool:
@@ -74,6 +82,8 @@ class RadarConfig:
     max_range_m: float | None = None  # None -> unambiguous_range_m / 2
     baseline_m: float = 1.0  # distance between antennas
     range_offset_m: float = 0.0  # calibration
+    # bonus B3: envelope lines (Hz) ignored in the Doppler search (see DopplerProcessor)
+    notch_hz: tuple[float, ...] = ()
     # output
     udp_host: str = "127.0.0.1"
     udp_port: int = 5005
@@ -135,6 +145,7 @@ class RadarConfig:
     def to_dict(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
         d["tones_hz"] = list(self.tones_hz)
+        d["notch_hz"] = list(self.notch_hz)
         return d
 
     @classmethod
@@ -144,13 +155,15 @@ class RadarConfig:
         if unknown:
             raise ValueError(f"clés de configuration inconnues : {', '.join(sorted(unknown))}")
         params = dict(d)
-        if "tones_hz" in params:
-            params["tones_hz"] = tuple(float(t) for t in params["tones_hz"])
+        for key in ("tones_hz", "notch_hz"):
+            if key in params:
+                params[key] = tuple(float(t) for t in params[key])
         return cls(**params)
 
     def replace(self, **changes: Any) -> RadarConfig:
-        if "tones_hz" in changes:
-            changes["tones_hz"] = tuple(float(t) for t in changes["tones_hz"])
+        for key in ("tones_hz", "notch_hz"):
+            if key in changes:
+                changes[key] = tuple(float(t) for t in changes[key])
         return dataclasses.replace(self, **changes)
 
     # ---- validation ---------------------------------------------------------
@@ -189,6 +202,9 @@ class RadarConfig:
             errors.append(f"tx_vga_gain_db = {self.tx_vga_gain_db} hors de [0 ; 47]")
         if not (0 < self.v_min_mps < self.v_max_mps):
             errors.append(f"il faut 0 < v_min < v_max (v_min={self.v_min_mps}, v_max={self.v_max_mps})")
+        for f in self.notch_hz:
+            if not (f > 0.0 and f < float("inf")):
+                errors.append(f"fréquence de réjection invalide : {f} Hz (doit être > 0)")
         if not (0 < self.udp_port < 65536):
             errors.append(f"port UDP invalide : {self.udp_port}")
         if errors:
@@ -207,6 +223,16 @@ def _parse_tones(s: str) -> tuple[float, ...]:
     return tones
 
 
+def _parse_notch(s: str) -> tuple[float, ...]:
+    try:
+        freqs = tuple(float(x) for x in s.split(",") if x.strip())
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"liste de fréquences invalide : {s!r} (ex. 50,100)")
+    if any(not (f > 0.0 and f < float("inf")) for f in freqs):
+        raise argparse.ArgumentTypeError(f"fréquences de réjection > 0 attendues : {s!r}")
+    return freqs
+
+
 # (cli option dest, config field)
 _CLI_FIELDS: tuple[tuple[str, str], ...] = (
     ("tones", "tones_hz"),
@@ -219,6 +245,7 @@ _CLI_FIELDS: tuple[tuple[str, str], ...] = (
     ("snr", "detect_snr_db"),
     ("baseline", "baseline_m"),
     ("range_offset", "range_offset_m"),
+    ("notch", "notch_hz"),
     ("host", "udp_host"),
     ("port", "udp_port"),
 )
@@ -238,6 +265,8 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
     g.add_argument("--snr", type=float, default=None, help="seuil de détection (dB)")
     g.add_argument("--baseline", type=float, default=None, help="distance entre antennes (m)")
     g.add_argument("--range-offset", type=float, default=None, help="correction de distance (m)")
+    g.add_argument("--notch", type=_parse_notch, default=None, metavar="F1,F2",
+                   help="raies d'enveloppe à ignorer (Hz, ±3,9 Hz), ex. 50,100 (défaut : aucune)")
     g.add_argument("--host", default=None, help="hôte UDP destinataire")
     g.add_argument("--port", type=int, default=None, help="port UDP destinataire")
     g.add_argument("--config", metavar="FICHIER.json", default=None, help="fichier de configuration JSON")

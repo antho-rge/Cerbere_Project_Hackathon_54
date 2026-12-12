@@ -434,3 +434,63 @@ def test_positive_range_offset_gated_by_max_range():
     assert DopplerProcessor(cfg).process_frame(z, t=0.0).range_m is not None
     det = DopplerProcessor(cfg.replace(range_offset_m=5.0)).process_frame(z, t=0.0)
     assert det.detected and det.range_m is None
+
+
+# ---------------------------------------------------------------------------- bonus B3: notch
+
+
+def _add_mains_line(cfg, z, f_hz=50.0, line_snr_db=40.0, ref_echo_dbc=ECHO_DBC, ref_snr_db=25.0):
+    """Multiply every tone by (1 + m cos 2π f t): an envelope line of `line_snr_db` (same
+    noise reference as a `ref_echo_dbc` echo at `ref_snr_db`)."""
+    m = 10.0 ** (ref_echo_dbc / 20.0) * 10.0 ** ((line_snr_db - ref_snr_db) / 20.0)
+    t = np.arange(cfg.frame_len) / cfg.slow_rate
+    return (z * (1.0 + m * np.cos(2 * np.pi * f_hz * t + 0.3))).astype(np.complex64)
+
+
+def test_notch_rejects_mains_line_and_keeps_target():
+    base = RadarConfig.from_profile("wide")
+    notched = base.replace(notch_hz=(50.0, 100.0))
+    for seed in range(5):
+        z = _add_mains_line(base, make_frame(base, r_m=25.0, v_mps=-5.0, seed=seed))
+        plain = DopplerProcessor(base).process_frame(z, t=0.0)
+        assert plain.detected and abs(plain.doppler_hz) == pytest.approx(50.0, abs=1.0)
+        det = DopplerProcessor(notched).process_frame(z, t=0.0)
+        assert det.detected
+        assert det.doppler_hz == pytest.approx(29.0, abs=2.0)
+        assert det.range_m == pytest.approx(25.0, abs=4.0)
+        assert_finite(det)
+
+
+def test_notch_line_alone_not_detected():
+    cfg = RadarConfig.from_profile("wide", notch_hz=(50.0, 100.0))
+    sigma = noise_sigma(cfg, A * 10.0 ** (ECHO_DBC / 20.0), 25.0)
+    n = cfg.frame_len
+    for seed in range(10):
+        rng = np.random.default_rng(seed)
+        phi = 2 * np.pi * 3.0 * np.arange(n) / cfg.slow_rate + np.cumsum(rng.normal(0, 0.01, n))
+        z = np.empty((cfg.n_tones, n), dtype=np.complex128)
+        for i in range(cfg.n_tones):
+            z[i] = A * np.exp(1j * phi) + sigma * (rng.standard_normal(n) + 1j * rng.standard_normal(n))
+        z = _add_mains_line(cfg, z)
+        # control: without the notch the line is detected
+        assert DopplerProcessor(cfg.replace(notch_hz=())).process_frame(z, t=0.0).detected
+        det = DopplerProcessor(cfg).process_frame(z, t=0.0)
+        assert not det.detected and det.reason == "below_threshold", det
+
+
+def test_notch_default_off_and_identical():
+    cfg = RadarConfig.from_profile("wide")
+    assert cfg.notch_hz == ()
+    proc = DopplerProcessor(cfg)
+    assert proc.notch_mask is None
+    # a notch far outside the band changes nothing at all
+    far = DopplerProcessor(cfg.replace(notch_hz=(900.0,)))
+    z = make_frame(cfg, seed=4)
+    assert far.process_frame(z, t=1.0) == proc.process_frame(z, t=1.0)
+
+
+def test_notch_covering_whole_band_rejected():
+    cfg = RadarConfig.from_profile("wide", v_min_mps=2.0, v_max_mps=2.5)
+    f_mid = sum(cfg.doppler_band_hz) / 2.0
+    with pytest.raises(ValueError, match="notch"):
+        DopplerProcessor(cfg.replace(notch_hz=(f_mid,)))

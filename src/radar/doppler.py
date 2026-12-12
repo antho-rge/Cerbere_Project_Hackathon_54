@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from .config import C, RadarConfig
+from .config import NOTCH_HALF_WIDTH_HZ, C, RadarConfig
 from .types import Detection
 
 _EPS = 1e-30
@@ -64,6 +64,21 @@ class DopplerProcessor:
             wide = band
         self.wide_lo, self.wide_hi = int(wide[0]), int(wide[-1]) + 1
         self.slow_clutter_active = bool(self.freqs[self.wide_lo] < self.f_min)
+
+        # Bonus B3: bins near a notch frequency (mains 50/100 Hz lines on the envelope) are
+        # excluded from the peak search, the slow-clutter rule and the median noise floor (a
+        # strong line would otherwise bias the floor up). Half-width: ±3 Hz (SPEC §8), widened
+        # to the Hann main lobe 2*slow_rate/frame_len (3.9 Hz by default) so that the line's
+        # own main lobe never leaks into the search (at ±3 Hz it is only ~17 dB down).
+        self.notch_half_width_hz = max(NOTCH_HALF_WIDTH_HZ, 2.0 * cfg.slow_rate / self.frame_len)
+        notch = np.zeros(self.freqs.size, dtype=bool)
+        for f0 in getattr(cfg, "notch_hz", ()):
+            notch |= np.abs(self.freqs - float(f0)) <= self.notch_half_width_hz + 1e-9
+        self.notch_mask = notch if notch.any() else None
+        keep = ~notch[self.band_lo:self.band_hi]
+        if not keep.any():
+            raise ValueError("bande Doppler entièrement couverte par --notch")
+        self.noise_bins = self.band_lo + np.nonzero(keep)[0] if self.notch_mask is not None else None
 
         self.wavelength = cfg.wavelength_m
 
@@ -153,20 +168,27 @@ class DopplerProcessor:
         P = X.real**2 + X.imag**2
 
         # 3. per-tone noise floor and combined spectrum
-        noise = np.median(P[:, self.band_lo:self.band_hi], axis=1) / math.log(2.0)
+        if self.noise_bins is None:
+            noise = np.median(P[:, self.band_lo:self.band_hi], axis=1) / math.log(2.0)
+        else:
+            noise = np.median(P[:, self.noise_bins], axis=1) / math.log(2.0)
         noise = np.maximum(noise, _EPS)
         S = (P / noise[:, None]).mean(axis=0)
+        # notched bins never win a peak search
+        S_search = S if self.notch_mask is None else np.where(self.notch_mask, 0.0, S)
 
         # 4. slow-clutter rule on the widened band
-        i_wide = self.wide_lo + int(np.argmax(S[self.wide_lo:self.wide_hi]))
+        i_wide = self.wide_lo + int(np.argmax(S_search[self.wide_lo:self.wide_hi]))
         slow_clutter = self.freqs[i_wide] < self.f_min
 
         # 5. peak in the search band, parabolic refinement on log S
-        b = self.band_lo + int(np.argmax(S[self.band_lo:self.band_hi]))
+        b = self.band_lo + int(np.argmax(S_search[self.band_lo:self.band_hi]))
         s_peak = float(S[b])
         snr_db = _db(s_peak)
         delta = 0.0
-        if 0 < b < len(S) - 1:
+        # skip the refinement next to a notch: the line's leakage would bias it
+        near_notch = self.notch_mask is not None and bool(self.notch_mask[max(b - 1, 0):b + 2].any())
+        if 0 < b < len(S) - 1 and not near_notch:
             l, c, r = (math.log(max(float(S[i]), _EPS)) for i in (b - 1, b, b + 1))
             den = l - 2.0 * c + r
             if den < 0.0:

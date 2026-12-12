@@ -166,3 +166,31 @@ def test_bad_config_key(tmp_path, monkeypatch):
     (tmp_path / "c.json").write_text(json.dumps({"bogus": 1}))
     with pytest.raises(ValueError):
         config_from_args(_parse(["--config", "c.json"]))
+
+
+# ---- bonus B3 (--notch) and B4 (wide3) ----------------------------------------------
+
+def test_notch_option(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert config_from_args(_parse([])).notch_hz == ()
+    cfg = config_from_args(_parse(["--notch", "50,100"]))
+    assert cfg.notch_hz == (50.0, 100.0)
+    cfg.validate()
+    d = json.loads(json.dumps(cfg.to_dict()))
+    assert d["notch_hz"] == [50.0, 100.0]
+    assert RadarConfig.from_dict(d) == cfg
+    for bad in ("abc", "50,-1", "0"):
+        with pytest.raises(SystemExit):
+            _parse(["--notch", bad])
+    with pytest.raises(ValueError, match="réjection"):
+        RadarConfig(notch_hz=(-5.0,)).validate()
+
+
+def test_wide3_profile():
+    cfg = RadarConfig.from_profile("wide3")
+    cfg.validate()
+    assert cfg.n_tones == 3
+    assert cfg.delta_f_hz == pytest.approx(1e6)
+    assert min(abs(o) for o in cfg.rx_offsets_hz) >= 50e3
+    # same range coverage as `wide`
+    assert cfg.unambiguous_range_m == pytest.approx(RadarConfig.from_profile("wide").unambiguous_range_m)
