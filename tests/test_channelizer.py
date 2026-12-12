@@ -19,18 +19,19 @@ def cfg_wide() -> RadarConfig:
     return RadarConfig.from_profile("wide")
 
 
-def true_offset(t):
-    return CFO_HZ + DRIFT_HZ_S * np.asarray(t)
+def true_offset(t, cfo_hz=CFO_HZ):
+    return cfo_hz + DRIFT_HZ_S * np.asarray(t)
 
 
-def make_signal(cfg, duration_s, *, seed=0, amp_fn=None, quantize=True):
+def make_signal(cfg, duration_s, *, seed=0, amp_fn=None, quantize=True, cfo_hz=CFO_HZ, tone_shift_hz=None):
     """Tones at the nominal rx offsets + common CFO with linear drift + noise, as seen after cu8."""
     n = int(round(duration_s * FS))
     t = np.arange(n) / FS
-    common = 2 * np.pi * (CFO_HZ * t + 0.5 * DRIFT_HZ_S * t * t)
+    common = 2 * np.pi * (cfo_hz * t + 0.5 * DRIFT_HZ_S * t * t)
     x = np.zeros(n, dtype=np.complex128)
     for k, o in enumerate(cfg.rx_offsets_hz):
         a = AMP if amp_fn is None else amp_fn(k, t)
+        o = o + (tone_shift_hz[k] if tone_shift_hz else 0.0)
         x += a * np.exp(1j * (2 * np.pi * o * t + common + 0.7 * k))
     rng = np.random.default_rng(seed)
     sigma = NOISE_LSB / 127.5
@@ -119,16 +120,10 @@ def test_level_dbfs(nominal):
 
 def test_level_large_offset():
     # stage-1 droop compensation: the level stays right even far from the nominal offset
-    global CFO_HZ
-    old = CFO_HZ
-    try:
-        CFO_HZ = 19_000.0
-        cfg = cfg_wide()
-        x = make_signal(cfg, 0.5, seed=3)
-        ch = Channelizer(cfg)
-        _, _, outs = run_chunks(ch, x, [240_000] * 5)
-    finally:
-        CFO_HZ = old
+    cfg = cfg_wide()
+    x = make_signal(cfg, 0.5, seed=3, cfo_hz=19_000.0)
+    ch = Channelizer(cfg)
+    _, _, outs = run_chunks(ch, x, [240_000] * 5)
     for o in outs:
         for k in range(2):
             assert abs(o.level_dbfs[k] - 20 * math.log10(AMP)) < 0.2
@@ -149,6 +144,23 @@ def test_amplitude_modulation_recovered():
         a = env / env.mean() - 1
         amp = 2 * abs(np.mean(a * np.exp(-2j * np.pi * fm * ts[sel])))
         assert abs(amp - m) < 0.1 * m, amp
+
+
+def test_other_tone_does_not_leak_into_envelope():
+    # Received spacing differs from Δf by ~20 Hz (clock ppm) and the common offset is large:
+    # the other tone, folded by the stage-1 decimation, must not show up as a 20 Hz envelope line.
+    cfg = cfg_wide()
+    x = make_signal(cfg, 2.1, seed=6, cfo_hz=17_000.0, tone_shift_hz=(0.0, 20.0))
+    ch = Channelizer(cfg)
+    z, locked, _ = run_chunks(ch, x, [240_000] * 21)
+    assert locked.all()
+    sel = slice(100, 2100)
+    ts = np.arange(z.shape[1])[sel] / 1000.0
+    for k in range(2):
+        env = np.abs(z[k, sel]).astype(np.float64)
+        a = env / env.mean() - 1
+        line = 2 * abs(np.mean(a * np.exp(-2j * np.pi * 20.0 * ts)))
+        assert line < 1e-4, line  # < -80 dBc (a single 24-tap boxcar gives ~2e-2)
 
 
 @pytest.mark.parametrize(

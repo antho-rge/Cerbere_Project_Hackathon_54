@@ -1,7 +1,13 @@
 """Channelizer (spec §5.4): per-tone narrowband slow-time signals at 1 kHz.
 
 Stage 1: fixed mix by exp(-j2π·o_k·n/fs) (precomputed table, periodic over one
-slow sample = 2 400 input samples) and mean over 24 -> 100 kHz.
+slow sample = 2 400 input samples) and decimation by 24 -> 100 kHz. The
+decimating average is a 3-stage CIC (three cascaded length-24 moving averages)
+rather than a single one: the other tone, 1 MHz away, folds right onto the
+wanted tone, and with a single boxcar it would only be ~33 dB down at a 17 kHz
+frequency offset; since the received spacing differs from Δf by ~20 Hz (clock
+ppm), that would put a false ~20 Hz line in the envelope. With 3 stages it is
+~98 dB down. The passband droop at δ̂ is compensated.
 Acquisition: Hann-windowed FFT (zero-padded to 32 768) of one internal block,
 strongest peak within ±40 kHz, parabolic interpolation -> δ̂_k.
 Stage 2: phase-continuous NCO at δ̂_k and mean over 100 -> 1 kHz.
@@ -33,6 +39,7 @@ LOSS_FRES_HZ = 300.0
 MAX_LEVEL_REJECTS = 10  # after this many acquisitions refused only for low level, accept the new level
 LEVEL_FLOOR_DBFS = -200.0
 CLIP_THRESHOLD = 1.0 - 1e-6
+CIC_ORDER = 3  # stage-1 decimator: cascaded moving averages of length d1
 
 
 @dataclass
@@ -88,7 +95,7 @@ class _ToneTracker:
         n = start + np.arange(y.size, dtype=np.float64)
         ph = self.phase0 + (2.0 * math.pi * delta / self.fs1) * n
         lo = np.exp(-1j * ph)
-        g = 1.0 / _boxcar_gain(delta, self.d1, self.fs_in)  # undo stage-1 droop at δ̂
+        g = 1.0 / _boxcar_gain(delta, self.d1, self.fs_in) ** CIC_ORDER  # undo stage-1 droop at δ̂
         z = (y * lo).reshape(-1, self.d2).mean(axis=1) * g
         return z.astype(np.complex64)
 
@@ -206,6 +213,13 @@ class Channelizer:
                 raise ValueError(f"décalage {o:.1f} Hz : pas un nombre entier de périodes sur {self.unit} échantillons")
             rows.append(np.exp(-2j * math.pi * round(cycles) * n / self.unit))
         self._table = np.array(rows, dtype=np.complex64).reshape(len(rows), 1, self.unit)
+        # CIC weights: d1-long boxcar convolved CIC_ORDER times, split over CIC_ORDER input blocks
+        w = np.ones(1)
+        for _ in range(CIC_ORDER):
+            w = np.convolve(w, np.ones(self.d1))
+        w = np.concatenate([w, np.zeros(CIC_ORDER * self.d1 - w.size)]) / float(self.d1) ** CIC_ORDER
+        self._cic_w = np.ascontiguousarray(w.reshape(CIC_ORDER, self.d1).T).astype(np.complex64)  # (d1, order)
+        self._cic_carry = np.zeros((len(rows), CIC_ORDER - 1, CIC_ORDER), dtype=np.complex64)
         self._trackers = [
             _ToneTracker(float(cfg.stage1_rate), float(cfg.slow_rate), self.d1, float(fs), self.d2, block_slow)
             for _ in cfg.rx_offsets_hz
@@ -218,6 +232,7 @@ class Channelizer:
     def reset(self) -> None:
         for t in self._trackers:
             t.reset()
+        self._cic_carry[:] = 0
 
     def process(self, x: np.ndarray) -> ChannelizerOutput:
         x = np.asarray(x)
@@ -233,10 +248,16 @@ class Channelizer:
         if x.size:
             xr = x.view(np.float32)
             clip = float(np.count_nonzero(np.abs(xr) >= CLIP_THRESHOLD)) / xr.size
-            # stage 1: fixed mix + mean over d1, one tone at a time to bound memory
+            # stage 1: fixed mix + CIC decimation by d1, one tone at a time to bound memory
             xb = x.reshape(n_slow, self.unit)
+            m = n_slow * self.d2
             for k, tr in enumerate(self._trackers):
-                y = (xb * self._table[k]).reshape(-1, self.d1).mean(axis=1)
+                part = (xb * self._table[k]).reshape(m, self.d1) @ self._cic_w  # (m, order)
+                ext = np.concatenate([self._cic_carry[k], part])
+                y = ext[0:m, 0].copy()
+                for b in range(1, CIC_ORDER):
+                    y += ext[b : b + m, b]
+                self._cic_carry[k] = ext[m:]
                 tr.feed(y, z[k], locked[k])
         else:
             clip = 0.0
