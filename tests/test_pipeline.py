@@ -662,3 +662,39 @@ def test_replay_slow_discontinuous_files_keep_their_t0(cfg):
     assert ts and ts[0] == pytest.approx(1000.256, abs=1e-3)
     late = [t for t in ts if t > 2000]
     assert late and late[0] == pytest.approx(5000.0 + (2048 - 2000 + 256) / 1000, abs=1e-3), ts
+
+
+def test_cli_run_and_replay_with_confirm(tmp_path):
+    """B1: --confirm 3/5 in radar run and radar replay; the wire format is unchanged."""
+    s, port = _udp_listener()
+    try:
+        r = subprocess.run(
+            [sys.executable, "-m", "radar", "run", "--source", "sim", "--scenario", "empty",
+             "--no-realtime", "--max-seconds", "3", "--port", str(port), "--record", "--confirm", "3/5"],
+            cwd=tmp_path, env=_env(), capture_output=True, text=True, timeout=60,
+        )
+        msgs = [parse(x) for x in _drain(s)]
+    finally:
+        s.close()
+    assert r.returncode == 0, r.stderr
+    assert len(msgs) == 20
+    for m in msgs:
+        validate(m)
+        assert m["detected"] is False
+    assert "non confirmées" in r.stderr
+    (run_dir,) = (tmp_path / "runs").iterdir()
+    r = subprocess.run(
+        [sys.executable, "-m", "radar", "replay", str(run_dir), "--port", str(_free_port()), "--confirm", "3/5"],
+        cwd=tmp_path, env=_env(), capture_output=True, text=True, timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    assert "20 trames, 0 détections" in r.stderr
+
+
+def test_cli_run_bad_confirm_is_usage_error(capsys):
+    from radar.pipeline import main
+
+    with pytest.raises(SystemExit) as e:
+        main(["--source", "sim", "--confirm", "3-5"])
+    assert e.value.code == 2
+    assert "format M/N attendu" in capsys.readouterr().err
