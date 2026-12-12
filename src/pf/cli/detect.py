@@ -200,7 +200,12 @@ def decimate_max(
         f_out.append(np.array([fs[i, : counts[i]].mean() for i in range(n_pk)]))
         for j, r in enumerate(rows):
             rs = np.pad(np.asarray(r, dtype=np.float64)[a:b], (0, pad), mode="edge").reshape(n_pk, k)
-            r_out[j].append(rs.max(axis=1))
+            # Max ignoring NaN (review-final #10): one missing bin must not hide a peak next to
+            # it; a packet without any value stays NaN (no "All-NaN slice" warning).
+            nan = np.isnan(rs)
+            mx = np.where(nan, -np.inf, rs).max(axis=1)
+            mx[nan.all(axis=1)] = np.nan
+            r_out[j].append(mx)
     return np.concatenate(f_out), [np.concatenate(x) for x in r_out]
 
 

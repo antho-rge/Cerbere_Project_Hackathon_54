@@ -513,6 +513,9 @@ class Detector:
             "rbw_hz": None if frame is None else float(frame.rbw_hz),
             "calibrated": None if frame is None else bool(frame.calibrated),
         }
+        # Saved finite (review-final #10): the bins never seen while learning get the value
+        # they are armed with (median of their row), not NaN in the file and on the display.
+        self._levels = _fill_non_finite(np.asarray(self._levels, dtype=np.float64), ~self._ignore)
         self.reference = Reference(
             freqs_hz=self._freqs.copy(),
             levels_db=self._levels.astype(np.float32),

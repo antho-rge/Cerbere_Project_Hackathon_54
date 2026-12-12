@@ -14,7 +14,7 @@ import numpy as np
 from test_detector import NOISE_DBM, T0, FrameGen, make_grid  # tests/ is on sys.path (rootdir conftest)
 from test_detector import Emitter as Src
 
-from pf.cli.detect import Pipeline, build_parser, run
+from pf.cli.detect import Pipeline, build_parser, decimate_max, run
 from pf.contract import RsaMsg
 from pf.detect.detector import Detector, DetectorConfig, Reference
 
@@ -256,3 +256,38 @@ def test_07_core_widening_is_bounded():
     assert after and all(d.detected and d.bw_hz <= 40e6 + 1 for d in after), after
     lo, hi = det.locked_band_hz
     assert hi - lo <= 40e6 + 2 * 2e6 + 1
+
+
+# ------------------------------------------------------------------ #10 NaN in the display / reference
+
+
+def test_10_decimate_max_ignores_nan():
+    freqs = make_grid()  # 1200 bins -> packets of 3
+    row = np.full(freqs.size, -100.0)
+    row[30], row[31] = np.nan, -60.0  # peak next to a NaN bin, same packet
+    row[60:63] = np.nan  # a packet with no value at all
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "All-NaN slice" warning
+        f_out, (r_out,) = decimate_max(freqs, [row], 200e3)
+    assert f_out.size <= 512
+    k = int(np.argmin(np.abs(f_out - freqs[31])))
+    assert r_out[k] == -60.0
+    j = int(np.argmin(np.abs(f_out - freqs[61])))
+    assert np.isnan(r_out[j])
+    assert np.count_nonzero(np.isnan(r_out)) == 1
+
+
+def test_10_saved_reference_has_no_nan(tmp_path):
+    """Bins missing in every learning frame: the reference written to disk is finite."""
+    gen = FrameGen(seed=10)
+    det = Detector(DetectorConfig(baseline_s=3.0))
+    bad = np.zeros(gen.freqs.size, dtype=bool)
+    bad[100:110] = True
+    while det.state == "baseline":
+        fr = gen.next()
+        power = fr.power_dbm.copy()
+        power[bad] = np.nan
+        det.push(type(fr)(fr.t, fr.freqs_hz, power, fr.bin_hz, fr.rbw_hz, True))
+    assert np.all(np.isfinite(det.reference.levels_db))
+    det.reference.save(tmp_path / "ref.npz")
+    assert np.all(np.isfinite(Reference.load(tmp_path / "ref.npz").levels_db))
