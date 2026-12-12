@@ -542,7 +542,8 @@ def run(
     With `sink` (a list), `RsaMsg` objects are appended instead of sent over UDP; telemetry
     dicts go to `telemetry_sink` if given, else are dropped (never UDP when `sink` is set).
     `device_factory` builds a new RSA device for each (re)connection (tests); `sleep` is used
-    for the 2 s reconnection wait and the sim realtime pacing.
+    for the 2 s reconnection wait and the sim realtime pacing; `clock` gives the sim origin and
+    the RSA frame timestamps.
     """
     if log is None:
         log = _stderr
@@ -651,7 +652,9 @@ def _run_rsa(
     while True:
         source: Any = None
         try:
-            source = RsaSource(factory(), bands_hz=tuple(args.bands), ref_level_dbm=args.ref_level)
+            source = RsaSource(
+                factory(), bands_hz=tuple(args.bands), ref_level_dbm=args.ref_level, clock=pipe.clock
+            )
             info = ", ".join(f"{k}={v}" for k, v in source.info.items())
             log(f"RSA connecté : {info}")
             pipe.set_source("rsa", {"ref_level_dbm": args.ref_level, "fake": bool(args.fake_rsa)})

@@ -555,3 +555,81 @@ def test_reference_save_is_atomic(tmp_path, monkeypatch):
     _small_reference(-90.0).save(path)
     assert Reference.load(path).meta == {"level": -90.0}
     assert [p.name for p in tmp_path.iterdir()] == ["reference.npz"]
+
+
+# ---------------------------------------------------------------- band lock (bonus B3)
+
+
+def _locked_run(det: Detector, gen: FrameGen, until_s: float) -> list[tuple[Detection, tuple | None]]:
+    out = []
+    while gen.t_start + gen.k / RATE_HZ < until_s:
+        d = det.push(gen.next())
+        if d is not None:
+            out.append((d, det.locked_band_hz))
+    return out
+
+
+def test_band_lock_after_lock_after_measured_evaluations_then_released():
+    t_on, t_off = 12.0, 22.0
+    drone = Emitter(**DRONE, t_on=t_on, t_off=t_off)
+    gen = FrameGen(seed=30, emitters=[drone])
+    cfg = DetectorConfig(baseline_s=8.0)
+    out = _locked_run(Detector(cfg), gen, t_off + 6.0)
+    assert all(lock is None for d, lock in out if rel(d) < t_on)
+    measured = [i for i, (d, _) in enumerate(out) if d.detected and d.p_dbm is not None]
+    first_lock = next(i for i, (_, lock) in enumerate(out) if lock is not None)
+    assert first_lock == measured[cfg.lock_after - 1]  # the 4th measured evaluation in a row
+    lo, hi = out[first_lock][1]
+    assert lo == pytest.approx(5.795e9 - cfg.lock_margin_hz, abs=0.5e6)
+    assert hi == pytest.approx(5.805e9 + cfg.lock_margin_hz, abs=0.5e6)
+    p_true = drone.total_dbm(gen.freqs)
+    locked = [d for d, lock in out if lock is not None and rel(d) < t_off]
+    assert len(locked) >= 10
+    for d in locked:
+        assert d.detected and d.kind == "continuous"
+        assert abs(d.p_dbm - p_true) <= 1.5
+        assert abs(d.f_center_hz - 5.8e9) <= 0.5e6
+        assert abs(d.bw_hz - 10e6) <= 1e6
+    assert all(lock is None for d, lock in out if not d.detected)  # released with the detection
+    assert out[-1][1] is None and not out[-1][0].detected
+
+
+def test_band_lock_disabled_never_locks():
+    drone = Emitter(**DRONE, t_on=10.0)
+    det = Detector(DetectorConfig(baseline_s=8.0, band_lock=False))
+    out = _locked_run(det, FrameGen(seed=31, emitters=[drone]), 20.0)
+    assert any(d.detected for d, _ in out) and all(lock is None for _, lock in out)
+
+
+def test_band_lock_moves_when_frozen_band_empties_while_detection_holds():
+    """Emitter A stops, emitter B (elsewhere) keeps the detection: the lock leaves A for B."""
+    a = Emitter(**DRONE, t_on=10.0, t_off=20.0)
+    b = Emitter(f_center_hz=5.860e9, bw_hz=8e6, bin_dbm=NOISE_DBM + 8.0, t_on=16.0)
+    cfg = DetectorConfig(baseline_s=8.0)
+    out = _locked_run(Detector(cfg), FrameGen(seed=32, emitters=[a, b]), 30.0)
+    assert all(d.detected for d, _ in out if rel(d) >= 12.0)
+    at_a = [lock for d, lock in out if 14.0 <= rel(d) < 20.0]
+    assert at_a and all(lock is not None and lock[0] < 5.8e9 < lock[1] for lock in at_a)
+    late = [(d, lock) for d, lock in out if rel(d) >= 26.0]
+    assert late and all(lock is not None and lock[0] < 5.86e9 < lock[1] for _, lock in late)
+    assert all(abs(d.f_center_hz - 5.86e9) <= 0.5e6 for d, _ in late)
+
+
+def test_window_stats_with_missing_samples():
+    """NaN path: same values as np.nanpercentile; bins with < min_samples samples get NaN."""
+    from pf.detect.detector import _window_stats
+
+    rng = np.random.default_rng(0)
+    x = rng.normal(-100.0, 5.0, (17, 300))
+    x[rng.random(x.shape) < 0.6] = np.nan
+    x[:, :4] = np.nan
+    x[:2, 4] = -90.0  # 2 samples only
+    x[2:, 4] = np.nan
+    stats = _window_stats(x, False, 3)
+    n = np.sum(~np.isnan(x), axis=0)
+    ok = n >= 3
+    assert np.all(np.isnan(stats[:, ~ok]))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        np.testing.assert_allclose(stats[0, ok], np.nanpercentile(x, 50, axis=0, method="lower")[ok])
+        np.testing.assert_allclose(stats[1, ok], np.nanpercentile(x, 95, axis=0)[ok])

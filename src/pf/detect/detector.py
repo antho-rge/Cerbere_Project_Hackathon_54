@@ -472,11 +472,20 @@ def _window_stats(frames_db: np.ndarray, finite: bool, min_samples: int = 3) -> 
         stats[0] = np.percentile(frames_db, 50.0, axis=0, method="lower")
         stats[1] = np.percentile(frames_db, 95.0, axis=0)
         return stats
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)  # "All-NaN slice encountered"
-        stats[0] = np.nanpercentile(frames_db, 50.0, axis=0, method="lower")
-        stats[1] = np.nanpercentile(frames_db, 95.0, axis=0)
-    stats[:, np.sum(~np.isnan(frames_db), axis=0) < max(1, min_samples)] = np.nan
+    # Vectorised nanpercentile (np.nanpercentile loops over the columns in Python: ~50 ms per
+    # call on 1200 bins, the normal path while an RSA is band-locked). NaN sort last.
+    srt = np.sort(frames_db, axis=0)
+    n = np.sum(~np.isnan(frames_db), axis=0)
+    last = np.maximum(n - 1, 0)
+    lower = np.floor(0.5 * last).astype(np.intp)  # method="lower"
+    stats[0] = np.take_along_axis(srt, lower[None, :], axis=0)[0]
+    pos = 0.95 * last  # method="linear"
+    i0 = np.floor(pos).astype(np.intp)
+    i1 = np.minimum(i0 + 1, last)
+    a = np.take_along_axis(srt, i0[None, :], axis=0)[0]
+    b = np.take_along_axis(srt, i1[None, :], axis=0)[0]
+    stats[1] = a + (b - a) * (pos - i0)
+    stats[:, n < max(1, min_samples)] = np.nan
     return stats
 
 
