@@ -111,8 +111,14 @@ def _fusion_args(tmp_path: Path, name: str):
          "--cal", str(tmp_path / "calibration.json"), "--log-dir", str(tmp_path / name)])
 
 
-def _final_state(client: TestClient) -> dict:
-    time.sleep(0.3)  # let the last datagrams land
+def _final_state(client: TestClient, log_dir: Path, n_datagrams: int) -> dict:
+    """State once the server has received (and logged, one line each) every datagram sent."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        logs = list(log_dir.glob("msgs-*.jsonl"))
+        if logs and len(logs[0].read_text().splitlines()) >= n_datagrams:
+            break
+        time.sleep(0.02)
     return client.get("/api/state").json()["state"]
 
 
@@ -131,7 +137,7 @@ def test_replay_of_server_log_gives_same_verdict(tmp_path):
             if delay > 0:
                 time.sleep(delay)
             _send(port, encode(msg))
-        state_a = _final_state(client)
+        state_a = _final_state(client, tmp_path / "a", len(events))
     log = next((tmp_path / "a").glob("msgs-*.jsonl"))
     assert state_a["verdict"] == "passive" and state_a["range_m"] is not None
 
@@ -144,7 +150,7 @@ def test_replay_of_server_log_gives_same_verdict(tmp_path):
         th.start()
         th.join(timeout=15)
         assert not th.is_alive()
-        state_b = _final_state(client)
+        state_b = _final_state(client, tmp_path / "b", len(log.read_text().splitlines()))
     assert "terminé" in err.getvalue()
     assert state_b["verdict"] == state_a["verdict"]
     assert state_b["detected"] == state_a["detected"]

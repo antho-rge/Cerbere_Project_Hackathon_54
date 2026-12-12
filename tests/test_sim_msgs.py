@@ -233,7 +233,7 @@ def test_cli_main_sends_real_udp():
     datagrams: list[bytes] = []
     truths: list[bytes] = []
     result: list[int] = []
-    argv = ["--scenario", "approach", "--speed", "40", "--max-seconds", "1",
+    argv = ["--scenario", "approach", "--speed", "80", "--max-seconds", "0.5",
             "--port", str(rx.port), "--telemetry-port", str(tel.port)]
     th = threading.Thread(target=lambda: result.append(sim_cli.main(argv)))
     t_start = time.time()
