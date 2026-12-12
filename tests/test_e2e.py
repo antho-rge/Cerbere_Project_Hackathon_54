@@ -201,6 +201,18 @@ def test_legal_profile_m60_range():
     assert np.median(np.abs(rerr)) <= 6.0, np.median(np.abs(rerr))
 
 
+def test_large_frequency_offset():
+    """Oscillator offset near the ±20 kHz bound of §5.3, drifting: still locked and accurate."""
+    params, targets, _ = scenario("approach")
+    params = replace(params, echo_dbc_override=-60.0, cfo_hz=-19000.0, cfo_drift_hz_s=3.0, seed=7)
+    run = run_chain(RadarConfig(), params, targets, 4.0)
+    assert not any(f.det.reason == "unlocked" for f in run.frames)
+    assert run.frames[-1].det.freq_offset_hz[0] == pytest.approx(-19000.0 + 3.0 * 4.0, abs=20.0)
+    frames = run.after(1.0)
+    assert len(_detected(frames)) >= 0.9 * len(frames)
+    assert np.median(np.abs(_range_errors(run, frames))) <= 2.0
+
+
 def test_walker_mostly_rejected():
     run = run_scenario("walker")
     n = sum(f.det.detected for f in run.frames)
