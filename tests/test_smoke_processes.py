@@ -1,0 +1,115 @@
+"""L12 smoke test: pf-fusion + pf-sim as real subprocesses on ephemeral ports (SPEC §9.3)."""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+FIXED_PORTS = {5005, 5006, 8000}
+
+
+def _cmd(name: str, module: str) -> list[str]:
+    """Installed console script next to the interpreter if present, else `python -m module`."""
+    script = Path(sys.executable).parent / name
+    return [str(script)] if script.exists() else [sys.executable, "-m", module]
+
+
+def _env() -> dict[str, str]:
+    path = os.environ.get("PYTHONPATH")
+    return {**os.environ, "PYTHONUNBUFFERED": "1",
+            "PYTHONPATH": str(SRC_DIR) + (os.pathsep + path if path else "")}
+
+
+def _reader(stream, q: queue.Queue) -> None:
+    for line in stream:
+        q.put(line)
+    q.put(None)
+
+
+def _stop(proc: subprocess.Popen) -> int | None:
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+    return proc.returncode
+
+
+def _get_state(url: str) -> dict:
+    with urllib.request.urlopen(url + "/api/state", timeout=2) as r:
+        return json.loads(r.read())
+
+
+def test_fusion_and_sim_processes_detect_and_stop_cleanly(tmp_path):
+    procs: list[subprocess.Popen] = []
+    try:
+        fusion = subprocess.Popen(
+            [*_cmd("pf-fusion", "pf.cli.fusion"), "--bind", "127.0.0.1", "--port", "0", "--telemetry-port", "0",
+             "--http-port", "0", "--cal", str(tmp_path / "calibration.json"), "--log-dir", str(tmp_path / "runs"),
+             "--max-seconds", "60"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=_env(),
+        )
+        procs.append(fusion)
+        q: queue.Queue = queue.Queue()
+        threading.Thread(target=_reader, args=(fusion.stdout, q), daemon=True).start()
+
+        lines: list[str] = []
+        url = udp = tel = None
+        deadline = time.monotonic() + 20
+        while (url is None or udp is None) and time.monotonic() < deadline:
+            try:
+                line = q.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            assert line is not None, "pf-fusion s'est arrêté :\n" + "".join(lines)
+            lines.append(line)
+            if m := re.search(r"Tableau de bord : (http://\S+?)/?$", line.strip()):
+                url = m.group(1).replace("localhost", "127.0.0.1")
+            if m := re.search(r"contrat [\d.]+:(\d+), annexe [\d.]+:(\d+)", line):
+                udp, tel = int(m.group(1)), int(m.group(2))
+        assert url and udp and tel, "".join(lines)
+        http_port = int(url.rsplit(":", 1)[1])
+        assert not {udp, tel, http_port} & FIXED_PORTS
+
+        sim = subprocess.Popen(
+            [*_cmd("pf-sim", "pf.cli.sim"), "--scenario", "approach", "--speed", "10",
+             "--port", str(udp), "--telemetry-port", str(tel)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=_env(),
+        )
+        procs.append(sim)
+
+        t_start = time.monotonic()
+        detected = None
+        while time.monotonic() - t_start < 15:
+            st = _get_state(url)["state"]
+            if st["detected"]:
+                detected = st
+                break
+            time.sleep(0.2)
+        assert detected is not None, f"pas de détection en 15 s : {_get_state(url)}"
+        assert detected["verdict"] in ("passive", "confirmed", "radar_only")
+
+        # the server logs what it received
+        logs = list((tmp_path / "runs").glob("msgs-*.jsonl"))
+        assert len(logs) == 1 and logs[0].stat().st_size > 0
+
+        assert _stop(sim) is not None
+        assert _stop(fusion) == 0, "".join(lines)
+    finally:
+        for p in procs:
+            _stop(p)
+            for stream in (p.stdout, p.stderr):
+                if stream is not None:
+                    stream.close()
+    assert all(p.poll() is not None for p in procs)
