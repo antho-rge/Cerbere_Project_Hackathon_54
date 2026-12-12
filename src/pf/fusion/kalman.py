@@ -161,13 +161,17 @@ class RangeKalman:
         lo, hi = -float(v_max_mps), float(v_max_mps)
         a, b = (lo - self._v) / sd, (hi - self._v) / sd
         mass = _cdf(b) - _cdf(a)
-        if mass > _TRUNC_MIN_MASS:
-            ratio = (_phi(a) - _phi(b)) / mass
-            mean = self._v + sd * ratio
-            var = p * (1.0 + (a * _phi(a) - b * _phi(b)) / mass - ratio * ratio)
-        else:  # interval far in the tail: the only thing left is the interval itself
-            mean = min(max(self._v, lo), hi)
-            var = min(p, (hi - lo) ** 2 / 12.0)
+        if mass <= _TRUNC_MIN_MASS:
+            # Interval far in the Gaussian tail: the prior is plainly wrong (unmodelled maneuver) and its tail says
+            # nothing. Keep only the interval: velocity at its nearest edge, uniform variance, same correlation.
+            var = (hi - lo) ** 2 / 12.0
+            self._p_rv *= math.sqrt(var / p)
+            self._p_vv = var
+            self._v = min(max(self._v, lo), hi)
+            return True
+        ratio = (_phi(a) - _phi(b)) / mass
+        mean = self._v + sd * ratio
+        var = p * (1.0 + (a * _phi(a) - b * _phi(b)) / mass - ratio * ratio)
         if not (math.isfinite(mean) and math.isfinite(var)) or var <= 0.0 or var >= p * (1.0 - 1e-9):
             return False
         # Measurement (z, R) whose scalar update gives exactly the truncated moments.

@@ -142,3 +142,75 @@ def test_constructor_rejects_non_finite() -> None:
     for args in ((math.nan, 1.0, 0.0), (10.0, math.inf, 0.0), (10.0, 1.0, math.nan)):
         with pytest.raises(ValueError):
             RangeKalman(*args)
+
+
+# ------------------------------------------------------------------------- F1: maneuver and |v| constraint
+def _truncated_moments(mean: float, sd: float, lo: float, hi: float) -> tuple[float, float]:
+    """Numerical reference: moments of N(mean, sd^2) restricted to [lo, hi]."""
+    x = np.linspace(lo, hi, 200_001)
+    w = np.exp(-0.5 * ((x - mean) / sd) ** 2)
+    m = float(np.sum(w * x) / np.sum(w))
+    return m, float(np.sum(w * (x - m) ** 2) / np.sum(w))
+
+
+def test_add_velocity_change_covariance() -> None:
+    kf = RangeKalman(10.0, 1.0, 0.0, v0_mps=-5.0, sigma_v0_mps=0.3)
+    (prr, prv), (_, pvv) = kf.cov
+    kf.add_velocity_change(4.0, 0.5)
+    (prr2, prv2), (prv2b, pvv2) = kf.cov
+    assert prr2 == pytest.approx(prr + 16.0 * 0.25)
+    assert prv2 == prv2b == pytest.approx(prv + 16.0 * 0.5)
+    assert pvv2 == pytest.approx(pvv + 16.0)
+    assert (kf.r_m, kf.v_mps) == (10.0, -5.0)  # covariance only
+    for bad in ((math.nan, 0.0), (1.0, math.inf), (-1.0, 0.0), (1.0, -0.5)):
+        kf.add_velocity_change(*bad)
+    assert kf.cov[1][1] == pytest.approx(pvv + 16.0)
+
+
+@pytest.mark.parametrize(("v0", "sd"), [(-5.0, 5.0), (-3.0, 1.0), (0.5, 3.0), (4.0, 2.5)])
+def test_constrain_velocity_gives_truncated_moments(v0: float, sd: float) -> None:
+    kf = RangeKalman(10.0, 1.0, 0.0, v0_mps=v0, sigma_v0_mps=sd)
+    assert kf.constrain_velocity(2.0)
+    m, var = _truncated_moments(v0, sd, -2.0, 2.0)
+    assert kf.v_mps == pytest.approx(m, abs=1e-4)
+    assert kf.sigma_v_mps**2 == pytest.approx(var, rel=1e-3)
+    assert -2.0 <= kf.v_mps <= 2.0
+
+
+def test_constrain_velocity_moves_range_through_correlation() -> None:
+    """Velocity change dv that happened 0.5 s ago, then |v| <= 2: the range takes back ~0.5 s * dv."""
+    kf = RangeKalman(6.0, 0.3, 0.0, v0_mps=-5.0, sigma_v0_mps=0.3)
+    kf.predict(0.5)  # extrapolated at -5 m/s: 3.5 m
+    assert kf.r_m == pytest.approx(3.5)
+    kf.add_velocity_change(5.0, 0.5)
+    v_before = kf.v_mps
+    assert kf.constrain_velocity(2.0)
+    assert kf.r_m == pytest.approx(3.5 + 0.5 * (kf.v_mps - v_before), abs=0.3)
+    assert kf.r_m > 5.0
+    (prr, prv), (_, pvv) = kf.cov
+    assert prr > 0 and pvv > 0 and prr * pvv - prv * prv > 0
+
+
+def test_constrain_velocity_far_tail_falls_back_to_interval() -> None:
+    kf = RangeKalman(10.0, 1.0, 0.0, v0_mps=-50.0, sigma_v0_mps=0.1)
+    assert kf.constrain_velocity(2.0)
+    assert kf.v_mps == pytest.approx(-2.0, abs=0.05)
+    assert all(math.isfinite(x) for row in kf.cov for x in row)
+
+
+def test_constrain_velocity_inside_and_invalid() -> None:
+    kf = RangeKalman(10.0, 1.0, 0.0, v0_mps=0.0, sigma_v0_mps=0.1)
+    cov = kf.cov
+    kf.constrain_velocity(2.0)  # 20 sigma inside: (almost) nothing to learn
+    assert kf.v_mps == pytest.approx(0.0) and kf.cov[1][1] == pytest.approx(cov[1][1], rel=1e-6)
+    for bad in (0.0, -1.0, math.nan, math.inf):
+        assert not kf.constrain_velocity(bad)
+
+
+def test_repeated_constraint_does_not_collapse_velocity_sigma() -> None:
+    """Re-applied every 0.5 s with process noise in between, sigma_v stays of the order of v_min / sqrt(3)."""
+    kf = RangeKalman(10.0, 1.0, 0.0, v0_mps=0.0, sigma_v0_mps=1.0)
+    for k in range(1, 61):
+        kf.predict(0.5 * k)
+        kf.constrain_velocity(2.0)
+    assert 0.6 < kf.sigma_v_mps < 2.0

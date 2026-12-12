@@ -534,3 +534,84 @@ def test_p0_offset_unbiased_on_steady_approach() -> None:
     s = eng.state(t)
     assert s.p0_updates >= 5
     assert s.p0_offset_db == pytest.approx(0.0, abs=0.25)
+
+
+# --------------------------------------------------------------------------- F1: Doppler-blind radar (hover)
+def _blind(t: float, *, v: float | None = 0.0, range_m: float | None = None) -> RadarMsg:
+    """A radar non-detection as the radar chain writes it (doppler = v = 0.0, which is NOT a velocity)."""
+    doppler = None if v is None else -2.0 * v / (299_792_458.0 / 869.85e6)
+    return RadarMsg(t=t, detected=False, range_m=range_m, range_sigma_m=None, doppler_hz=doppler,
+                    v_radial_mps=v, snr_db=4.0)
+
+
+def _approach_then_blind(cfg: FusionConfig | None = None, *, r_stop: float = 8.0, blind_s: float = 3.0,
+                         rate_hz: float = 7.8, blind_v: float | None = 0.0,
+                         blind_range: float | None = None) -> tuple[FusionEngine, list[FusionState]]:
+    """Radar track approaching at 5 m/s down to r_stop, then the target stops: the radar keeps sending
+    non-detections for blind_s. Returns the engine and the states sampled during the blind stretch."""
+    eng = FusionEngine(cfg or FusionConfig())
+    t = feed_radar(eng, T0, T0 + 3.0, lambda t: r_stop + 15.0 - 5.0 * (t - T0), -5.0, rate_hz=rate_hz, sigma=0.5)
+    out = []
+    t_end = t + blind_s
+    while t < t_end - 1e-9:
+        eng.on_message(_blind(t, v=blind_v, range_m=blind_range), t)
+        out.append(eng.state(t))
+        t += 1.0 / rate_hz
+    return eng, out
+
+
+def test_doppler_blind_target_stops_track() -> None:
+    _, states = _approach_then_blind()
+    late = states[len(states) // 3:]
+    assert all(s.range_m is not None and 5.0 < s.range_m < 9.5 for s in states)  # never runs down to 0.5 m
+    for s in late:
+        assert s.v_radial_mps is not None and abs(s.v_radial_mps) <= 2.0
+        assert s.approaching is None and s.eta_s is None  # no "arrival in 1 s" while it hovers
+        assert s.v_sigma_mps is not None and s.v_sigma_mps > 0.5  # |v| < 2 m/s is all we know
+
+
+def test_doppler_blind_reads_nothing_from_the_non_detection() -> None:
+    """Rule 3, literally: whatever the detected:false message carries, the result is the same."""
+    _, ref = _approach_then_blind()
+    for v, r in ((None, None), (30.0, None), (-7.0, 2.0)):
+        _, other = _approach_then_blind(blind_v=v, blind_range=r)
+        assert [s.range_m for s in other] == [s.range_m for s in ref]
+        assert [s.v_radial_mps for s in other] == [s.v_radial_mps for s in ref]
+
+
+def test_doppler_blind_needs_a_lasting_gap() -> None:
+    cfg = FusionConfig()  # the gap counts from the last detection, one radar period before the first non-detection
+    _, states = _approach_then_blind(blind_s=cfg.radar_blind_after_s - 1.0 / 7.8 - 0.02)
+    assert len(states) >= 3
+    assert all(s.v_radial_mps == pytest.approx(-5.0, abs=0.3) for s in states)
+
+
+def test_doppler_blind_not_applied_out_of_coverage() -> None:
+    _, states = _approach_then_blind(r_stop=40.0)  # beyond radar_max_range_m: losing it means nothing
+    assert all(s.v_radial_mps == pytest.approx(-5.0, abs=0.3) for s in states)
+    _, states = _approach_then_blind(FusionConfig(radar_max_range_m=60.0), r_stop=40.0)
+    assert abs(states[-1].v_radial_mps) <= 2.0  # type: ignore[arg-type]
+
+
+def test_doppler_blind_needs_a_live_radar() -> None:
+    """A radar that stops sending altogether is a dead radar, not a slow target: plain extrapolation."""
+    eng = FusionEngine()
+    t = feed_radar(eng, T0, T0 + 3.0, lambda t: 23.0 - 5.0 * (t - T0), -5.0, sigma=0.5)
+    s = eng.state(t + 1.5)
+    assert s.v_radial_mps == pytest.approx(-5.0, abs=0.3)
+
+
+def test_doppler_blind_constraint_rate_independent() -> None:
+    """Non-detections at 20 Hz do not shrink the velocity sigma below what |v| < v_min allows."""
+    _, states = _approach_then_blind(blind_s=2.8, rate_hz=20.0)  # 3 s unseen: track dropped (rule 8)
+    assert states[-1].v_sigma_mps is not None and states[-1].v_sigma_mps > 0.6
+
+
+def test_doppler_blind_reacquisition_follows_new_velocity() -> None:
+    eng, states = _approach_then_blind()
+    t = states[-1].t + 1.0 / 7.8
+    t_start = t
+    t = feed_radar(eng, t, t + 0.6, lambda tt: 8.0 + 5.0 * (tt - t_start), +5.0, rate_hz=7.8, sigma=0.5)
+    s = eng.state(t)
+    assert s.v_radial_mps == pytest.approx(5.0, abs=0.5)
+    assert s.approaching is False

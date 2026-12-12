@@ -21,7 +21,7 @@ import pytest
 from pf.contract import RadarMsg, RsaMsg
 from pf.fusion.tracker import FusionEngine, FusionState
 from pf.model import DEFAULT_MODELS
-from pf.scenario import SCENARIOS
+from pf.scenario import SCENARIOS, Scenario
 from pf.sim_msgs import Truth, generate
 
 SEEDS = range(5)
@@ -30,12 +30,19 @@ DEMO = SCENARIOS["demo"]
 Sample = tuple[Truth, FusionState]
 
 
+# F1: approach at 3 m/s down to 10 m (inside radar coverage), hover 6 s (Doppler-blind), recede.
+HOVER_NEAR = Scenario(
+    name="hover_near", waypoints=((0.0, 40.0), (10.0, 10.0), (16.0, 10.0), (26.0, 40.0)), t_on_s=0.0, t_off_s=26.0
+)
+EXTRA_SCENARIOS = {HOVER_NEAR.name: HOVER_NEAR}
+
+
 @cache
 def run(name: str, seed: int) -> tuple[Sample, ...]:
     """Feed one simulated scenario to a fresh engine; one (truth, state) sample per Truth item (5 Hz)."""
     eng = FusionEngine()
     out: list[Sample] = []
-    for t, item in generate(SCENARIOS[name], seed=seed):
+    for t, item in generate(SCENARIOS.get(name) or EXTRA_SCENARIOS[name], seed=seed):
         if isinstance(item, Truth):
             out.append((item, eng.state(t)))  # truth comes first among simultaneous events
         else:
@@ -167,6 +174,19 @@ def test_hover_passive_never_confirmed_and_3_sigma(seed: int) -> None:
     assert all(st.verdict in ("none", "passive") for _, st in s)  # immobile: invisible to the Doppler radar
     assert frac([st.verdict == "passive" for _, st in s]) >= 0.90
     assert frac([within_3_sigma(tr, st) for tr, st in s]) >= 0.90
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_hover_near_radar_track_holds(seed: int) -> None:
+    """F1: the Doppler radar loses the hovering drone; the track must stop near it, not run down to 0.5 m."""
+    s = run("hover_near", seed)
+    hover = window(s, 10.5, 16.0)
+    assert all(st.range_m is not None and st.range_m > 6.0 for _, st in hover)
+    assert frac([within_3_sigma(tr, st) for tr, st in hover]) >= 0.90
+    late = window(s, 11.5, 16.0)  # once the constraint has acted: no approach alarm while it hovers
+    assert all(st.approaching is None and st.eta_s is None for _, st in late)
+    back = window(s, 16.6, 21.0)  # radar re-acquires the receding drone (beyond 25 m it fades out)
+    assert frac([st.verdict == "confirmed" and st.approaching is False for _, st in back]) >= 0.80
 
 
 # --------------------------------------------------------------------------------- rule 7, passive source
