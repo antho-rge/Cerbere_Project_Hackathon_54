@@ -431,16 +431,17 @@ class FusionEngine:
         dets.append(t)
         while dets and dets[0] <= t - RADAR_CONFIRM_WINDOW_S:
             dets.popleft()
-        # An unconfirmed (isolated) detection is not presence: it neither keeps the target "seen" nor gives
-        # birth to a track. It may still refine a track that already exists (review #8).
-        confirmed = len(dets) >= cfg.radar_confirm
-        if confirmed:
-            self._mark_seen(t)
-            recent = sorted(dets)
-            self._radar_seen_until = max(self._radar_seen_until, recent[-cfg.radar_confirm] + 1.0)
+        # An unconfirmed (isolated) detection is only a pending presence (it may be confirmed by the next one): it
+        # neither keeps the target "seen", nor gives birth to a track, nor updates an existing one (range, velocity,
+        # displayed radar range, P0 reference). A single false alarm must not pull a passive track (final review #3).
+        if len(dets) < cfg.radar_confirm:
+            return
+        self._mark_seen(t)
+        recent = sorted(dets)
+        self._radar_seen_until = max(self._radar_seen_until, recent[-cfg.radar_confirm] + 1.0)
 
         r_m, s_m, v_mps = msg.range_m, msg.range_sigma_m, msg.v_radial_mps
-        if _finite(r_m) and r_m > 0.0 and (confirmed or self._kf is not None):
+        if _finite(r_m) and r_m > 0.0:
             s = s_m if _finite(s_m) and s_m > 0.0 else RADAR_DEFAULT_SIGMA_M
             sigma = max(s, cfg.radar_min_sigma_m)
             self._last_radar_range = (t, r_m, sigma)
@@ -448,13 +449,12 @@ class FusionEngine:
         if _finite(v_mps) and self._kf is not None:  # Doppler-only: velocity of an existing track
             self._kf.predict(t)
             v = cfg.radar_v_sign * v_mps
-            if self._blind and confirmed:
+            if self._blind:
                 # End of a Doppler-blind episode: the target has just accelerated out of |v| <= v_min, a maneuver the
                 # constant-velocity model cannot foresee (its velocity would otherwise be gated out for a while).
                 self._kf.add_velocity_change(abs(v))
             self._kf.update_velocity(v, cfg.radar_v_sigma_mps, cfg.gate)
-        if confirmed:
-            self._blind = False
+        self._blind = False
 
     def _doppler_blind(self, t: float) -> None:
         """Negative information (F1): no radar detection for radar_blind_after_s while the radar keeps sending and the

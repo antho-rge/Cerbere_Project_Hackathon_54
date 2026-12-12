@@ -481,14 +481,42 @@ def test_isolated_radar_detection_does_not_extend_presence_of_passive_track(rng:
     t = feed_rsa(eng, T0, T0 + 5, lambda t: 30.0, rng)
     end = t
     eng.on_message(rsa(t, None, detected=False), t)  # rsa stops seeing
-    # an isolated radar detection still updates the existing track...
+    # an isolated radar detection neither updates the existing track (final review #3)...
     eng.on_message(radar(t + 0.5, 30.0, None), t + 0.5)
-    assert eng.state(t + 0.5).radar_range_m == pytest.approx(30.0)
-    # ...but does not keep the target "seen": the track is gone coast_s after the rsa stopped seeing
+    assert eng.state(t + 0.5).radar_range_m is None
+    # ...nor keeps the target "seen": the track is gone coast_s after the rsa stopped seeing
     for k in range(1, 7):  # heartbeats up to end + 3.0
         eng.on_message(rsa(end + 0.5 * k, None, detected=False), end + 0.5 * k)
     s = eng.state(end + 3.05)
     assert s.status == "no_drone" and s.range_m is None
+
+
+def test_isolated_radar_false_alarm_does_not_hijack_passive_track() -> None:
+    """Final review #3: drone at 40 m tracked passively, one isolated radar false alarm at 15 m (radar_confirm = 2)."""
+    engs = []
+    for false_alarm in (False, True):
+        eng, rng = FusionEngine(), np.random.default_rng(3)
+        t = feed_rsa(eng, T0, T0 + 8, lambda t: 40.0, rng)
+        if false_alarm:
+            eng.on_message(radar(t, 15.0, -6.0, sigma=2.5), t)
+        eng.on_message(rsa(t, MODEL.power_at(40.0)), t)  # same passive bucket flush in both engines
+        engs.append((eng, rng))
+    ref, eng = engs[0][0], engs[1][0]
+    s, r = eng.state(t), ref.state(t)
+    assert s.verdict == r.verdict == "passive"
+    assert s.radar_range_m is None  # nothing displayed from an unconfirmed detection
+    assert (s.range_m, s.range_sigma_m, s.v_radial_mps) == (r.range_m, r.range_sigma_m, r.v_radial_mps)
+    for e, rng in engs:  # following passive buckets: no P0 shift
+        feed_rsa(e, t + 0.5, t + 4.0, lambda t: 40.0, rng)
+    t += 4.0
+    s, r = eng.state(t), ref.state(t)
+    assert s.p0_updates == 0 and s.p0_offset_db == 0.0
+    assert (s.range_m, s.passive_range_m) == (r.range_m, r.passive_range_m)
+    # a second detection within 1 s confirms: from then on the radar updates the track
+    eng.on_message(radar(t, 38.0, None), t)
+    eng.on_message(radar(t + 0.2, 38.0, None), t + 0.2)
+    s = eng.state(t + 0.2)
+    assert s.verdict == "confirmed" and s.radar_range_m == pytest.approx(38.0)
 
 
 # ---------------------------------------------------------------------------------------------------- review #9
