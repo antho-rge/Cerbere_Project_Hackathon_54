@@ -1,5 +1,12 @@
 # NOTES — passive-fusion
 
+## État au réveil (L12, résumé)
+
+- **Première commande** : `bash scripts/demo_sim.sh` puis http://localhost:8000 (histoire du §1 en 130 s, vérifiée en vrai sur ports 5205/5206/8205). Puis `docs/RUNBOOK.md`.
+- **Marche (sur mocks)** : contrat, `pf-sim`, fusion Kalman + recalage P0, tableau de bord, détecteur, `pf-detect` (sim/rsa/hackrf/replay), calibration (`pf-calibrate`), `pf-rsa-check`, `pf-replay`, scripts `demo_sim.sh` / `run_live.sh` / `demo_tmux.sh`. `uv run pytest` vert.
+- **Manque / jamais exécuté** : RSA306B réel (`TekRsaDevice` écrit d'après le source du wrapper), `hackrf_sweep` réel, radar réel, seuils sur vrai Wi-Fi, P0/n réels. Bonus §9.4 : voir `git log`.
+- **A dévié** : critère L11 (c) évalué graines regroupées ; σ passif ×2 et σ P0 5 dB dans la fusion ; démo sim avec `--baseline 8` (le drone s'allume à 10 s). Détail ci-dessous.
+
 ## Écarts à la spec
 
 - L0 `contract.encode` : arrondis non précisés au §5.2 pour le radar : `doppler_hz` et `snr_db` à 0,1, `v_radial_mps` à 0,01. `f_center_hz`/`bw_hz` sont écrits en entiers JSON (`2440000000`) ; `decode` rend toujours des `float`.
@@ -46,3 +53,7 @@
 - L11 tests en plus de la spec : couverture ± 3σ ≥ 90 % sur [88, 110] s (constat L3) et réinitialisation passive avant `drop_s`. `status` décrit la piste, le bandeau doit s'appuyer sur `verdict` (constat L3, rien à changer côté moteur).
 - B4 `pf-report` : sources classées par contenu (`src` = `truth`/`rsa_spectrum` → annexe ; le reste → contrat), car le journal note le port local effectif ; une ligne non JSON sur `--telemetry-port` (défaut 5006) compte comme erreur annexe. Moteur alimenté à `t_rx` (comme `pf-fusion` sans `--use-msg-time`), état échantillonné à 5 Hz sur une grille partant du premier message. `--cal` absent → modèles par défaut (pas `runs/calibration.json`, pour un rapport reproductible). Périodes de détection : trous ≤ 2 s fusionnés (`--merge-gap`), fin = dernier échantillon détecté + 0,2 s ; verdict dominant = verdict non `none` le plus fréquent. Écart d'horloge = médiane sur tout le journal. Erreur vérité = |fusion − dernière vérité ≤ 0,5 s|, en m et en %.
 - B1 : panneau de calibration en tiroir superposé au graphique (fermé par défaut, état mémorisé en localStorage) ; durée de mesure fixée à 15 s (§10.6), sans lookback ; résidu affiché = p − modèle en vigueur pour la bande ; alerte si n hors [1,8 ; 3] ou résidu RMS ≥ 4 dB.
+- L12 `--t0` : déjà présent dans `pf-sim` (L2) et `pf-detect` (L9) ; aucun changement hors des fichiers du lot.
+- L12 `pf-replay` : options ajoutées `--port` / `--telemetry-port` (remappage ; défaut : port noté dans le journal), `--no-telemetry`, `--max-seconds`. Contrat ou annexe décidé par le `src` de la 1re ligne du datagramme (`rsa_spectrum`/`truth` → annexe), sinon par le port (5006 → annexe) : marche aussi avec un journal pris sur ports éphémères. `raw` renvoyé octet pour octet (y compris les lignes invalides). Retard > 0,5 s : la ligne de temps est décalée au lieu d'envoyer en rafale. `--loop` : période = durée du journal + écart médian. `run(args, sink=None, *, clock, sleep, err)`.
+- L12 `scripts/demo_sim.sh` : `pf-detect --baseline 8` (défaut 8 s, `PF_BASELINE`) car le drone du scénario `demo` s'allume à 10 s ; `--loop` relance pf-detect + pf-sim avec un nouveau `--t0` à chaque tour, pf-fusion reste. Les scripts appellent `.venv/bin/pf-*` directement (pas `uv run`) pour que `kill` atteigne les vrais processus ; `uv sync` seulement si `.venv` manque.
+- L12 démo vérifiée (ports 5205/5206/8205) : RAS → `passive` à ~10 s (≈ 240 m ± 360, puis ≈ 180 m ± 110 à 20–40 s ; un retour bref à RAS à 14 s, détection en bord de portée) → `confirmed` 63–78 s (28 m ± 2 puis 9 m ± 1, P0 recalé à −5,8 dB) → `passive` 35 m ± 8 à 80 s. Arrêt par SIGTERM : tout s'arrête, aucun orphelin. `demo_tmux.sh sim` vérifié aussi (session dédiée, `passive` à 22 s, `kill-session` sans orphelin).

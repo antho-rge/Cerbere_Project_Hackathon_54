@@ -1,0 +1,133 @@
+# RUNBOOK — chaîne passive + fusion, jour de la démo
+
+> Copie du §10 de `docs/SPEC.md`, corrigée d'après ce qui est réellement implémenté (options vérifiées avec `--help`).
+> Toutes les commandes se lancent depuis `/home/nathan/hackdrone/passive-fusion`. Ports par défaut : UDP 5005 (contrat), UDP 5006 (annexe locale), HTTP 8000.
+
+## 1. Au réveil (5 min, sans matériel)
+
+```bash
+cd /home/nathan/hackdrone/passive-fusion
+head -12 NOTES.md                 # ce qui marche, ce qui manque
+uv sync --extra rsa && uv run pytest
+bash scripts/demo_sim.sh          # puis ouvrir http://localhost:8000 ; Ctrl-C arrête tout
+```
+
+`scripts/demo_sim.sh` lance `pf-fusion`, `pf-detect --source sim --scenario demo --baseline 8` et `pf-sim --only radar --scenario demo` avec la même origine de temps (`--t0` = maintenant + 3 s). L'histoire dure 130 s : référence (8 s), RAS, drone détecté vers 200 m (t ≈ 10 s), approche, radar accroché sous 25 m (t ≈ 63–78 s, verdict « confirmé », distance ± 1–2 m, recalage de P0), éloignement en passif seul, extinction à 115 s, retour à RAS.
+
+- `bash scripts/demo_sim.sh --loop` : rejoue le scénario en boucle (stand, démo sans surveillance).
+- `--scenario approach|hover|far|none` : autres histoires.
+- Ports occupés ? `PF_PORT=5205 PF_TELEMETRY_PORT=5206 PF_HTTP_PORT=8205 bash scripts/demo_sim.sh`.
+- Variante en volets tmux : `bash scripts/demo_tmux.sh` (arrêt : `tmux kill-session -t pf-demo`).
+
+Montrer `--only radar` / `--only rsa` à l'équipe radar pour qu'elle teste sa chaîne contre l'affichage :
+
+```bash
+uv run pf-fusion                                   # terminal A
+uv run pf-sim --only rsa --scenario demo           # terminal B : la chaîne passive simulée, le radar réel en face
+```
+
+## 2. Brancher le RSA306B (budget : 1 h, pas plus)
+
+1. Port **USB 3.0** du PC (obligatoire), câble d'origine. Attendre le voyant vert.
+2. `lsusb -d 0699:` doit afficher une ligne Tektronix.
+3. `uv run pf-rsa-check` doit finir par un résumé (balayages/s, plancher de bruit par bande, saturation non). Options : `--lib-dir DIR` (défaut : `$PF_RSA_LIB_DIR`, sinon `/home/nathan/hackdrone/vendor/tekrsa`), `--sweeps 20`, `--ref-level -30`. `uv run pf-rsa-check --fake` vérifie l'outil sans matériel.
+
+| Symptôme | Action |
+|---|---|
+| `lsusb` ne voit rien | Autre port USB 3 (bleu), autre câble, rebrancher. Pas de hub. |
+| `RsaError: libRSA_API.so introuvable` | Refaire l'étape 1 de `docs/INSTALL.md` ; vérifier `ls /home/nathan/hackdrone/vendor/tekrsa/` ; ou `--rsa-lib-dir DIR` / `PF_RSA_LIB_DIR=DIR` |
+| Erreur au chargement de la bibliothèque | `ldd /home/nathan/hackdrone/vendor/tekrsa/libRSA_API.so \| grep "not found"` et installer ce qui manque |
+| « Unable to open Cypress configuration file » | `/etc/cyusb.conf` manque (étape 1 de l'installation) |
+| Appareil vu par `lsusb` mais connexion refusée | Règle udev : `ls -l /etc/udev/rules.d/Tektronix.rules`, puis `sudo udevadm control --reload-rules && sudo udevadm trigger`, rebrancher |
+| Erreur dans un appel du wrapper (nom d'argument, valeur de retour) | Corriger **uniquement** `TekRsaDevice` dans `src/pf/spectrum/rsa.py` ; le reste est testé sur mock |
+| Blocage complet, la bibliothèque ignore Ctrl-C | `pkill -9 -f pf-detect`, rebrancher l'appareil |
+| Moins de 3 balayages par seconde | Passer `--window 2` à `pf-detect` ; envisager une seule bande avec `--bands 5725:5885` |
+| Saturation (`overrange`) | Monter `--ref-level` à −20 puis −10 ; éloigner l'antenne du PC et des téléphones |
+
+`pf-detect --source rsa` retente seul la connexion (5 fois, toutes les 2 s) si l'appareil décroche, puis s'arrête avec le code 2.
+
+Au bout d'une heure sans succès, décision d'équipe entre deux replis :
+- reprendre le HackRF pour l'écoute passive (`pf-detect --source hackrf`, ou `PF_SOURCE=hackrf bash scripts/run_live.sh`), et le radar n'a plus d'émetteur ;
+- garder le radar réel et faire tourner la chaîne passive en simulation (`uv run pf-detect --source sim --scenario demo --baseline 8`). Le pied de page du tableau de bord affiche alors « Récepteur : simulateur » : le dire au jury.
+
+## 3. Antenne et placement
+
+- L'entrée du RSA306B est en **type N** : il faut un adaptateur N mâle → SMA femelle, et une antenne 2,4 / 5,8 GHz. Les antennes ALFA du comptoir sont probablement en RP-SMA : prévoir l'adaptateur RP-SMA → SMA.
+- Poser l'antenne du RSA à moins de 2 m des antennes radar, dégagée, à plus de 2 m du PC et des téléphones (leur Wi-Fi émet dans les bandes écoutées).
+- Liaison Pi → PC : de préférence par câble Ethernet. Si c'est du Wi-Fi, préférer un canal 5 GHz bas (36 à 64), hors de 5725–5885 MHz.
+
+## 4. Lancer la chaîne réelle
+
+En une commande (fusion + écoute, Ctrl-C arrête les deux) :
+
+```bash
+bash scripts/run_live.sh              # 1re fois : référence de 30 s, AUCUN drone ni radiocommande allumé
+bash scripts/run_live.sh              # ensuite : réutilise runs/reference.npz
+bash scripts/run_live.sh --new-ref    # refaire la référence
+bash scripts/run_live.sh --margin 8 --ignore 2400:2480   # options en plus, passées à pf-detect
+bash scripts/demo_tmux.sh live        # même chose dans des volets tmux
+```
+
+À la main, en deux terminaux :
+
+```bash
+# Terminal A — fusion et affichage (à lancer en premier)
+uv run pf-fusion --cal runs/calibration.json
+# Terminal B — écoute passive. AUCUN drone ni radiocommande allumé pendant les 30 s de référence.
+uv run pf-detect --source rsa --baseline 30 --save-ref runs/reference.npz --record runs/spectra-$(date +%H%M).npz
+# Relances suivantes, sans refaire la référence :
+uv run pf-detect --source rsa --ref runs/reference.npz --record runs/spectra-$(date +%H%M).npz
+```
+
+Laisser tourner 5 minutes sans drone : il ne doit y avoir aucune alerte. Sinon, dans l'ordre : reprendre la référence, monter `--margin` de 5 à 8, exclure le 2,4 GHz (`--ignore 2400:2480`).
+
+Régler les seuils à froid sur un enregistrement de spectres :
+
+```bash
+uv run pf-detect --source replay --replay-file runs/spectra-HHMM.npz --ref runs/reference.npz --margin 8 --no-realtime
+```
+
+## 5. Premier vol : regarder avant de calibrer
+
+Demander au télépilote : quel drone, quelle bande (2,4 ou 5,8 GHz), et s'il peut **figer la bande** (beaucoup de drones changent de bande tout seuls). Regarder le spectre à l'écran : bande détectée, largeur, type « continu » ou « rafales ». Si le drone émet hors des bandes écoutées, relancer avec `--bands` (en MHz, par ex. `--bands 2400:2480,5725:5885`).
+
+## 6. Calibration en vol (10 min de créneau)
+
+Drone en stationnaire à 10 m de haut, à 20 m, 50 m puis 100 m au sol de l'antenne (distances mesurées au décamètre ou au GPS du téléphone). À chaque palier, `pf-fusion` tournant :
+
+```bash
+uv run pf-calibrate add --ground 20 --alt 10 --seconds 15
+uv run pf-calibrate show      # n attendu entre 1,8 et 3 ; résidu sous 4 dB
+```
+
+- `--lookback S` compte aussi les S dernières secondes déjà reçues (si on a lancé la commande en retard).
+- `pf-fusion` et `pf-detect` relisent `runs/calibration.json` à chaud (pas besoin de relancer).
+- Si `n` sort de cette plage ou qu'un point est aberrant : `uv run pf-calibrate reset --band 5g8` et recommencer. Une calibration à un seul point (n fixé à 2) vaut mieux que pas de calibration.
+- Après coup, sans serveur, depuis le journal : `uv run pf-calibrate fit-log runs/msgs-XXXX.jsonl --ground 20 --alt 10 --from 14:05:10 --to 14:05:25` (heure locale ou Unix).
+- Autre `pf-fusion` que celui par défaut : `--url http://127.0.0.1:PORT` avant la sous-commande.
+
+## 7. Brancher le radar
+
+L'équipe radar envoie vers `<IP du PC>:5005`. Test depuis le Pi, sans le radar :
+
+```bash
+echo '{"src":"radar","t":0,"detected":false}' | nc -u -w1 <IP_DU_PC> 5005
+```
+
+La pastille « Radar » du tableau de bord passe au vert. Sinon : même réseau ? bonne IP (`ip -4 -br addr` sur le PC) ? `pf-fusion` lancé avec `--bind 0.0.0.0` (défaut) ? Aucun pare-feu n'est actif sur le PC à ce jour. Si le signe de la vitesse radar est inversé (la fusion dit « s'éloigne » quand le drone approche) : relancer `pf-fusion --radar-v-sign -1`. Si les horloges du Pi et du PC divergent, la fusion le signale (`clock_skew_s`) mais continue : elle filtre sur l'heure d'arrivée (sauf `--use-msg-time`).
+
+En attendant le vrai radar : `uv run pf-sim --only radar --scenario demo`.
+
+## 8. Démo et secours
+
+- Tout ce qui arrive est journalisé dans `runs/msgs-AAAAMMJJ-HHMMSS.jsonl` (`--no-log` pour désactiver, `--log-dir` pour changer de dossier). Après un bon vol, `pf-fusion` tournant :
+
+  ```bash
+  uv run pf-replay runs/msgs-XXXX.jsonl                  # rejoue à l'identique, au rythme d'origine
+  uv run pf-replay runs/msgs-XXXX.jsonl --speed 2 --loop # plus vite, en boucle
+  uv run pf-replay runs/msgs-XXXX.jsonl --port 5205 --telemetry-port 5206   # vers un pf-fusion sur d'autres ports
+  ```
+
+  `pf-replay` renvoie aussi le spectre et la vérité (`--no-telemetry` pour ne rejouer que le contrat). Les champs `t` des messages sont ceux du vol : le tableau de bord signalera un écart d'horloge, c'est normal. C'est la démo de secours si le créneau de vol saute.
+- Ordre de repli pour la démo : vol réel → rejeu d'un vol réel → `scripts/demo_sim.sh`.
+- Le tableau de bord ne répond plus ? La console de `pf-fusion` affiche une ligne d'état par seconde (verdict, distance ± σ, vitesse, âge des sources).
