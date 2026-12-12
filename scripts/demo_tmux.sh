@@ -20,7 +20,7 @@ if tmux has-session -t "$SESSION" 2>/dev/null; then
     exit 1
 fi
 if [[ ! -x .venv/bin/pf-fusion ]]; then
-    uv sync -q
+    if [[ "$MODE" == "live" ]]; then uv sync -q --extra rsa; else uv sync -q; fi
 fi
 BIN="$ROOT/.venv/bin"
 

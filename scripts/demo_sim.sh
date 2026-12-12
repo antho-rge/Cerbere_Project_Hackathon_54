@@ -51,20 +51,34 @@ stop_children() {
     done
     for pid in "${PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
 }
+# Up to 15 s for the dashboard to answer GET /api/state; fails as soon as pf-fusion dies.
+wait_fusion() {
+    local i
+    for ((i = 0; i < 150; i++)); do
+        kill -0 "$FUSION" 2>/dev/null || return 1
+        if "$BIN/python" -c 'import sys, urllib.request as u
+u.urlopen(f"http://127.0.0.1:{sys.argv[1]}/api/state", timeout=0.5).read()' "$HTTP_PORT" 2>/dev/null; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+# Exit code kept: 0 when stopped by Ctrl-C/SIGTERM, the failing command's code otherwise.
 cleanup() {
+    local rc="$1"
     trap - INT TERM EXIT
     echo
     echo "Arrêt de la démo…"
     stop_children
-    exit 0
+    exit "$rc"
 }
-trap cleanup INT TERM EXIT
+trap 'cleanup 0' INT TERM
+trap 'cleanup $?' EXIT
 
 "$BIN/pf-fusion" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
-FUSION=$!
-PIDS+=("$FUSION")
-sleep 1.5
-if ! kill -0 "$FUSION" 2>/dev/null; then
+FUSION=$!; PIDS+=("$FUSION")
+if ! wait_fusion; then
     echo "pf-fusion n'a pas démarré (port déjà pris ?)" >&2
     exit 1
 fi
@@ -78,13 +92,18 @@ while true; do
     T0="$("$BIN/python" -c "import time; print(f'{time.time() + $LEAD_S:.3f}')")"
     "$BIN/pf-detect" --source sim --scenario "$SCENARIO" --t0 "$T0" --baseline "$BASELINE" \
         --port "$PORT" --telemetry-port "$TELEMETRY_PORT" &
-    DETECT=$!
+    DETECT=$!; PIDS+=("$DETECT")
     "$BIN/pf-sim" --only radar --scenario "$SCENARIO" --t0 "$T0" \
         --port "$PORT" --telemetry-port "$TELEMETRY_PORT" &
-    SIM=$!
-    PIDS+=("$DETECT" "$SIM")
-    wait "$DETECT" "$SIM" || true
+    SIM=$!; PIDS+=("$SIM")
+    rc_detect=0; rc_sim=0
+    wait "$DETECT" || rc_detect=$?
+    wait "$SIM" || rc_sim=$?
     PIDS=("$FUSION")
+    if [[ "$rc_detect" -ne 0 || "$rc_sim" -ne 0 ]]; then
+        echo "Échec : pf-detect code $rc_detect, pf-sim code $rc_sim" >&2
+        exit $((rc_detect != 0 ? rc_detect : rc_sim))
+    fi
     [[ "$LOOP" -eq 1 ]] || break
     echo "--- scénario terminé, on recommence ---"
 done

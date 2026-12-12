@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -152,3 +153,31 @@ echo "took $((SECONDS - start))"
     assert r.returncode == 0, r.stdout + r.stderr
     assert "kill -9" in r.stderr
     assert int(r.stdout.split()[-1]) <= 2
+
+
+def _free_udp() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.mark.parametrize("script", ["demo_sim.sh", "run_live.sh"])
+def test_script_keeps_error_code_when_fusion_cannot_start(script):
+    """HTTP port already taken: pf-fusion exits 1 and so must the script (not 0), without pf-detect."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen(1)
+        env = {**_env(), "PF_PORT": str(_free_udp()), "PF_TELEMETRY_PORT": str(_free_udp()),
+               "PF_HTTP_PORT": str(busy.getsockname()[1]),
+               "PF_SOURCE": "replay"}  # never a real receiver, even if the script went on  # fmt: skip
+        r = subprocess.run(["bash", str(SCRIPTS_DIR / script)], check=False, capture_output=True,
+                           text=True, timeout=30, env=env, stdin=subprocess.DEVNULL)  # fmt: skip
+    out = r.stdout + r.stderr
+    assert r.returncode == 1, out
+    assert "pf-fusion n'a pas démarré" in out
+    assert "pf-detect s'est arrêté" not in out
+
+
+def test_demo_tmux_live_installs_rsa_extra():
+    text = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
+    assert 'if [[ "$MODE" == "live" ]]; then uv sync -q --extra rsa' in text

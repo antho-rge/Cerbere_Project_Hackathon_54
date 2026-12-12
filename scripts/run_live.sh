@@ -47,19 +47,37 @@ stop_children() {
     done
     for pid in "${PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
 }
+# Up to 15 s for the dashboard to answer GET /api/state; fails as soon as pf-fusion dies.
+wait_fusion() {
+    local i
+    for ((i = 0; i < 150; i++)); do
+        kill -0 "$FUSION" 2>/dev/null || return 1
+        if "$BIN/python" -c 'import sys, urllib.request as u
+u.urlopen(f"http://127.0.0.1:{sys.argv[1]}/api/state", timeout=0.5).read()' "$HTTP_PORT" 2>/dev/null; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+# Exit code kept: 0 when stopped by Ctrl-C/SIGTERM, the failing command's code otherwise.
 cleanup() {
+    local rc="$1"
     trap - INT TERM EXIT
     echo
     echo "Arrêt…"
     stop_children
-    exit 0
+    exit "$rc"
 }
-trap cleanup INT TERM EXIT
+trap 'cleanup 0' INT TERM
+trap 'cleanup $?' EXIT
 
 "$BIN/pf-fusion" --cal "$CAL" --port "$PORT" --telemetry-port "$TELEMETRY_PORT" --http-port "$HTTP_PORT" &
-FUSION=$!
-PIDS+=("$FUSION")
-sleep 1.5
+FUSION=$!; PIDS+=("$FUSION")
+if ! wait_fusion; then
+    echo "pf-fusion n'a pas démarré (port déjà pris ?)" >&2
+    exit 1
+fi
 
 RECORD="runs/spectra-$(date +%H%M).npz"
 if [[ "$NEW_REF" -eq 1 || ! -f "$REF" ]]; then
@@ -71,8 +89,7 @@ else
 fi
 "$BIN/pf-detect" --source "$SOURCE" "${REF_ARGS[@]}" --cal "$CAL" --record "$RECORD" \
     --port "$PORT" --telemetry-port "$TELEMETRY_PORT" "$@" &
-DETECT=$!
-PIDS+=("$DETECT")
+DETECT=$!; PIDS+=("$DETECT")
 echo "Tableau de bord : http://localhost:${HTTP_PORT}    Enregistrement : ${RECORD}    Ctrl-C pour arrêter"
 code=0
 wait "$DETECT" || code=$?
