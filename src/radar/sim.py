@@ -6,7 +6,8 @@ Received signal, per tone k (receive offset o_k = tone_k - rx_center):
     echo   : B(t) * exp(j(2*pi*o_k*t + phi(t) - 2*pi*f_k*2R(t)/c))     (one per active target)
 
 phi(t) is common to everything: frequency offset (cfo + drift) plus a random-walk phase
-noise. Optional receiver impairments (tests): a DC residual and a CW spur at a fixed offset
+noise. Optional impairments (tests): a differential TX/RX sample-clock error (`clock_ppm`,
+o_k -> o_k·(1 + ppm·1e-6)), a receiver DC residual and a CW spur at a fixed offset
 from the RX centre (neither shares the TX frequency offset), and a TX switched on only after
 `tx_on_s`. Optional LoRa interferer (spec §8 B5, off by default): bursts of chirps from an
 independent transmitter (own carrier, no common phase). Then Gaussian noise per I/Q rail and an optional cu8 quantization round trip.
@@ -74,6 +75,9 @@ class SimParams:
     spur_offset_hz: float | None = None  # CW spur, offset from the RX centre (no TX CFO)
     spur_dbfs: float = -60.0
     tx_on_s: float = 0.0  # TX tones (direct + echoes) present only from this time
+    # differential TX/RX sample-clock error (ppm): tone k is received at o_k·(1 + ppm·1e-6),
+    # so the received tone spacings differ from the nominal ones by ppm·1e-6·Δo (spec §5.4: ~20 ppm)
+    clock_ppm: float = 0.0
     # LoRa interferer (spec §8 B5), off by default: constant-envelope chirp bursts
     lora_bursts: bool = False
     lora_dbfs: float = -20.0  # burst power
@@ -101,7 +105,7 @@ class IQSimulator:
         self._spb = self.sample_rate // cfg.slow_rate  # samples per slow sample
         self._block = self._spb * SLOW_PER_BLOCK
         self._tones = np.asarray(cfg.tones_hz, dtype=np.float64)
-        self._offsets = np.asarray(cfg.rx_offsets_hz, dtype=np.float64)
+        self._offsets = np.asarray(cfg.rx_offsets_hz, dtype=np.float64) * (1.0 + self.params.clock_ppm * 1e-6)
         self._amp = 10.0 ** (self.params.direct_dbfs / 20.0)
         self._direct = self._amp * np.exp(-2j * np.pi * self._tones * cfg.baseline_m / C)
         # per tone, per target: echo/direct ratio at R = 1 m (dB)

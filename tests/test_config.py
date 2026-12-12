@@ -187,10 +187,58 @@ def test_notch_option(tmp_path, monkeypatch):
 
 
 def test_wide3_profile():
+    from radar.txgen import USB_BLOCK_SAMPLES, tx_buffer_length
+
     cfg = RadarConfig.from_profile("wide3")
     cfg.validate()
     assert cfg.n_tones == 3
+    assert cfg.tones_hz == (868.950e6, 869.800e6, 869.950e6)
+    assert cfg.rx_offsets_hz == pytest.approx((-500e3, 350e3, 500e3))
+    assert cfg.tx_offsets_hz == pytest.approx((-725e3, 125e3, 275e3))
+    assert tx_buffer_length(cfg.tx_offsets_hz, cfg.tx_sample_rate) == 5 * USB_BLOCK_SAMPLES
     assert cfg.delta_f_hz == pytest.approx(1e6)
     assert min(abs(o) for o in cfg.rx_offsets_hz) >= 50e3
+    # no tone spacing near a multiple of stage1_rate except the far fold of `wide` (10 × 100 kHz)
+    t = cfg.tones_hz
+    for a, b in ((0, 1), (1, 2)):
+        r = (t[b] - t[a]) / cfg.stage1_rate
+        assert abs(r - round(r)) >= 0.25, (a, b)
     # same range coverage as `wide`
     assert cfg.unambiguous_range_m == pytest.approx(RadarConfig.from_profile("wide").unambiguous_range_m)
+
+
+def test_fold_rejection_by_rank():
+    cfg = RadarConfig()
+    rej = [cfg.fold_rejection_db(r) for r in range(13)]
+    assert rej[0] == 0.0
+    assert all(b < a for a, b in zip(rej, rej[1:]))  # monotonic: farther folds are rejected more
+    assert rej[1] == pytest.approx(-36.1, abs=0.2)  # the old wide3 third tone (100 kHz)
+    assert all(r > -80.0 for r in rej[:5])  # ranks 0–4 refused
+    assert all(r <= -80.0 for r in rej[5:])  # rank 5 and beyond accepted
+    assert rej[10] < -93.0  # `wide`: 1 MHz = 10 × 100 kHz
+
+
+def _pair(df_hz: float) -> RadarConfig:
+    """Two tones 868.950 MHz and +df, with `wide` centres (offsets valid for the tested df)."""
+    return RadarConfig.from_profile("wide", tones_hz=(868.950e6, 868.950e6 + df_hz))
+
+
+@pytest.mark.parametrize("df_khz", [100, 76, 124, 200, 300, 400, 424, 10, 24])
+def test_validate_refuses_close_cic_fold(df_khz):
+    with pytest.raises(ValueError, match="se replie sur le ton utile"):
+        _pair(df_khz * 1e3).validate()
+
+
+@pytest.mark.parametrize("df_khz", [125, 150, 175, 240, 350, 375, 600, 700, 800, 850, 1000, 1100, 1300])
+def test_validate_accepts_safe_spacings(df_khz):
+    _pair(df_khz * 1e3).validate()
+
+
+def test_validate_refuses_old_wide3_tones():
+    cfg = RadarConfig.from_profile("wide3", tones_hz=(868.950e6, 869.850e6, 869.950e6))
+    with pytest.raises(ValueError) as exc:
+        cfg.validate()
+    msg = str(exc.value)
+    assert "869.850000 et 869.950000 MHz" in msg and "1 × stage1_rate" in msg and "36 dB" in msg
+    for name in PROFILES:
+        RadarConfig.from_profile(name).validate()

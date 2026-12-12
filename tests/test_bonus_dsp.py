@@ -8,6 +8,7 @@ import functools
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
 from radar.config import C, RadarConfig
 from radar.pipeline import run_pipeline
@@ -90,6 +91,49 @@ def test_three_tones_approach_m60_vs_wide():
     s3 = np.median([d.range_sigma_m for d, _, _ in three if d.range_sigma_m is not None])
     s2 = np.median([d.range_sigma_m for d, _, _ in wide if d.range_sigma_m is not None])
     assert s3 < s2
+
+
+# wide3 under a TX/RX clock error and a common offset at the edge of the ±20 kHz range (review F2):
+# with the third tone at 869.850 MHz (100 kHz from 869.950 = stage1_rate, a first-rank CIC fold,
+# only 36 dB down at −20 kHz), the 4 Hz beat (40 ppm × 100 kHz) blinded the detector (slow
+# clutter) and made `radar calibrate` (v_min 0.5 m/s) detect an empty sky.
+OLD_WIDE3 = (868.950e6, 869.850e6, 869.950e6)
+
+
+def _run_ppm(tones, scen: str, ppm: float, cfo_hz: float = -20e3, v_min: float = 2.0, seconds: float = 5.0):
+    cfg = RadarConfig.from_profile("wide3", v_min_mps=v_min)
+    if tones is not None:
+        cfg = cfg.replace(tones_hz=tones)  # no validate(): the old tones are refused now
+    else:
+        cfg.validate()
+    params, targets, _ = scenario(scen)
+    params = replace(params, cfo_hz=cfo_hz, clock_ppm=ppm, cfo_drift_hz_s=0.0)
+    if scen == "approach":
+        params = replace(params, echo_dbc_override=-60.0)
+    dets: list[Detection] = []
+    run_pipeline(cfg, _Source(IQSimulator(cfg, params, targets), seconds), [dets.append], t0=T_UNIX)
+    return [d for d in dets if d.t - T_UNIX >= 1.3]  # after acquisition + first full frame
+
+
+@pytest.mark.parametrize("ppm,cfo_hz", [(40.0, -20e3), (20.0, -20e3), (40.0, 20e3)])
+def test_wide3_clock_ppm_and_cfo_keeps_detection(ppm, cfo_hz):
+    dets = _run_ppm(None, "approach", ppm, cfo_hz)
+    assert dets and sum(d.detected for d in dets) >= 0.95 * len(dets)
+    assert all(len(d.tone_snr_db) == 3 for d in dets if d.detected)
+
+
+@pytest.mark.parametrize("ppm,v_min", [(40.0, 2.0), (30.0, 0.5)])
+def test_wide3_clock_ppm_and_cfo_no_false_detection(ppm, v_min):
+    dets = _run_ppm(None, "empty", ppm, v_min=v_min)
+    assert dets and not any(d.detected for d in dets)
+
+
+def test_old_wide3_tones_fold_reproduced():
+    """Control: the same scenarios with the old third tone fail (the tests above do see F2)."""
+    blind = _run_ppm(OLD_WIDE3, "approach", 40.0)
+    assert sum(d.reason == "slow_clutter" for d in blind) >= 0.9 * len(blind)
+    false = _run_ppm(OLD_WIDE3, "empty", 30.0, v_min=0.5)
+    assert sum(d.detected for d in false) >= 0.9 * len(false)
 
 
 # ---- B3: notch -------------------------------------------------------------------

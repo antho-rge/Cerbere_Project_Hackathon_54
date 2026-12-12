@@ -204,6 +204,21 @@ def test_velocity_zero_while_range_clamped():
 def test_new_params_default_off():
     p = SimParams()
     assert p.dc_offset_lsb == 0 and p.spur_offset_hz is None and p.tx_on_s == 0.0
+    assert p.clock_ppm == 0.0
+
+
+def test_clock_ppm_scales_tone_offsets():
+    """clock_ppm: tone k received at o_k·(1 + ppm·1e-6) (+ the common CFO): the received tone
+    spacing differs from the nominal one by ppm·1e-6·Δo (40 ppm × 1 MHz = 40 Hz for `wide`)."""
+    cfg = RadarConfig()
+    p = SimParams(clock_ppm=40.0, cfo_drift_hz_s=0.0, phase_noise_rw=0.0, noise_rms_lsb=0.0,
+                  quantize=False, seed=3)
+    x = IQSimulator(cfg, p, []).read(240_000)
+    for o in cfg.rx_offsets_hz:
+        z = _slow_baseband(x, o + p.cfo_hz)
+        r = np.sum(z[1:] * np.conj(z[:-1]))
+        f_res = np.angle(r) * 1000.0 / (2 * np.pi)
+        assert f_res == pytest.approx(40e-6 * o, abs=0.05)
 
 
 def _line_dbfs(x, f):

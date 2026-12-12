@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
 import os
 import sys
 from dataclasses import dataclass, fields
 from typing import Any
+
+import numpy as np
 
 C = 299_792_458.0
 
@@ -26,11 +29,12 @@ PROFILES: dict[str, dict[str, Any]] = {
         tx_center_hz=869.850e6,
         rx_center_hz=869.850e6,
     ),
-    # bonus B4: `wide` plus a third tone at 869.850 MHz (rx +400 kHz, tx +175 kHz). The RX
+    # bonus B4: `wide` plus a third tone at 869.800 MHz (rx +350 kHz, tx +125 kHz). The RX
     # centre itself is forbidden (DC zone), and a tone near the centre barely improves the
-    # phase-slope fit; near an edge it gives ~17 % less range variance at equal SNR.
+    # phase-slope fit; near an edge it gives ~14 % less range variance at equal SNR. Not
+    # 869.850 MHz: 100 kHz from 869.950 = stage1_rate, a first-rank CIC fold (see validate()).
     "wide3": dict(
-        tones_hz=(868.950e6, 869.850e6, 869.950e6),
+        tones_hz=(868.950e6, 869.800e6, 869.950e6),
         tx_center_hz=869.675e6,
         rx_center_hz=869.450e6,
     ),
@@ -44,6 +48,19 @@ PROFILES: dict[str, dict[str, Any]] = {
 
 FREQ_KEYS = ("tones_hz", "tx_center_hz", "rx_center_hz")
 NOTCH_HALF_WIDTH_HZ = 3.0
+
+# Tone spacings vs. the stage-1 decimation (channelizer): after decimation to stage1_rate, the
+# other tone of a pair spaced by r·stage1_rate (spacing taken modulo rx_sample_rate) folds right
+# onto the wanted one, only attenuated by the CIC, and the TX/RX clock error turns it into an
+# envelope line at ppm·1e-6·Δf Hz (a few Hz to tens of Hz: slow clutter or false detections).
+# A fold of rank r is refused when its worst-case CIC rejection over a common offset of
+# ±FOLD_MAX_CFO_HZ is below FOLD_MIN_REJECTION_DB (≥ 8 dB below the −72 dBc per-tone detection
+# floor measured in simulation): with the default rates, ranks 0–4 (≤ −75.6 dB) are refused,
+# 5 and beyond (−81 dB … `wide`: rank 10, −94 dB) are accepted. Within FOLD_GUARD_HZ of such a
+# fold the pair is refused (the fold lands inside the ±40 kHz acquisition band).
+FOLD_MIN_REJECTION_DB = 80.0
+FOLD_MAX_CFO_HZ = 20e3
+FOLD_GUARD_HZ = 25e3
 
 
 def _is_multiple(offset_hz: float, step_hz: float) -> bool:
@@ -197,6 +214,8 @@ class RadarConfig:
                 errors.append(f"rx_sample_rate / stage1_rate = {self.rx_sample_rate}/{self.stage1_rate} non entier")
             if self.stage1_rate % self.slow_rate:
                 errors.append(f"stage1_rate / slow_rate = {self.stage1_rate}/{self.slow_rate} non entier")
+            elif self.rx_sample_rate > 0 and self.rx_sample_rate % self.stage1_rate == 0:
+                errors.extend(self._fold_errors())
         if not (0 < self.hop <= self.frame_len <= self.nfft):
             errors.append(f"il faut 0 < hop ≤ frame_len ≤ nfft (hop={self.hop}, frame_len={self.frame_len}, nfft={self.nfft})")
         if not (0 <= self.tx_vga_gain_db <= 47):
@@ -210,6 +229,47 @@ class RadarConfig:
             errors.append(f"port UDP invalide : {self.udp_port}")
         if errors:
             raise ValueError("configuration invalide :\n  - " + "\n  - ".join(errors))
+
+    def fold_rejection_db(self, rank: int) -> float:
+        """Worst-case CIC rejection (dB, < 0) of a tone spaced rank·stage1_rate from the wanted
+        one, over a common frequency offset in ±FOLD_MAX_CFO_HZ (both signs of the spacing)."""
+        from radar.channelizer import CIC_ORDER, _boxcar_gain  # lazy: channelizer imports config
+
+        fs = float(self.rx_sample_rate)
+        d1 = self.rx_sample_rate // self.stage1_rate
+        cfo = np.linspace(-FOLD_MAX_CFO_HZ, FOLD_MAX_CFO_HZ, 81)
+        g0 = np.abs(_boxcar_gain(cfo, d1, fs)) ** CIC_ORDER
+        worst = 0.0 if rank == 0 else -math.inf
+        for s in (1.0, -1.0):
+            g = np.abs(_boxcar_gain(cfo + s * rank * self.stage1_rate, d1, fs)) ** CIC_ORDER
+            worst = max(worst, float(np.max(20.0 * np.log10(np.maximum(g, 1e-300) / g0))))
+        return worst
+
+    def _fold_errors(self) -> list[str]:
+        errors = []
+        fs = float(self.rx_sample_rate)
+        step = float(self.stage1_rate)
+        tones = sorted(set(self.tones_hz))
+        for i, a in enumerate(tones):
+            for b in tones[i + 1:]:
+                df = b - a
+                wrapped = abs((df + fs / 2.0) % fs - fs / 2.0)  # spacing as seen at rx_sample_rate
+                rank = int(round(wrapped / step))
+                if abs(wrapped - rank * step) >= FOLD_GUARD_HZ:
+                    continue
+                rej = self.fold_rejection_db(rank)
+                if rej > -FOLD_MIN_REJECTION_DB:
+                    near = (f"à moins de {FOLD_GUARD_HZ / 1e3:g} kHz" if rank == 0 else
+                            f"à moins de {FOLD_GUARD_HZ / 1e3:g} kHz de {rank} × stage1_rate ({rank * step / 1e3:g} kHz)")
+                    if abs(wrapped - df) > 1e-3:
+                        near += f" modulo rx_sample_rate ({fs / 1e6:g} MHz)"
+                    errors.append(
+                        f"tons {a / 1e6:.6f} et {b / 1e6:.6f} MHz : écart {df / 1e3:.1f} kHz {near} : "
+                        f"l'autre ton se replie sur le ton utile après décimation, réjection CIC "
+                        f"{max(0.0, -rej):.0f} dB seulement (il faut ≥ {FOLD_MIN_REJECTION_DB:g} dB) — éloigner l'écart des "
+                        f"multiples de {step / 1e3:g} kHz (ex. +50 kHz)"
+                    )
+        return errors
 
 
 # ---- CLI helpers ----------------------------------------------------------------
