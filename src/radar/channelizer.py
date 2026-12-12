@@ -31,7 +31,7 @@ Loss of lock (level drop > 20 dB vs. the acquisition block, or |f_res| > 300 Hz)
 marks the block unlocked and re-acquires on the next one.
 Periodic check: while tracking, every 10th internal block (once per second) goes
 through the acquisition FFT too; if a peak at least 10 dB stronger than the tracked
-tone stands more than 100 Hz away within ±40 kHz, the block is marked unlocked and
+tone (levels corrected for the stage-1 droop) stands more than 100 Hz away within ±40 kHz, the block is marked unlocked and
 the next one re-acquires. Otherwise a receiver started before the transmitter stays
 locked on a weak spur: the real carrier, a few kHz away, is mostly rejected by the
 stage-2 mean and only pulls the loop a little.
@@ -103,6 +103,10 @@ class _ToneTracker:
         self._acq_idx = np.nonzero(np.abs(mask_f) <= ACQ_SEARCH_HZ)[0]
         self._acq_freqs = mask_f
         self._acq_win = np.hanning(self.block1)
+        # power correction of the stage-1 CIC droop (−7.3 dB at ±40 kHz) for the periodic check,
+        # which compares RF levels; no CIC zero within the search band (first one at fs1)
+        g2 = _boxcar_gain(mask_f, d1, fs_in) ** (2 * CIC_ORDER)
+        self._check_droop_inv = 1.0 / np.maximum(g2, 1e-12)
         self.reset()
 
     def reset(self) -> None:
@@ -148,8 +152,11 @@ class _ToneTracker:
         return X.real**2 + X.imag**2
 
     def _stronger_elsewhere(self, buf: np.ndarray, f_mid: float, half_width: float) -> bool:
-        """Periodic check: is there a peak >= CHECK_STRONGER_DB above the tracked tone?"""
-        P = self._spectrum(buf)
+        """Periodic check: is there a peak >= CHECK_STRONGER_DB above the tracked tone?
+
+        Levels are compared after undoing the stage-1 droop: otherwise a tone tracked near the
+        ±40 kHz edge (−7 dB) is dropped for a spur near 0 Hz only 3–4 dB stronger in RF."""
+        P = self._spectrum(buf) * self._check_droop_inv
         near = np.abs(self._acq_freqs - f_mid) <= half_width
         p_tracked = float(P[near].max()) if near.any() else 0.0
         far = self._acq_idx[np.abs(self._acq_freqs[self._acq_idx] - f_mid) > half_width]

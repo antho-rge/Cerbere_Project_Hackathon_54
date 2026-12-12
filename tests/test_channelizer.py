@@ -482,3 +482,48 @@ def test_e2e_spur_before_tx_on():
     dp = DopplerProcessor(cfg)
     dets = [dp.process_frame(z[:, s : s + 512], 0.0, locked=True) for s in range(1280, 3000 - 512 + 1, 128)]
     assert all(d.detected and abs(d.doppler_hz - 29.0) < 1.5 for d in dets), [(d.detected, d.doppler_hz) for d in dets]
+
+
+# ---- review F6: periodic check compares droop-corrected levels ----------------------------
+
+def _tone_and_spur(tone_hz, spur_hz, spur_rel_db, seconds=3.0, spur_on_s=0.5, tone_dbfs=-12.0, seed=1):
+    """`cw` profile: tone at o + tone_hz, CW spur at o + spur_hz switched on at spur_on_s."""
+    cfg = RadarConfig.from_profile("cw")
+    o = cfg.rx_offsets_hz[0]
+    n = int(seconds * FS)
+    t = np.arange(n) / FS
+    a = 10 ** (tone_dbfs / 20)
+    x = a * np.exp(2j * np.pi * (o + tone_hz) * t)
+    x += np.where(t >= spur_on_s, a * 10 ** (spur_rel_db / 20), 0.0) * np.exp(2j * np.pi * (o + spur_hz) * t + 0.3j)
+    rng = np.random.default_rng(seed)
+    x += (rng.standard_normal(n) + 1j * rng.standard_normal(n)) * NOISE_LSB / 127.5
+    ch = Channelizer(cfg)
+    states = []
+    for i in range(0, n, 240_000):
+        out = ch.process(x[i:i + 240_000].astype(np.complex64))
+        states.append((bool(out.locked[0].all()), out.freq_offset_hz[0]))
+    return states
+
+
+def test_check_ignores_spur_only_4db_stronger_than_edge_tone():
+    """Tone tracked at +38 kHz (CIC droop −6.6 dB) and a spur at 0 Hz only +4 dB stronger in RF:
+    raw spectra put it 10.6 dB above, which used to drop the tone for the spur (lock lost at the
+    first check after the spur, then locked on 0 Hz)."""
+    states = _tone_and_spur(38_000.0, 0.0, 4.0)
+    assert all(locked for locked, _ in states)
+    assert all(abs(f - 38_000.0) < 50.0 for _, f in states)
+
+
+def test_check_reacquires_spur_15db_stronger():
+    states = _tone_and_spur(38_000.0, 0.0, 15.0)
+    assert all(abs(f - 38_000.0) < 50.0 for _, f in states[:10])
+    assert not all(locked for locked, _ in states[10:12])  # one block flagged at the check
+    assert all(abs(f) < 50.0 for _, f in states[13:]) and all(locked for locked, _ in states[13:])
+
+
+def test_check_reacquires_edge_spur_stronger_in_rf():
+    """Symmetric case: tone at 0 Hz, spur at +38 kHz 12 dB stronger in RF (only ~5 dB in the raw
+    spectrum): the corrected check sees it and re-acquires."""
+    states = _tone_and_spur(0.0, 38_000.0, 12.0)
+    assert all(abs(f) < 50.0 for _, f in states[:10])
+    assert all(abs(f - 38_000.0) < 50.0 for _, f in states[13:])
