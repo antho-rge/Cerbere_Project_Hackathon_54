@@ -68,5 +68,13 @@ SCENARIOS: dict[str, Scenario] = {
         Scenario(name="hover", waypoints=((0, 15), (60, 15)), t_on_s=0.0, t_off_s=60.0),
         Scenario(name="far", waypoints=((0, 300), (60, 300)), t_on_s=0.0, t_off_s=60.0),
         Scenario(name="none", waypoints=((0, 200), (60, 200)), t_on_s=0.0, t_off_s=60.0, emitting=False),
+        # Same kinematics as the radar chain's `radar fake --scenario flyby` (radar src/radar/fake_udp.py:
+        # 45 m -> 6 m at 5 m/s, 3 s still at 6 m, 6 m -> 45 m; 18.6 s, looped there with t % 18.6).
+        Scenario(
+            name="radar_flyby",
+            waypoints=((0.0, 45.0), (7.8, 6.0), (10.8, 6.0), (18.6, 45.0)),
+            t_on_s=0.0,
+            t_off_s=18.6,
+        ),
     )
 }

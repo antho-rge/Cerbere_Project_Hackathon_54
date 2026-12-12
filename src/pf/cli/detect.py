@@ -107,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--fake-rsa", action="store_true", help="RSA simulé (FakeRsaDevice), sans matériel")
     p.add_argument("--max-seconds", type=float, default=None, help="durée maximale en temps des trames (s)")
     p.add_argument("--seed", type=int, default=0, help="graine aléatoire (--source sim)")
+    p.add_argument("--loop", action="store_true", help="rejouer le scénario en boucle (--source sim)")
     p.add_argument("--no-realtime", action="store_true", help="aussi vite que possible (sim, replay)")
     p.add_argument(
         "--t0",
@@ -520,7 +521,9 @@ def _sim_frames(
     from pf.spectrum.sim import SimSource
 
     t0 = clock() if args.t0 is None else args.t0
-    src = SimSource(SCENARIOS[args.scenario], seed=args.seed, realtime=False, t0=t0)
+    src = SimSource(
+        SCENARIOS[args.scenario], seed=args.seed, realtime=False, t0=t0, loop=getattr(args, "loop", False)
+    )
     try:
         for frame in src.frames():
             if args.no_realtime:
