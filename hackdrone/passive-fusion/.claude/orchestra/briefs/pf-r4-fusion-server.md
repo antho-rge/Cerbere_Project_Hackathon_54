@@ -1,0 +1,19 @@
+Tu es le worker `pf-r4-fusion-server`, lancé par un orchestrateur Claude, pour un morceau d'une tâche plus large répartie entre plusieurs workers.
+Tu tournes dans ton propre worktree git sur la branche `worktree-pf-r4-fusion-server`, partie de `main` (toute la spec et les bonus B1, B2, B4, B5 y sont fusionnés). D'autres workers modifient d'autres fichiers du dépôt en parallèle : reste dans ce worktree et dans tes fichiers.
+
+**Lis d'abord `/home/nathan/hackdrone/passive-fusion/.claude/orchestra/briefs/_common.md` (règles communes, obligatoires).**
+
+## Objectif d'ensemble
+Implémenter la chaîne PASSIVE + FUSION de `docs/SPEC.md` (détection RSA306B, fusion Kalman, tableau de bord web), entièrement testée sur mocks cette nuit. Le socle (contrat, modèle, scénarios, types) est déjà sur `main` : lis `src/pf/` avant de commencer et réutilise-le.
+
+
+## Contexte : correctifs de la revue adversariale
+Une revue adversariale (agent agy) a produit `/home/nathan/hackdrone/passive-fusion/.claude/orchestra/review-mvp.md` (22 constats numérotés). L'orchestrateur a vérifié les principaux. **Lis les constats qui te sont attribués ci-dessous.** Pour chacun : écris d'abord un test qui reproduit le défaut (il doit échouer), corrige, vérifie que le test passe. Si un constat s'avère faux ou si le correctif proposé est mauvais, ne le fais pas : explique pourquoi en une ligne en fin de `NOTES.md` et dans ton résumé. Ne casse aucun test existant (en particulier `tests/test_e2e_engine.py`, `tests/test_detector.py`) ; ne relâche aucune tolérance existante. Commite après chaque constat corrigé.
+
+## Ton lot R4 — fusion, serveur, API de calibration
+Fichiers exclusifs : `src/pf/fusion/*.py`, `src/pf/model.py`, `src/pf/ui/server.py`, `src/pf/ui/calibration_api.py`, `src/pf/calibration.py`, `tests/test_kalman.py`, `tests/test_p0.py`, `tests/test_tracker.py`, `tests/test_model.py`, `tests/test_server.py`, `tests/test_calibration_api.py`, `tests/test_calibration.py`, `tests/test_e2e_engine.py`, et `tests/test_cli_fusion.py` (seulement l'assertion de verdict ligne ~158, #16.6).
+Constats : **#8** (une détection radar isolée non confirmée ne doit ni créer de piste ni prolonger la présence : pas de `_mark_seen` ni de naissance de piste radar tant que `radar_confirm` n'est pas atteint ; une piste existante peut toujours être mise à jour), **#9** (gardes `isfinite` dans `RangeKalman`, `P0Recalibrator`, `LogDistanceModel` ; exposant borné avant `10**` ; `power_at(r<=0)` → borne à 0,1 m ou erreur claire, au choix cohérent avec `sim_msgs`), **#10** (recalage P0 seulement si `0 <= t_meas − t_radar < p0_max_radar_age_s` ; pour le biais de datation des seaux : dater le seau au milieu de ses échantillons **si** les tests e2e restent verts, sinon le documenter dans `NOTES.md`), **#3** (arrêt WebSocket avec file pleine : vider puis déposer la sentinelle ; test), **#5** (`RECENT_RSA_S` ≥ `seconds + lookback_s` maximum, ou tampon de collecte dédié), **#15.1** (journal ouvert après le bind UDP, ou fermé en cas d'échec), **#15.3** (verrou de calibration non tenu pendant la collecte ; une seconde collecte simultanée → 409 clair), **#16.6** (resserrer l'assertion de `tests/test_cli_fusion.py` en `confirmed` : `range_m < 35`, `range_sigma_m < 5`), **#17** (`calibration.py` : `allow_nan=False`, points non finis refusés), **#18** (étiquette « calibré » selon la présence de points / l'étiquette d'ajustement), **#19** (`POST /api/track/reset` rafraîchit l'état servi).
+Contrainte forte : `tests/test_e2e_engine.py` doit rester vert sur les 5 graines, sans relâcher ses seuils ; donne dans ton résumé les métriques a–f de `demo` (pire graine) avant/après.
+
+## Terminé quand
+- Chaque constat attribué est corrigé avec un test, ou rejeté avec justification. `uv run pytest` et `uv run ruff check src tests` verts. Tout est commité.

@@ -1,0 +1,19 @@
+Tu es le worker `pf-g2-detect`, lancé par un orchestrateur Claude, pour un morceau d'une tâche plus large répartie entre plusieurs workers.
+Tu tournes dans ton propre worktree git sur la branche `worktree-pf-g2-detect`, partie de `main` (toute la spec, les bonus, les correctifs de la première revue, F1, I1, T1 y sont fusionnés). D'autres workers modifient d'autres fichiers du dépôt en parallèle : reste dans ce worktree et dans tes fichiers.
+
+**Lis d'abord `/home/nathan/hackdrone/passive-fusion/.claude/orchestra/briefs/_common.md` (règles communes, obligatoires).**
+
+## Objectif d'ensemble
+Implémenter la chaîne PASSIVE + FUSION de `docs/SPEC.md` (détection RSA306B, fusion Kalman, tableau de bord web), entièrement testée sur mocks cette nuit. Le socle (contrat, modèle, scénarios, types) est déjà sur `main` : lis `src/pf/` avant de commencer et réutilise-le.
+
+
+## Contexte : correctifs de la revue adversariale FINALE
+`/home/nathan/hackdrone/passive-fusion/.claude/orchestra/review-final.md` (15 constats numérotés, par l'agent agy). L'orchestrateur a vérifié dans le code les constats 1 à 5. **Lis les constats qui te sont attribués.** Pour chacun : test qui reproduit d'abord (doit échouer), correctif, test vert. Si un constat est faux ou si le correctif proposé est mauvais, ne le fais pas : explique pourquoi en une ligne en fin de `NOTES.md` et dans ton résumé. Ne casse aucun test existant ; ne relâche aucune tolérance ; la suite complète doit rester < 60 s (tes nouveaux tests < 3 s au total). Commite après chaque constat. Demain matin le vrai matériel est branché : privilégie la robustesse et les messages clairs.
+
+## Ton lot G2 — détecteur, pf-detect, backend RSA
+Fichiers exclusifs : `src/pf/detect/detector.py`, `src/pf/cli/detect.py`, `src/pf/spectrum/rsa.py`, nouveau `tests/test_detect_robustness.py` (mets-y tous tes nouveaux tests ; **ne touche pas** `tests/test_cli_detect.py`, un autre worker le modifie ; tu peux ajuster `tests/test_detector.py`, `tests/test_band_lock.py`, `tests/test_multi_emitter.py`, `tests/test_rsa_source.py` si un test existant doit suivre un changement de comportement voulu).
+Constats : **#2** (interpolation sur une autre grille : `left/right = NaN`, et NaN pour les cases de la référence qui tombent dans un trou de la trame ; reproduire « référence 2 bandes + `--bands 5725:5885` » → aucun faux drone), **#4 point 2** (`rsa_api` absent ou `.so` manquants ou exception quelconque de `rsa_api.RSA(...)` → erreur **fatale non retentée** avec message clair, au lieu de 5 tentatives × 2 s), **#5** (cadence trop lente : si ≥ 3 trames reçues mais aucune évaluation depuis > max(2 s, 2 × window_s), message explicite sur stderr avec la cadence mesurée et le conseil `--window 2` / `--bands` ; `baseline_progress` ne doit pas afficher 100 % tant qu'aucune évaluation d'apprentissage n'a eu lieu ; envisager d'élargir automatiquement la fenêtre à ≥ 3 trames si c'est simple et sûr — sinon seulement le message), **#6** (B3 : hors bande verrouillée, exploiter les balayages complets 1-sur-5 même à 2–5 balayages/s, par ex. fenêtre plus longue ou `min_samples` réduit pour les cases hors focus ; sans fausse alerte ajoutée), **#7** (`_set_lock` / `_measure` respectent `ignore_hz` ; élargissement du cœur borné et seulement si le groupe recouvre le cœur), **#10** (`decimate_max` ignore les NaN ; ne pas sauvegarder une référence avec NaN), **#13** (un drone unique qui s'éteint ne doit pas apparaître dans « Autres émetteurs »), **#14 point 1** (recul d'horloge : réancrer `_next_eval` / `next_msg_t`).
+Contrainte forte : 0 fausse alerte sur les tests existants (3 graines) et sur 20 graines en local (non commité) ; détection et précision inchangées sur les tests existants ; donne les résultats.
+
+## Terminé quand
+- Chaque constat attribué corrigé avec test ou rejeté avec justification ; `uv run pytest` et `uv run ruff check src tests` verts. Tout est commité.

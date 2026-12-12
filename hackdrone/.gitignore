@@ -1,0 +1,29 @@
+# envs / caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+
+# large data / run artifacts
+/data/
+runs/
+*.npz
+*.tmp
+*.iq
+*.cu8
+*.cs8
+radar/bundle/
+
+# model weights (downloadable)
+/models/*.pt
+
+# proprietary vendor binaries
+/vendor/**/*.so
+/vendor/**/*.tar.gz
+
+# claude worktrees
+.claude/worktrees/
+.claude/orchestra/workers.tsv
