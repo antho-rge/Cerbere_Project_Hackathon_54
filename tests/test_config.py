@@ -125,6 +125,42 @@ def test_priority(tmp_path, monkeypatch):
     assert config_from_args(_parse(["--config", "c.json", "--profile", "cw"])).profile == "cw"
 
 
+def test_priority_full_config_file_and_cli_profile(tmp_path, monkeypatch):
+    """#13/#25.6: a full config.json (to_dict) of another profile must not leak its frequencies."""
+    monkeypatch.chdir(tmp_path)
+    full = RadarConfig.from_profile("legal", baseline_m=2.5).to_dict()
+    (tmp_path / "full.json").write_text(json.dumps(full))
+    cw = RadarConfig.from_profile("cw")
+    cfg = config_from_args(_parse(["--config", "full.json", "--profile", "cw"]))
+    assert cfg.profile == "cw"
+    assert cfg.tones_hz == cw.tones_hz
+    assert cfg.tx_center_hz == cw.tx_center_hz and cfg.rx_center_hz == cw.rx_center_hz
+    assert cfg.baseline_m == 2.5  # non-frequency keys of the file still apply
+    cfg.validate()
+    # same profile in the file: its (custom) frequencies are kept
+    full_legal = dict(full, tones_hz=[869.74e6, 869.97e6])
+    (tmp_path / "legal.json").write_text(json.dumps(full_legal))
+    assert config_from_args(_parse(["--config", "legal.json", "--profile", "legal"])).tones_hz == (869.74e6, 869.97e6)
+    # explicit CLI frequencies always win
+    cfg = config_from_args(_parse(["--config", "full.json", "--profile", "cw", "--tones", "869.86e6"]))
+    assert cfg.tones_hz == (869.86e6,)
+    # no CLI profile: everything comes from the file
+    assert config_from_args(_parse(["--config", "full.json"])) == RadarConfig.from_profile("legal", baseline_m=2.5)
+
+
+def test_duplicate_tones_rejected():
+    with pytest.raises(ValueError, match="dupliqu"):
+        RadarConfig.from_profile("wide", tones_hz=(868.95e6, 868.95e6)).validate()
+
+
+def test_rx_offsets_must_be_multiple_of_slow_rate():
+    """#13: the channelizer needs an integer number of periods over rx_sample_rate // slow_rate."""
+    cfg = RadarConfig.from_profile("wide", slow_rate=2000, tones_hz=(868.951e6, 869.951e6))
+    with pytest.raises(ValueError, match="2000 Hz"):
+        cfg.validate()
+    RadarConfig.from_profile("wide", slow_rate=2000).validate()
+
+
 def test_bad_config_key(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "c.json").write_text(json.dumps({"bogus": 1}))

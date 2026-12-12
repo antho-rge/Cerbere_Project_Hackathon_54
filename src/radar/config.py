@@ -34,9 +34,16 @@ PROFILES: dict[str, dict[str, Any]] = {
 }
 
 
-def _is_khz_multiple(offset_hz: float) -> bool:
-    k = offset_hz / 1000.0
+FREQ_KEYS = ("tones_hz", "tx_center_hz", "rx_center_hz")
+
+
+def _is_multiple(offset_hz: float, step_hz: float) -> bool:
+    k = offset_hz / step_hz
     return abs(k - round(k)) < 1e-6
+
+
+def _is_khz_multiple(offset_hz: float) -> bool:
+    return _is_multiple(offset_hz, 1000.0)
 
 
 @dataclass(frozen=True)
@@ -152,14 +159,19 @@ class RadarConfig:
         errors: list[str] = []
         if not self.tones_hz:
             errors.append("au moins un ton est requis")
+        if len(set(self.tones_hz)) != len(self.tones_hz):
+            errors.append("tons dupliqués : chaque ton doit être distinct")
+        # the channelizer needs an integer number of periods over rx_sample_rate // slow_rate
+        # samples, i.e. rx offsets multiple of slow_rate (1 kHz by default)
+        rx_step = float(self.slow_rate) if self.slow_rate > 0 else 1000.0
         for t, o in zip(self.tones_hz, self.tx_offsets_hz):
             if not _is_khz_multiple(o):
                 errors.append(f"ton {t / 1e6:.6f} MHz : décalage émission {o:.1f} Hz non multiple de 1 kHz")
             if abs(o) > 875e3 + 1e-3:
                 errors.append(f"ton {t / 1e6:.6f} MHz : |décalage émission| {abs(o) / 1e3:.1f} kHz > 875 kHz")
         for t, o in zip(self.tones_hz, self.rx_offsets_hz):
-            if not _is_khz_multiple(o):
-                errors.append(f"ton {t / 1e6:.6f} MHz : décalage réception {o:.1f} Hz non multiple de 1 kHz")
+            if not _is_multiple(o, rx_step):
+                errors.append(f"ton {t / 1e6:.6f} MHz : décalage réception {o:.1f} Hz non multiple de {rx_step:g} Hz")
             if abs(o) < 50e3 - 1e-3 or abs(o) > 1e6 + 1e-3:
                 errors.append(
                     f"ton {t / 1e6:.6f} MHz : |décalage réception| {abs(o) / 1e3:.1f} kHz hors de [50 kHz ; 1 MHz]"
@@ -240,13 +252,20 @@ def _load_json(path: str) -> dict[str, Any]:
 
 
 def config_from_args(args: argparse.Namespace) -> RadarConfig:
-    """Build a config: profile < --config JSON < ./radar_calib.json < CLI options."""
+    """Build a config: profile < --config JSON < ./radar_calib.json < CLI options.
+
+    An explicit --profile that differs from the "profile" key of the --config file wins
+    over the file's frequencies (tones_hz, tx_center_hz, rx_center_hz): they belong to the
+    other profile. Explicit frequency options (--tones, --tx-center, --rx-center) always win.
+    """
     profile = getattr(args, "profile", None)
     config_path = getattr(args, "config", None)
     file_cfg: dict[str, Any] = _load_json(config_path) if config_path else {}
 
     if profile is None:
         profile = file_cfg.get("profile", "wide")
+    elif file_cfg.get("profile", profile) != profile:
+        file_cfg = {k: v for k, v in file_cfg.items() if k not in FREQ_KEYS}
     cfg = RadarConfig.from_profile(profile)
     if file_cfg:
         merged = cfg.to_dict()
