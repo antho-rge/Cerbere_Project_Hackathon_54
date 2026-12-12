@@ -445,3 +445,36 @@ def test_live_scripts_reference_per_source_and_second_timestamps():
     tmux = (SCRIPTS_DIR / "demo_tmux.sh").read_text()
     assert 'REF_FILE="runs/reference-${PF_SOURCE:-rsa}.npz"' in tmux
     assert "spectra-$(date +%Y%m%d-%H%M%S).npz" in tmux and "%H%M)" not in tmux
+
+
+# --------------------------------------------------------------------------- final review #11: demo_full.sh
+
+
+def test_demo_full_reference_learning_sends_nothing(tmp_path):
+    """The reference is learned in process: no datagram on the demo ports (a pf-fusion may already listen)."""
+    socks = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2)]
+    try:
+        for s in socks:
+            s.bind(("127.0.0.1", 0))
+            s.setblocking(False)
+        ref = tmp_path / "reference.npz"
+        snippet = _extract("demo_full.sh", "learn_reference") + f"""
+BIN="{Path(sys.executable).parent}" BASELINE=10 REF="{ref}" CAL="{tmp_path / "calibration.json"}"
+PORT={socks[0].getsockname()[1]} TELEMETRY_PORT={socks[1].getsockname()[1]}
+learn_reference
+"""
+        r = subprocess.run(["bash", "-c", snippet], check=False, capture_output=True, text=True, timeout=30,
+                           env=_env())  # fmt: skip
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert ref.is_file() and ref.stat().st_size > 0
+        for s in socks:
+            with pytest.raises(BlockingIOError):
+                s.recv(65535)
+    finally:
+        for s in socks:
+            s.close()
+
+
+def test_demo_full_radar_fake_env_drops_uv_project_environment():
+    text = (SCRIPTS_DIR / "demo_full.sh").read_text()
+    assert "env -u VIRTUAL_ENV -u PYTHONPATH -u UV_PROJECT_ENVIRONMENT uv run --no-sync radar fake" in text

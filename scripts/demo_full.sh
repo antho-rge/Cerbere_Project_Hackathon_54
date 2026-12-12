@@ -108,10 +108,25 @@ cleanup() {
 trap 'cleanup 0' INT TERM
 trap 'cleanup $?' EXIT
 
-# 1. Detector reference without any drone (scenario "none"), before anything listens on the contract port.
-if ! "$BIN/pf-detect" --source sim --scenario none --no-realtime --baseline "$BASELINE" \
-        --max-seconds "$((BASELINE + 1))" --save-ref "$REF" --host 127.0.0.1 \
-        --port "$PORT" --telemetry-port "$TELEMETRY_PORT" >/dev/null 2>&1 || [[ ! -s "$REF" ]]; then
+# Detector reference without any drone (scenario "none"), learned offline IN PROCESS: messages go to
+# in-memory sinks, so nothing is ever sent on the demo ports (an already running pf-fusion stays untouched).
+learn_reference() {
+    "$BIN/python" - "$BASELINE" "$REF" "$CAL" <<'PY'
+import sys
+
+from pf.cli.detect import build_parser, run
+
+baseline, ref, cal = sys.argv[1:4]
+args = build_parser().parse_args(
+    ["--source", "sim", "--scenario", "none", "--no-realtime", "--baseline", baseline,
+     "--max-seconds", str(float(baseline) + 1), "--save-ref", ref, "--cal", cal]
+)
+sys.exit(run(args, [], [], log=lambda _: None))
+PY
+}
+
+# 1. Reference first.
+if ! learn_reference >/dev/null 2>&1 || [[ ! -s "$REF" ]]; then
     echo "Échec de l'apprentissage de la référence (scénario none)" >&2
     exit 1
 fi
