@@ -78,7 +78,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--replay-file", type=Path, default=None, help="enregistrement .npz (--source replay)")
     p.add_argument("--record", type=Path, default=None, help="enregistrer les spectres dans ce .npz")
     p.add_argument("--ref", type=Path, default=None, help="charger la référence (saute l'apprentissage)")
-    p.add_argument("--save-ref", type=Path, default=None, help="écrire la référence à la fin de l'apprentissage")
+    p.add_argument(
+        "--save-ref", type=Path, default=None, help="écrire la référence à la fin de l'apprentissage"
+    )
     p.add_argument("--baseline", type=float, default=20.0, help="durée d'apprentissage de la référence (s)")
     p.add_argument("--cal", type=Path, default=Path("runs/calibration.json"), help="fichier de calibration")
     p.add_argument("--host", default="127.0.0.1", help="hôte destinataire")
@@ -380,7 +382,10 @@ class Pipeline:
         f_out, r_out = decimate_max(freqs, rows, bin_hz)
         band = None
         if measured is not None and measured.f_center_hz is not None and measured.bw_hz is not None:
-            band = [round(measured.f_center_hz - measured.bw_hz / 2), round(measured.f_center_hz + measured.bw_hz / 2)]
+            band = [
+                round(measured.f_center_hz - measured.bw_hz / 2),
+                round(measured.f_center_hz + measured.bw_hz / 2),
+            ]
         return {
             "src": "rsa_spectrum",
             "t": round(t, 3),
@@ -517,7 +522,7 @@ def run(
         pipe = Pipeline(args, emit_msg, emit_tel, log, clock)
         if args.source == "rsa":
             return _run_rsa(args, pipe, sleep, device_factory, log)
-        return _run_simple(args, pipe, clock, sleep, log)
+        return _run_simple(args, pipe, clock, sleep)
     except SourceError as exc:
         log(f"ÉCHEC : {exc}")
         return 2
@@ -548,7 +553,6 @@ def _run_simple(
     pipe: Pipeline,
     clock: Callable[[], float],
     sleep: Callable[[float], None],
-    log: Callable[[str], None],
 ) -> int:
     bands: Bands = tuple(args.bands)
     if args.source == "sim":
