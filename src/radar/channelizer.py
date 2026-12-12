@@ -14,14 +14,21 @@ rather than a single one: the other tone, 1 MHz away, folds right onto the
 wanted tone, and with a single boxcar it would only be ~33 dB down at a 17 kHz
 frequency offset; since the received spacing differs from Δf by ~20 Hz (clock
 ppm), that would put a false ~20 Hz line in the envelope. With 3 stages it is
-~98 dB down. The passband droop at δ̂ is compensated.
+~98 dB down. The passband droop is compensated at the NCO frequency of each slow
+sample (it varies continuously with the frequency ramp, see below).
 Acquisition: Hann-windowed FFT (zero-padded to 32 768) of one internal block,
 strongest peak within ±40 kHz, parabolic interpolation -> δ̂_k.
-Stage 2: phase-continuous NCO at δ̂_k and mean over 100 -> 1 kHz.
+Stage 2: phase-continuous NCO and mean over 100 -> 1 kHz. Inside an internal block
+the NCO frequency is a linear ramp δ̂_k + ρ̂_k·t (ρ̂_k = estimated drift rate, Hz/s).
 Tracking: once per internal block (100 slow samples = 0.1 s, counted globally
-from the first sample), f_res = angle(Σ z[n+1]·conj z[n])·fs_slow/2π and
-δ̂_k += 0.5·f_res. Loss of lock (level drop > 20 dB vs. the acquisition block,
-or |f_res| > 300 Hz) marks the block unlocked and re-acquires on the next one.
+from the first sample), f_res = angle(Σ z[n+1]·conj z[n])·fs_slow/2π (mean residual,
+i.e. at mid-block) feeds a second-order (alpha-beta, critically damped) loop:
+mid-block frequency += 0.75·f_res, ρ̂ += 0.25·f_res/T (double pole at 0.5). A first-order loop with a
+stepped NCO leaves, under a drift D (50-200 Hz/s when the oscillators warm up), a
+10 Hz sawtooth error of ~D·T/0.5 that shows up as 10/20/30 Hz lines in |z_k|
+(stage-2 sinc and droop compensation); this loop drives the error to zero.
+Loss of lock (level drop > 20 dB vs. the acquisition block, or |f_res| > 300 Hz)
+marks the block unlocked and re-acquires on the next one.
 
 All per-block decisions are taken on complete internal blocks, so the output
 does not depend on how the input stream is cut into calls (apart from the
@@ -40,7 +47,9 @@ from .config import RadarConfig
 ACQ_NFFT = 32_768
 ACQ_SEARCH_HZ = 40e3
 ACQ_MIN_PEAK_DB = 20.0  # acquisition peak must stand this far above the median spectrum
-TRACK_GAIN = 0.5
+TRACK_GAIN = 0.75  # alpha: frequency correction per block (fraction of f_res)
+TRACK_RATE_GAIN = (1.0 - math.sqrt(1.0 - TRACK_GAIN)) ** 2  # beta, critically damped alpha-beta
+MAX_RATE_HZ_S = 2000.0  # bound on the drift-rate estimate
 LOSS_LEVEL_DB = 20.0
 LOSS_FRES_HZ = 300.0
 MAX_LEVEL_REJECTS = 10  # after this many acquisitions refused only for low level, accept the new level
@@ -59,13 +68,13 @@ class ChannelizerOutput:
     clip_fraction: float
 
 
-def _boxcar_gain(f_hz: float, decim: int, fs: float) -> float:
-    """Amplitude response of a length-`decim` moving average at frequency f."""
-    a = math.pi * f_hz / fs
-    s = math.sin(a)
-    if abs(s) < 1e-12:
-        return 1.0
-    return math.sin(decim * a) / (decim * s)
+def _boxcar_gain(f_hz, decim: int, fs: float):
+    """Amplitude response of a length-`decim` moving average at frequency f (scalar or array)."""
+    a = np.pi * np.asarray(f_hz, dtype=np.float64) / fs
+    s = np.sin(a)
+    small = np.abs(s) < 1e-12
+    g = np.where(small, 1.0, np.sin(decim * a) / (decim * np.where(small, 1.0, s)))
+    return float(g) if g.ndim == 0 else g
 
 
 class _ToneTracker:
@@ -91,21 +100,38 @@ class _ToneTracker:
         self.pos = 0  # stage-1 index inside the current internal block
         self.acquiring = True  # mode of the current internal block
         self.has_delta = False  # an acquisition has been made at least once
-        self.delta = 0.0  # δ̂ (Hz)
+        self.delta = 0.0  # δ̂: NCO frequency at the start of the current block (Hz)
+        self.rate = 0.0  # ρ̂: NCO frequency slope inside a block (Hz/s)
         self.phase0 = 0.0  # NCO phase at the start of the current block (rad)
         self.ref_level: float | None = None
         self.level_rejects = 0
 
     # ---- signal processing ---------------------------------------------------
 
-    def _stage2(self, y: np.ndarray, start: int, delta: float) -> np.ndarray:
-        """Mix y (stage-1 samples at in-block positions start..) by the NCO and decimate."""
-        n = start + np.arange(y.size, dtype=np.float64)
-        ph = self.phase0 + (2.0 * math.pi * delta / self.fs1) * n
+    def _stage2(self, y: np.ndarray, start: int, delta: float, rate: float) -> np.ndarray:
+        """Mix y (stage-1 samples at in-block positions start..) by the NCO and decimate.
+
+        NCO frequency delta + rate*t, t = time since the block start."""
+        t = (start + np.arange(y.size, dtype=np.float64)) / self.fs1
+        ph = self.phase0 + 2.0 * math.pi * (delta + 0.5 * rate * t) * t
         lo = np.exp(-1j * ph)
-        g = 1.0 / _boxcar_gain(delta, self.d1, self.fs_in) ** CIC_ORDER  # undo stage-1 droop at δ̂
-        z = (y * lo).reshape(-1, self.d2).mean(axis=1) * g
-        return z.astype(np.complex64)
+        z = (y * lo).reshape(-1, self.d2).mean(axis=1)
+        # undo the stage-1 droop at the NCO frequency of each slow sample
+        tc = (start + (np.arange(z.size) + 0.5) * self.d2 - 0.5) / self.fs1
+        g = _boxcar_gain(delta + rate * tc, self.d1, self.fs_in) ** -CIC_ORDER
+        return (z * g).astype(np.complex64)
+
+    def _advance_phase(self, delta: float, rate: float) -> None:
+        T = self.block1 / self.fs1
+        cycles = math.fmod(delta * T + 0.5 * rate * T * T, 1.0)
+        self.phase0 = (self.phase0 + 2.0 * math.pi * cycles) % (2.0 * math.pi)
+
+    def _track(self, f_res: float) -> None:
+        """Alpha-beta update from the mean residual of the block just processed."""
+        T = self.block1 / self.fs1
+        mid = self.delta + 0.5 * self.rate * T + TRACK_GAIN * f_res
+        self.rate = min(MAX_RATE_HZ_S, max(-MAX_RATE_HZ_S, self.rate + TRACK_RATE_GAIN * f_res / T))
+        self.delta = mid + 0.5 * self.rate * T  # NCO frequency at the next block start
 
     def _acquire(self, buf: np.ndarray) -> tuple[float, bool]:
         X = np.fft.fftshift(np.fft.fft(buf * self._acq_win, ACQ_NFFT))
@@ -150,12 +176,12 @@ class _ToneTracker:
             if self.acquiring:
                 self.acq_buf[self.pos : self.pos + take] = seg
                 if self.has_delta:  # re-acquisition: keep the old estimate meanwhile
-                    z_out[o : o + ns] = self._stage2(seg, self.pos, self.delta)
+                    z_out[o : o + ns] = self._stage2(seg, self.pos, self.delta, self.rate)
                 else:
                     z_out[o : o + ns] = 0
                 l_out[o : o + ns] = False
             else:
-                zs = self._stage2(seg, self.pos, self.delta)
+                zs = self._stage2(seg, self.pos, self.delta, self.rate)
                 self.blk_z[s0 : s0 + ns] = zs
                 z_out[o : o + ns] = zs
                 l_out[o : o + ns] = True
@@ -169,12 +195,15 @@ class _ToneTracker:
     def _end_block(self, z_out: np.ndarray, l_out: np.ndarray, o_end: int) -> None:
         o_start = max(0, o_end - self.block_slow)
         first = self.block_slow - (o_end - o_start)  # in-block index of first sample of this call
-        delta_used = self.delta
+        T = self.block1 / self.fs1
+        delta_used, rate_used = self.delta, self.rate
         if self.acquiring:
             delta_new, peak_ok = self._acquire(self.acq_buf)
-            self.delta = delta_used = delta_new
+            # fresh acquisition: constant NCO over the acquisition block, drift rate unknown
+            delta_used, rate_used = delta_new, 0.0
+            self.delta, self.rate = delta_new, 0.0
             self.has_delta = True
-            zs = self._stage2(self.acq_buf, 0, delta_used)
+            zs = self._stage2(self.acq_buf, 0, delta_used, rate_used)
             f_res, level = self._block_stats(zs)
             level_ok = (
                 self.ref_level is None
@@ -200,9 +229,10 @@ class _ToneTracker:
             if lost:
                 l_out[o_start:o_end] = False
                 self.acquiring = True
+                self.delta += self.rate * T  # keep the NCO continuous while re-acquiring
             else:
-                self.delta += TRACK_GAIN * f_res
-        self.phase0 = (self.phase0 + 2.0 * math.pi * delta_used * self.block1 / self.fs1) % (2.0 * math.pi)
+                self._track(f_res)
+        self._advance_phase(delta_used, rate_used)
 
 
 class Channelizer:
