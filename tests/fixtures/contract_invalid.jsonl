@@ -1,0 +1,6 @@
+ceci n'est pas du JSON
+{"src":"lidar","t":1765500000.0,"detected":true}
+{"src":"radar","t":1765500000.0}
+{"src":"radar","t":1765500000.0,"detected":true,"range_m":"12"}
+{"src":"rsa","t":1765500000.0,"detected":"yes"}
+[1,2,3]

@@ -1,0 +1,9 @@
+{"src":"rsa","t":1765500000.12,"detected":true,"f_center_hz":2.44e9,"bw_hz":1.0e7,"p_dbm":-62.5,"range_m":85.0,"range_sigma_m":40.0}
+{"src":"rsa","t":1765500000.62,"detected":false,"f_center_hz":null,"bw_hz":null,"p_dbm":null,"range_m":null,"range_sigma_m":null}
+{"src":"rsa","t":1765500001.12,"detected":true,"f_center_hz":5.8e9,"bw_hz":2.0e7,"p_dbm":-71.0,"range_m":null,"range_sigma_m":null}
+{"src":"radar","t":1765500000.15,"detected":true,"range_m":18.2,"range_sigma_m":2.5,"doppler_hz":12.4,"v_radial_mps":-2.1,"snr_db":14.0}
+{"src":"radar","t":1765500000.35,"detected":false,"range_m":null,"range_sigma_m":null,"doppler_hz":null,"v_radial_mps":null,"snr_db":null}
+{"src":"radar","t":1765500000.45,"detected":false,"range_m":null,"range_sigma_m":null,"doppler_hz":0.0,"v_radial_mps":0.0,"snr_db":4.2}
+{"src":"radar","t":1765500000.55,"detected":true,"range_m":null,"range_sigma_m":null,"doppler_hz":-8.0,"v_radial_mps":1.38,"snr_db":9.5}
+{"src":"radar","t":1765500000.75,"detected":true,"range_m":17.9}
+{"src":"radar","detected":true,"range_m":17.5,"range_sigma_m":2.0,"extra_field":"ignored"}
