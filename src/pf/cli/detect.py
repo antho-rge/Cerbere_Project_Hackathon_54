@@ -96,6 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-bw", type=float, default=3e6, help="largeur minimale d'une détection (Hz)")
     p.add_argument("--window", type=float, default=1.0, help="fenêtre glissante (s)")
     p.add_argument("--ignore", type=parse_bands, default=(), help="bandes ignorées en MHz (a:b,c:d)")
+    p.add_argument(
+        "--no-band-lock",
+        action="store_true",
+        help="pas de verrouillage de bande (mesure sur bande figée, balayage RSA restreint à la cible)",
+    )
     p.add_argument("--ref-level", type=float, default=-30.0, help="niveau de référence du RSA (dBm)")
     p.add_argument("--rsa-lib-dir", type=Path, default=None, help="dossier de libRSA_API.so")
     p.add_argument("--fake-rsa", action="store_true", help="RSA simulé (FakeRsaDevice), sans matériel")
@@ -267,6 +272,7 @@ class Pipeline:
             margin_db=args.margin,
             min_bw_hz=args.min_bw,
             ignore_hz=tuple(args.ignore),
+            band_lock=not args.no_band_lock,
         )
         reference = None
         if args.ref is not None:
@@ -288,6 +294,7 @@ class Pipeline:
         self.recorder: Any = None
         self.n_frames = 0
         self.n_msgs = 0
+        self._display: np.ndarray | None = None  # last known value per bin (spectrum display)
 
     # -------------------------------------------------------------- source info
 
@@ -397,7 +404,7 @@ class Pipeline:
         else:
             freqs, power = frame.freqs_hz, frame.power_dbm
         freqs = np.asarray(freqs, dtype=np.float64)
-        rows = [np.asarray(power, dtype=np.float64)]
+        rows = [self._fill_display(np.asarray(power, dtype=np.float64))]
         ref = self.detector.reference if self.detector.state == "armed" else None
         has_ref = ref is not None
         if ref is not None:
@@ -429,6 +436,18 @@ class Pipeline:
             "kind": None if measured is None else measured.kind,
             "excess_db": None if measured is None else _finite_round(measured.excess_db, 1),
         }
+
+    def _fill_display(self, power: np.ndarray) -> np.ndarray:
+        """Missing bins (outside the RSA focus while band-locked) keep their last known value."""
+        prev = self._display
+        if prev is not None and prev.shape == power.shape:
+            power = np.where(np.isfinite(power), power, prev)
+        self._display = power
+        return power
+
+    def focus_band(self) -> tuple[float, float] | None:
+        """Band the receiver should focus on (detector band lock), None for a full sweep."""
+        return self.detector.locked_band_hz
 
     def _status_line(self, msg: RsaMsg) -> None:
         if self.detector.state == "baseline":
@@ -636,11 +655,13 @@ def _run_rsa(
             info = ", ".join(f"{k}={v}" for k, v in source.info.items())
             log(f"RSA connecté : {info}")
             pipe.set_source("rsa", {"ref_level_dbm": args.ref_level, "fake": bool(args.fake_rsa)})
+            focus: tuple[float, float] | None = None
             for frame in source.frames():
                 failures = 0
                 if pipe.expired(float(frame.t)):
                     return 0
                 pipe.push(frame)
+                focus = _apply_focus(source, pipe.focus_band(), focus, log)
             return 0
         except RsaError as exc:
             failures += 1
@@ -657,6 +678,27 @@ def _run_rsa(
             if source is not None:
                 with contextlib.suppress(Exception):
                     source.close()
+
+
+def _apply_focus(
+    source: Any,
+    band: tuple[float, float] | None,
+    current: tuple[float, float] | None,
+    log: Callable[[str], None],
+) -> tuple[float, float] | None:
+    """Pass the detector's locked band to the source if it changed (and the source can focus)."""
+    set_focus = getattr(source, "set_focus", None)
+    if band == current or set_focus is None:
+        return band
+    set_focus(band)
+    if band is None:
+        log("Verrou de bande relâché : balayage complet")
+    else:
+        segs = getattr(source, "focus_segments", None)
+        n_plan = len(getattr(source, "plan", ()))
+        where = f" ({len(segs)} segment(s) sur {n_plan}, balayage complet 1 fois sur 5)" if segs else ""
+        log(f"Verrou de bande : {_fr(band[0] / 1e6)}–{_fr(band[1] / 1e6)} MHz{where}")
+    return band
 
 
 def main(argv: list[str] | None = None) -> int:

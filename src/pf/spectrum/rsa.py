@@ -12,6 +12,10 @@ Optional device attributes read by `RsaSource` after `configure()` (not part of 
 §7.8 signatures, they default to the requested values when absent):
 `actual_rbw_hz` (frame `rbw_hz`), `actual_step_hz` (spacing of trace points) and
 `actual_trace_points` (number of points per trace).
+
+Band lock (bonus B3): `RsaSource.set_focus(band)` restricts `frames()` to the segments that
+overlap `band`, with one full sweep every `FULL_SWEEP_EVERY` sweeps. Bins of the segments
+not swept in a partial frame are NaN (missing samples for the detector, SPEC §7.5 unchanged).
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ import logging
 import math
 import os
 import time
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -39,6 +43,7 @@ log = logging.getLogger(__name__)
 # acqDataStatus bits (§7.8.1): 1 = ADC overrange, 2 = reference unlocked, 32 = data lost.
 STATUS_OVERRANGE, STATUS_REF_UNLOCKED, STATUS_DATA_LOST = 1, 2, 32
 LIN_FLOOR_MW = 1e-30  # floor for empty/invalid bins before log10 (-300 dBm)
+FULL_SWEEP_EVERY = 5  # with a focus: one full sweep every 5 sweeps (B3)
 
 
 class RsaError(RuntimeError):
@@ -356,14 +361,22 @@ class RsaSource:
         trace_points: int = 801,
         ref_level_dbm: float = -30.0,
         bin_hz: float = 200e3,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self.device = device
+        self.clock = clock  # frame timestamps (end of sweep); tests pass a virtual clock
         self.bands_hz = tuple((float(lo), float(hi)) for lo, hi in bands_hz)
         self.span_hz = float(span_hz)
         self.trace_points = int(trace_points)
         self.ref_level_dbm = float(ref_level_dbm)
         self.plan: tuple[float, ...] = segment_plan(self.bands_hz, self.span_hz)
         self._closed = True
+        self.focus_hz: tuple[float, float] | None = None
+        self._focus_segs: tuple[int, ...] | None = None  # None: full sweeps only
+        self._since_full = 0  # partial sweeps since the last full one
+        self.n_segments = 0  # segments acquired so far (successful acquisitions)
+        self.n_full = 0  # full sweeps emitted
+        self.n_partial = 0  # partial (focused) sweeps emitted
         self.info = device.connect()
         try:
             self._setup(rbw_hz, bin_hz)
@@ -406,23 +419,72 @@ class RsaSource:
         order = np.argsort(freqs[keep], kind="stable")
         self._keep = keep
         self._order = order
+        # Segment index of each output bin (for partial sweeps).
+        self._bin_seg = np.repeat(np.arange(len(self.plan)), self.n_bins)[keep][order]
         self.freqs_hz = freqs[keep][order].astype(np.float64)
         if self.freqs_hz.size == 0:
             raise RsaError("aucune case dans les bandes demandées")
 
-    def sweep(self) -> SpectrumFrame:
-        """Acquire every segment once and return one frame."""
-        parts: list[np.ndarray] = []
+    def set_focus(self, band_hz: tuple[float, float] | None) -> None:
+        """Sweep only the segments overlapping `band_hz` (one full sweep in five); None: all.
+
+        A band overlapping no segment, or every segment, means full sweeps. Setting the same
+        segments again keeps the cycle going; a new focus starts with partial sweeps.
+        """
+        segs: tuple[int, ...] | None = None
+        focus: tuple[float, float] | None = None
+        if band_hz is not None:
+            lo, hi = (float(band_hz[0]), float(band_hz[1]))
+            if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+                raise ValueError(f"bande de focalisation invalide : {band_hz!r}")
+            half = self.bin_hz / 2
+            hit = (self.freqs_hz + half > lo) & (self.freqs_hz - half < hi)
+            found = tuple(sorted({int(k) for k in self._bin_seg[hit]}))
+            if found and len(found) < len(self.plan):
+                segs, focus = found, (lo, hi)
+        if segs != self._focus_segs:
+            self._since_full = 0
+        self._focus_segs = segs
+        self.focus_hz = focus
+
+    @property
+    def focus_segments(self) -> tuple[int, ...] | None:
+        """Plan indices swept by a partial sweep (None: no focus, full sweeps only)."""
+        return self._focus_segs
+
+    def _next_segments(self) -> tuple[int, ...] | None:
+        """Segments of the next sweep (None = full sweep), advancing the 1-in-5 cycle."""
+        if self._focus_segs is None:
+            return None
+        if self._since_full >= FULL_SWEEP_EVERY - 1:
+            self._since_full = 0
+            return None
+        self._since_full += 1
+        return self._focus_segs
+
+    def sweep(self, segments: Collection[int] | None = None) -> SpectrumFrame:
+        """Acquire every segment once (or only `segments`, plan indices) and return one frame.
+
+        In a partial frame, the bins of the segments not acquired are NaN.
+        """
+        todo = sorted(set(segments)) if segments else range(len(self.plan))  # empty: full
+        parts: list[np.ndarray] = [np.full(self.n_bins, np.nan) for _ in self.plan]
         overrange = False
-        for center in self.plan:
-            trace, ovr = self._acquire_retry(center)
+        for k in todo:
+            trace, ovr = self._acquire_retry(self.plan[k])
+            self.n_segments += 1
             overrange |= ovr
-            parts.append(self._reduce(trace))
+            parts[k] = self._reduce(trace)
         lin = np.concatenate(parts)[self._keep][self._order]
         lin = np.where(np.isfinite(lin), np.maximum(lin, LIN_FLOOR_MW), LIN_FLOOR_MW)
         power = (10.0 * np.log10(lin)).astype(np.float32)
+        if len(todo) == len(self.plan):
+            self.n_full += 1
+        else:
+            power[~np.isin(self._bin_seg, list(todo))] = np.nan
+            self.n_partial += 1
         return SpectrumFrame(
-            t=time.time(),
+            t=float(self.clock()),
             freqs_hz=self.freqs_hz,
             power_dbm=power,
             bin_hz=self.bin_hz,
@@ -433,7 +495,7 @@ class RsaSource:
 
     def frames(self) -> Iterator[SpectrumFrame]:
         while not self._closed:
-            yield self.sweep()
+            yield self.sweep(self._next_segments())
 
     def close(self) -> None:
         if not self._closed:
