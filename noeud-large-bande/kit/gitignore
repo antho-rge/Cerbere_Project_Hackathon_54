@@ -1,0 +1,7 @@
+jeton.txt
+.venv/
+__pycache__/
+.pytest_cache/
+point-de-capture-*
+journaux/
+runs/

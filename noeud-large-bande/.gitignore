@@ -1,0 +1,7 @@
+poste.toml
+poste.tmp
+point-de-capture-*.json
+point-de-capture-*.tmp
+relais.env
+jeton.txt
+dist/

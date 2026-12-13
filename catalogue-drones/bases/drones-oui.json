@@ -1,0 +1,490 @@
+{
+ "source": "https://github.com/ringmast4r/OUI-Master-Database et https://github.com/kismetwireless/kismet/blob/master/conf/kismet_uav.conf",
+ "extraitLe": "2026-12-12",
+ "nombre": 69,
+ "entrees": [
+  {
+   "prefixe": "E0:B9:4D",
+   "constructeur": "360 Flight",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "8A:DC:96",
+   "constructeur": "3DRobotics",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "00:1A:F9",
+   "constructeur": "AeroVironment",
+   "registre": "MA-L",
+   "enregistreLe": "2007-01-06",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "8C:1F:64:B0:7",
+   "constructeur": "AeroVironment",
+   "registre": "MA-S",
+   "enregistreLe": "2026-07-28",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:48:2",
+   "constructeur": "Aeryon Labs Inc",
+   "registre": "MA-S",
+   "enregistreLe": "2016-12-04",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:7E:56",
+   "constructeur": "Attop",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "08:EA:40",
+   "constructeur": "Attop",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "B0:41:1D",
+   "constructeur": "Attop",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "E8:AB:FA",
+   "constructeur": "Attop",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "18:D7:93:6",
+   "constructeur": "Autel Robotics",
+   "registre": "MA-M",
+   "enregistreLe": "2021-11-14",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "EC:5B:CD:E",
+   "constructeur": "Autel Robotics",
+   "registre": "MA-M",
+   "enregistreLe": "2024-05-18",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "6C:DF:FB:E",
+   "constructeur": "Beijing Fimi Technology Co., Ltd.",
+   "registre": "MA-M",
+   "enregistreLe": "2019-07-01",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "A8:B0:28",
+   "constructeur": "CubePilot Pty Ltd",
+   "registre": "MA-L",
+   "enregistreLe": "2023-01-19",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "04:A8:5A",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2025-01-10",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "0C:9A:E6",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2025-08-14",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "24:91:23",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2026-10-17",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "34:D2:62",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2019-08-13",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "48:1C:B9",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2022-05-08",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "4C:43:F6",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2025-12-01",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "58:B8:58",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2024-07-27",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "60:60:1F",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2013-01-20",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "88:29:85",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2025-10-29",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "8C:58:23",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2025-05-28",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "E4:7A:2C",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2023-10-20",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "F8:40:68",
+   "constructeur": "DJI",
+   "registre": "MA-L",
+   "enregistreLe": "2026-04-04",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "34:91:F0",
+   "constructeur": "DJI BAIWANG TECHNOLOGY CO LTD",
+   "registre": "MA-L",
+   "enregistreLe": "2026-07-24",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "9C:5A:8A",
+   "constructeur": "DJI BAIWANG TECHNOLOGY CO LTD",
+   "registre": "MA-L",
+   "enregistreLe": "2024-12-31",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "C8:A1:62",
+   "constructeur": "DJI BAIWANG TECHNOLOGY CO LTD",
+   "registre": "MA-L",
+   "enregistreLe": "2026-10-02",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "EC:72:F7",
+   "constructeur": "DJI BAIWANG TECHNOLOGY CO LTD",
+   "registre": "MA-L",
+   "enregistreLe": "2026-03-07",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "20:1F:55",
+   "constructeur": "DJI Osmo Technology Co., Ltd.",
+   "registre": "MA-L",
+   "enregistreLe": "2026-05-13",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "EC:71:5E",
+   "constructeur": "Freefly Systems Inc",
+   "registre": "MA-L",
+   "enregistreLe": "2026-04-01",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "58:04:54",
+   "constructeur": "GuangDong Syma",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "84:83:19",
+   "constructeur": "Hangzhou Zero Zero Technology Co., Ltd.",
+   "registre": "MA-L",
+   "enregistreLe": "2016-02-18",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:0C:BF",
+   "constructeur": "Holy Stone Ent. Co., Ltd.",
+   "registre": "MA-L",
+   "enregistreLe": "2003-04-08",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:50:C2:C3:5",
+   "constructeur": "Insitu, Inc",
+   "registre": "IAB",
+   "enregistreLe": "2010-03-14",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:50:C2:FD:4",
+   "constructeur": "Insitu, Inc",
+   "registre": "IAB",
+   "enregistreLe": "2012-08-05",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:7A:D",
+   "constructeur": "Insitu, Inc",
+   "registre": "MA-S",
+   "enregistreLe": "2015-02-01",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:86:5",
+   "constructeur": "Insitu, Inc",
+   "registre": "MA-S",
+   "enregistreLe": "2019-11-23",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:B3:B",
+   "constructeur": "Insitu, Inc",
+   "registre": "MA-S",
+   "enregistreLe": "2017-11-12",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:D3:6",
+   "constructeur": "Insitu, Inc",
+   "registre": "MA-S",
+   "enregistreLe": "2018-11-28",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:DD:2",
+   "constructeur": "Insitu, Inc",
+   "registre": "MA-S",
+   "enregistreLe": "2018-09-07",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "34:B5:F3:2",
+   "constructeur": "Inspired Flight",
+   "registre": "MA-M",
+   "enregistreLe": "2025-07-11",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:15:42",
+   "constructeur": "MICROHARD S.R.L.",
+   "registre": "MA-L",
+   "enregistreLe": "2005-07-21",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:0F:92",
+   "constructeur": "Microhard Systems Inc.",
+   "registre": "MA-L",
+   "enregistreLe": "2004-03-17",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:12:1C",
+   "constructeur": "Parrot",
+   "registre": "MA-L",
+   "enregistreLe": "2004-08-14",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:26:7E",
+   "constructeur": "Parrot",
+   "registre": "MA-L",
+   "enregistreLe": "2009-06-14",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "90:03:B7",
+   "constructeur": "Parrot",
+   "registre": "MA-L",
+   "enregistreLe": "2011-11-11",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "90:3A:E6",
+   "constructeur": "Parrot",
+   "registre": "MA-L",
+   "enregistreLe": "2016-04-22",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "A0:14:3D",
+   "constructeur": "Parrot",
+   "registre": "MA-L",
+   "enregistreLe": "2013-07-20",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "54:7D:40",
+   "constructeur": "Powervision Tech Inc.",
+   "registre": "MA-L",
+   "enregistreLe": "2021-08-10",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "24:72:60",
+   "constructeur": "Propel",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "28:F3:66",
+   "constructeur": "Propel",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "4C:0F:C7",
+   "constructeur": "Propel",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "EC:3D:FD",
+   "constructeur": "Propel",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "AC:86:D1:7",
+   "constructeur": "Quantum-Systems GmbH",
+   "registre": "MA-M",
+   "enregistreLe": "2024-07-10",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "98:AA:FC:7",
+   "constructeur": "Shenzhen Hubsan Technology Co.，LTD.",
+   "registre": "MA-M",
+   "enregistreLe": "2016-12-25",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "C8:63:14:4",
+   "constructeur": "Shenzhen Zero Zero Infinity Technology Co.，Ltd.",
+   "registre": "MA-M",
+   "enregistreLe": "2019-01-15",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "C4:7C:8D:A",
+   "constructeur": "Silvus technologies inc",
+   "registre": "MA-M",
+   "enregistreLe": "2016-03-06",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "38:1D:14",
+   "constructeur": "Skydio",
+   "registre": "MA-L",
+   "enregistreLe": "2019-07-01",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "00:50:C2:C6:E",
+   "constructeur": "TBS GmbH",
+   "registre": "IAB",
+   "enregistreLe": "2010-04-18",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "8C:CB:14",
+   "constructeur": "TBS GmbH",
+   "registre": "MA-L",
+   "enregistreLe": "2023-04-25",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "B0:30:C8",
+   "constructeur": "Teal Drones, Inc.",
+   "registre": "MA-L",
+   "enregistreLe": "2020-06-06",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "B4:4D:43:A",
+   "constructeur": "UAV Navigation",
+   "registre": "MA-M",
+   "enregistreLe": "2023-03-01",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "70:B3:D5:0D:2",
+   "constructeur": "UNMANNED SPA",
+   "registre": "MA-S",
+   "enregistreLe": "2016-04-10",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "A4:51:29",
+   "constructeur": "XAG",
+   "registre": "MA-L",
+   "enregistreLe": "2020-07-02",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "90:97:D5",
+   "constructeur": "XBM",
+   "registre": "Kismet",
+   "enregistreLe": null,
+   "fiabilite": "puce Wi-Fi générique : ne vaut qu'avec le nom de réseau de la même règle"
+  },
+  {
+   "prefixe": "E0:B6:F5:8",
+   "constructeur": "Yuneec International（China）Co.，Ltd",
+   "registre": "MA-M",
+   "enregistreLe": "2016-02-21",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "74:B8:0F",
+   "constructeur": "Zipline International Inc.",
+   "registre": "MA-L",
+   "enregistreLe": "2023-04-21",
+   "fiabilite": "constructeur de drones"
+  },
+  {
+   "prefixe": "9C:4B:6B",
+   "constructeur": "iFlight Technology Company Limited",
+   "registre": "MA-L",
+   "enregistreLe": "2024-12-28",
+   "fiabilite": "constructeur de drones"
+  }
+ ]
+}

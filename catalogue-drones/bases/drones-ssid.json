@@ -1,0 +1,245 @@
+{
+ "source": "https://github.com/kismetwireless/kismet/blob/master/conf/kismet_uav.conf",
+ "extraitLe": "2026-12-12",
+ "nombre": 34,
+ "entrees": [
+  {
+   "id": "skyrider",
+   "constructeur": "Propel",
+   "modele": "Sky Rider",
+   "ssidRegex": "Propel Sky Rider",
+   "prefixeMac": "4C:0F:C7"
+  },
+  {
+   "id": "skyrider_nighthawk",
+   "constructeur": "Propel",
+   "modele": "Sky Rider Night Hawk",
+   "ssidRegex": "^Sky Rider Vox-.*",
+   "prefixeMac": "24:72:60"
+  },
+  {
+   "id": "360flight",
+   "constructeur": "360 Flight",
+   "modele": null,
+   "ssidRegex": "^360 Flight-.*",
+   "prefixeMac": "E0:B9:4D"
+  },
+  {
+   "id": "360lflight",
+   "constructeur": "360-L Flight",
+   "modele": null,
+   "ssidRegex": "^360-L Flight-.*",
+   "prefixeMac": "4C:0F:C7"
+  },
+  {
+   "id": "3drsolo",
+   "constructeur": "3DRobotics",
+   "modele": "Solo",
+   "ssidRegex": "^SoloLink_.*",
+   "prefixeMac": "8A:DC:96"
+  },
+  {
+   "id": "dji_phantom",
+   "constructeur": "DJI",
+   "modele": "Phantom 3 Standard",
+   "ssidRegex": "^Phantom3_.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_mavic",
+   "constructeur": "DJI",
+   "modele": "Mavic",
+   "ssidRegex": "^Mavic_.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_mavic_3",
+   "constructeur": "DJI",
+   "modele": "Mavic 3",
+   "ssidRegex": "^DJI-MAVIC3.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_mini3_pro",
+   "constructeur": "DJI",
+   "modele": "Mini3 Pro",
+   "ssidRegex": "^DJI-MINI3-Pro-.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_spark",
+   "constructeur": "DJI",
+   "modele": "Spark",
+   "ssidRegex": "^Spark-(?!RC-).*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_spark_rc",
+   "constructeur": "DJI",
+   "modele": "Spark RC",
+   "ssidRegex": "^Spark-RC-.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_tello",
+   "constructeur": "DJI",
+   "modele": "Tello",
+   "ssidRegex": "^TELLO.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "dji_osmo",
+   "constructeur": "DJI",
+   "modele": "Osmo",
+   "ssidRegex": "^OSMO_.*",
+   "prefixeMac": "60:60:1F"
+  },
+  {
+   "id": "propel_hd_1",
+   "constructeur": "Propel",
+   "modele": "HD Video Drone",
+   "ssidRegex": "Propel HD Video Drone",
+   "prefixeMac": "EC:3D:FD"
+  },
+  {
+   "id": "propel_hd_2",
+   "constructeur": "Propel",
+   "modele": "HD Video Drone",
+   "ssidRegex": "Propel HD Video Drone",
+   "prefixeMac": "28:F3:66"
+  },
+  {
+   "id": "propel_hd_3",
+   "constructeur": "Propel",
+   "modele": "HD Video Drone",
+   "ssidRegex": "Propel HD Video Drone",
+   "prefixeMac": "E0:B9:4D"
+  },
+  {
+   "id": "yd_ufo_1",
+   "constructeur": "Attop",
+   "modele": "UFO",
+   "ssidRegex": "^YD[_-]UFO[_-].*",
+   "prefixeMac": "08:EA:40"
+  },
+  {
+   "id": "yd_ufo_2",
+   "constructeur": "Attop",
+   "modele": "UFO",
+   "ssidRegex": "^YD[_-]UFO[_-].*",
+   "prefixeMac": "4C:0F:C7"
+  },
+  {
+   "id": "yd_ufo_3",
+   "constructeur": "Attop",
+   "modele": "UFO",
+   "ssidRegex": "^YD[_-]UFO[_-].*",
+   "prefixeMac": "00:7E:56"
+  },
+  {
+   "id": "yd_ufo_4",
+   "constructeur": "Attop",
+   "modele": "UFO",
+   "ssidRegex": "^YD[_-]UFO[_-].*",
+   "prefixeMac": "B0:41:1D"
+  },
+  {
+   "id": "yd_ufo_5",
+   "constructeur": "Attop",
+   "modele": "UFO",
+   "ssidRegex": "^YD[_-]UFO[_-].*",
+   "prefixeMac": "E0:B9:4D"
+  },
+  {
+   "id": "yd_ufo_6",
+   "constructeur": "Attop",
+   "modele": "UFO",
+   "ssidRegex": "^YD[_-]UFO[_-].*",
+   "prefixeMac": "E8:AB:FA"
+  },
+  {
+   "id": "xbm_720p_1",
+   "constructeur": "XBM",
+   "modele": "720P",
+   "ssidRegex": "^XBM-720P-.*",
+   "prefixeMac": "90:97:D5"
+  },
+  {
+   "id": "xbm_720p_2",
+   "constructeur": "XBM",
+   "modele": "720P",
+   "ssidRegex": "^XBM-720P-.*",
+   "prefixeMac": "08:EA:40"
+  },
+  {
+   "id": "parrot_bebop",
+   "constructeur": "Parrot",
+   "modele": "Bebop Drone",
+   "ssidRegex": "^BebopDrone.*",
+   "prefixeMac": "A0:14:3D"
+  },
+  {
+   "id": "parrot_bebop2_1",
+   "constructeur": "Parrot",
+   "modele": "Bebop 2",
+   "ssidRegex": "^Bebop2.*",
+   "prefixeMac": "90:3A:E6"
+  },
+  {
+   "id": "parrot_bebop2_2",
+   "constructeur": "Parrot",
+   "modele": "Bebop 2",
+   "ssidRegex": "^Bebop2.*",
+   "prefixeMac": "A0:14:3D"
+  },
+  {
+   "id": "parrot_sumo",
+   "constructeur": "Parrot",
+   "modele": "Jumping Sumo",
+   "ssidRegex": "^JumpingSumo-.*",
+   "prefixeMac": "A0:14:3D"
+  },
+  {
+   "id": "parrot_ardrone",
+   "constructeur": "Parrot",
+   "modele": "AR Drone",
+   "ssidRegex": "^ardrone[^2].*",
+   "prefixeMac": "00:26:7E"
+  },
+  {
+   "id": "parrot_ardrone2_1",
+   "constructeur": "Parrot",
+   "modele": "AR Drone 2.0",
+   "ssidRegex": "^ardrone2.*",
+   "prefixeMac": "90:03:B7"
+  },
+  {
+   "id": "parrot_ardrone2_2",
+   "constructeur": "Parrot",
+   "modele": "AR Drone 2.0",
+   "ssidRegex": "^ardrone2.*",
+   "prefixeMac": "00:26:7E"
+  },
+  {
+   "id": "parrot_skycontroller",
+   "constructeur": "Parrot",
+   "modele": "SkyController",
+   "ssidRegex": "^SkyController.*",
+   "prefixeMac": "A0:14:3D"
+  },
+  {
+   "id": "syma",
+   "constructeur": "GuangDong Syma",
+   "modele": null,
+   "ssidRegex": "^FPV_WIFI__[0-9A-F]{4}$",
+   "prefixeMac": "58:04:54"
+  },
+  {
+   "id": "dji_m1p",
+   "constructeur": "DJI",
+   "modele": "Mavic 1 Pro",
+   "ssidRegex": "^Mavic-[0-9A-F]{6}$",
+   "prefixeMac": "60:60:1F"
+  }
+ ]
+}

@@ -1,0 +1,3686 @@
+{
+ "version": 1,
+ "miseAJour": "2026-12-12",
+ "cadre": "Documentaire et passif. Les faiblesses sont décrites au niveau « quoi, versions, conséquence, corrigé ou non », avec leur source publique. En France, le brouillage est interdit (utilisation de brouilleurs prohibée), sauf dérogations d'ordre public, de défense et de justice ; accéder à un drone qui n'est pas le sien relève de l'accès frauduleux à un système informatique (Code pénal, art. 323-1 et suivants) ; émettre volontairement un faux signalement électronique est une contravention (CPCE, art. R. 20-29-8). Tout essai actif (association, commande, émission) se fait uniquement sur les drones de l'équipe.",
+ "lecture": "verification : « vérifié » = source ouverte le 12 décembre 2026 par ce worker ou son agent de recherche ; « repris » = source ouverte et citée par une autre feuille d'étude ; « non vérifié » = à recouper avant de l'affirmer.",
+ "fiches": [
+  {
+   "id": "dji-ocusync1",
+   "nom": "DJI OcuSync 1.0",
+   "constructeur": "DJI",
+   "famille": "liaison-proprietaire",
+   "signature": "dji",
+   "modeles": [
+    "Mavic Pro (2016)",
+    "Mavic Pro Platinum"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850,
+     "note": "selon firmware et région, non vérifié"
+    }
+   ],
+   "largeursMHz": [
+    10,
+    20
+   ],
+   "modulation": "OFDM pour la vidéo descendante, saut de fréquence pour la commande montante (par analogie avec OcuSync 2, non vérifié pour la v1)",
+   "sautDeFrequence": {
+    "type": "adaptatif",
+    "description": "Canal vidéo choisi selon l'encombrement ; montante en saut de fréquence. Détails non publiés."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       20
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc OFDM quasi continu de 10 ou 20 MHz, émis par le drone."
+     },
+     {
+      "role": "commande",
+      "emetteur": "pilote",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       1,
+       3
+      ],
+      "forme": "rafales-saut",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Petites rafales de la radiocommande qui sautent de fréquence. Largeur non mesurée."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Pas de Wi-Fi pour la liaison (OUI DJI possibles sur la puce Wi-Fi annexe). Le Mavic Pro avait un mode Wi-Fi de courte portée pour voler au téléphone : voir la fiche dji-wifi."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun Remote ID d'origine ; DroneID propriétaire probable (DJI dit l'avoir depuis 2017), forme non vérifiée sur la v1."
+    }
+   },
+   "decodable": [],
+   "chiffrement": "AES selon DJI pour la liaison (affirmation du constructeur, non vérifiée).",
+   "statut": {
+    "etat": "ancien",
+    "depuis": 2016,
+    "description": "Lancé avec le Mavic Pro en septembre 2016, remplacé par OcuSync 2 en 2018."
+   },
+   "faiblesses": [],
+   "sources": [
+    {
+     "titre": "Schiller et al., NDSS 2023 : historique OcuSync et DroneID depuis 2017",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "DroneDJ, OcuSync vs Lightbridge, 2018",
+     "url": "https://dronedj.com/2018/07/27/dji-ocusync-vs-lightbridge/",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "basse",
+   "nonVerifie": [
+    "Largeur exacte et forme de la liaison v1",
+    "Présence et forme du DroneID radio sur la v1",
+    "Bande 5,8 GHz sur Mavic Pro selon la région"
+   ],
+   "voirAussi": [
+    "dji-ocusync2",
+    "dji-droneid",
+    "dji-wifi"
+   ]
+  },
+  {
+   "id": "dji-ocusync2",
+   "nom": "DJI OcuSync 2.0",
+   "constructeur": "DJI",
+   "famille": "liaison-proprietaire",
+   "signature": "dji",
+   "modeles": [
+    "Mavic 2 Pro / Zoom (2018)",
+    "Mavic Air 2 (2020)",
+    "Mini 2 (2020)",
+    "Mini 2 SE",
+    "Radiocommande RC231 / RC-N1"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850
+    }
+   ],
+   "largeursMHz": [
+    10,
+    20
+   ],
+   "modulation": "OFDM proche du LTE (descendante vidéo), saut de fréquence à signaux plus étroits (montante)",
+   "sautDeFrequence": {
+    "type": "adaptatif",
+    "description": "La descendante choisit un canal de 10 ou 20 MHz et bascule entre 2,4 et 5,8 GHz selon l'encombrement ; la montante saute de fréquence."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       20
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc OFDM de 20 MHz (ou 10 MHz) presque continu, plat, bords nets, émis par le drone : c'est le signal le plus fort et le plus facile à voir."
+     },
+     {
+      "role": "commande",
+      "emetteur": "pilote",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       1,
+       3
+      ],
+      "forme": "rafales-saut",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Rafales étroites qui sautent de fréquence, émises par la radiocommande. Largeur exacte non mesurée."
+     },
+     {
+      "role": "droneid",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2399.5,
+        2459.5
+       ],
+       [
+        5756.5,
+        5796.5
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       15.36
+      ],
+      "forme": "ofdm-rafales",
+      "cadenceMs": [
+       600,
+       640
+      ],
+      "dureeRafaleMs": [
+       0.57,
+       0.65
+      ],
+      "description": "Rafale DroneID : 8 ou 9 symboles OFDM, 601 sous-porteuses à 15 kHz (9 MHz utiles, 15,36 MHz avec les gardes), environ 0,58 à 0,64 ms, répétée toutes les 600 à 640 ms, à une fréquence fixe parmi une courte liste. Détachée du bloc vidéo."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Rien côté Wi-Fi pour la liaison OcuSync elle-même. Certains modèles (Mini 2, Mavic 3) ont en plus une puce Wi-Fi et Bluetooth pour transférer les médias, éteinte en vol (NDSS 2023). Les modèles C1/C2 récents émettent le Remote ID européen en balise Wi-Fi, SSID « RID-<numéro de série> »."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": "Mini 2 : puce Bluetooth pour le transfert de médias (NDSS 2023), pas en vol."
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon",
+      "ble4"
+     ],
+     "description": "Modèles marqués C1 ou C2, ou mis à jour : Remote ID européen, en balise Wi-Fi chez DJI (SSID « RID- » suivi du numéro de série). Le numéro de série commence par 1581F (préfixe constructeur DJI, à recouper sur place)."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "DroneID : numéro de série, positions du drone, du point de départ et du pilote, altitude, vitesses, modèle",
+     "outil": "RUB-SysSec/DroneSecurity (Python) ou proto17/dji_droneid (MATLAB/Octave + C++)",
+     "debitMinMEchS": 15.36,
+     "effortHeures": [
+      6,
+      20
+     ],
+     "verification": "vérifié",
+     "url": "https://github.com/RUB-SysSec/DroneSecurity",
+     "materiel": "USRP B205-mini à 50 Méch/s (RUB) ou 30,72 Méch/s (proto17) ; HackRF non cité par les auteurs"
+    }
+   ],
+   "chiffrement": "Liaison vidéo et commande : AES-256 selon DJI (NDSS 2023 cite le livre blanc DJI). DroneID : en clair, démontré. Vidéo et commande : aucun décodeur libre.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2018,
+    "description": "Encore en vol en grand nombre (Mini 2, Mavic Air 2) ; plus vendu sur les modèles phares."
+   },
+   "faiblesses": [
+    {
+     "titre": "DroneID non chiffré",
+     "resume": "La trame DroneID diffuse en clair le numéro de série et les positions du drone, du point de départ et du pilote.",
+     "versions": "Mini 2, Mavic Air 2, Mavic 2 Pro/Zoom testés",
+     "consequence": "Localisation du drone et du pilote par un récepteur passif ; contredit l'affirmation initiale de DJI.",
+     "corrige": "par conception",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Position du pilote falsifiable",
+     "resume": "La position du pilote vient du téléphone ; une appli de faux GPS la change sans qu'aucune cohérence soit vérifiée.",
+     "versions": "Mini 2 testé",
+     "consequence": "La position du pilote donnée par DroneID ou Aeroscope n'est pas fiable.",
+     "corrige": "non",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Numéro de série modifiable",
+     "resume": "Une commande DUML trouvée au fuzzing change le numéro de série, présumé immuable, repris dans DroneID (bogue 15).",
+     "versions": "Mini 2",
+     "consequence": "Usurpation d'identité du drone.",
+     "corrige": "oui",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Contournement de la signature du firmware du SoC S1",
+     "resume": "Des fichiers de configuration SDRH non signés permettent de modifier le firmware du transceiver après la vérification de signature.",
+     "versions": "Mini 2 01.05.0000, Mavic Air 2 (probable), RC231/RC-N1 04.11.0034",
+     "consequence": "Exécution de code sur le transceiver (accès physique requis). Classée critique par DJI.",
+     "corrige": "oui",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Plantages en vol déclenchables par la liaison",
+     "resume": "Le fuzzing de DUML a trouvé des dépassements de tampon et dénis de service dans le contrôleur de vol, déclenchables à distance avec la radiocommande comme relais.",
+     "versions": "Mavic Air 2, Mini 2 (bogues 2 à 13)",
+     "consequence": "Redémarrage du drone en vol.",
+     "corrige": "oui",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Interface DUML sans authentification en Bluetooth",
+     "resume": "Un attaquant à portée Bluetooth peut réécrire la configuration Wi-Fi puis atteindre le contrôle de vol, ou provoquer un déni de service en vol.",
+     "versions": "Mini 2 avant 01.07.0200 (et modèles récents, voir dji-o4)",
+     "consequence": "Prise de contrôle ou arrêt en vol ; CVSS 8,1.",
+     "corrige": "oui",
+     "annee": 2026,
+     "source": "https://www.tenable.com/cve/CVE-2026-78306",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2026-78306"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Schiller et al., Drone Security and the Mysterious Case of DJI's DroneID, NDSS 2023",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "RUB-SysSec/DroneSecurity, README",
+     "url": "https://github.com/RUB-SysSec/DroneSecurity",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "proto17/dji_droneid, README",
+     "url": "https://github.com/proto17/dji_droneid",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Wireshark manuf : OUI SZ DJI Technology",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "NDSS 2023, page de l'article : 16 vulnérabilités dont 14 déclenchables à distance",
+     "url": "https://www.ndss-symposium.org/ndss-paper/drone-security-and-the-mysterious-case-of-djis-droneid/",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2026-78306",
+     "url": "https://www.tenable.com/cve/CVE-2026-78306",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "haute",
+   "nonVerifie": [
+    "Largeur exacte de la montante",
+    "Liste complète des fréquences DroneID"
+   ],
+   "voirAussi": [
+    "dji-droneid",
+    "dji-ocusync3"
+   ]
+  },
+  {
+   "id": "dji-ocusync3",
+   "nom": "DJI OcuSync 3 / O3 / O3+",
+   "constructeur": "DJI",
+   "famille": "liaison-proprietaire",
+   "signature": "dji",
+   "modeles": [
+    "Air 2S (2021)",
+    "Mavic 3 (2021, O3+)",
+    "Mini 3 / Mini 3 Pro (2022)",
+    "DJI FPV et Avata : voir dji-fpv-numerique"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850
+    },
+    {
+     "basMHz": 5170,
+     "hautMHz": 5250,
+     "note": "selon modèle et région, non vérifié"
+    }
+   ],
+   "largeursMHz": [
+    10,
+    20,
+    40
+   ],
+   "modulation": "OFDM (descendante), saut de fréquence (montante)",
+   "sautDeFrequence": {
+    "type": "adaptatif",
+    "description": "Comme OcuSync 2, avec des canaux jusqu'à 40 MHz sur certains modèles (non vérifié)."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       40
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc OFDM de 10 à 40 MHz presque continu, émis par le drone."
+     },
+     {
+      "role": "commande",
+      "emetteur": "pilote",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       1,
+       3
+      ],
+      "forme": "rafales-saut",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Rafales étroites à saut de fréquence de la radiocommande."
+     },
+     {
+      "role": "droneid",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2399.5,
+        2459.5
+       ],
+       [
+        5756.5,
+        5796.5
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       15.36
+      ],
+      "forme": "ofdm-rafales",
+      "cadenceMs": [
+       600,
+       640
+      ],
+      "dureeRafaleMs": [
+       0.57,
+       0.65
+      ],
+      "description": "Rafale DroneID : 8 ou 9 symboles OFDM, 601 sous-porteuses à 15 kHz (9 MHz utiles, 15,36 MHz avec les gardes), environ 0,58 à 0,64 ms, répétée toutes les 600 à 640 ms, à une fréquence fixe parmi une courte liste. Détachée du bloc vidéo."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Rien côté Wi-Fi pour la liaison OcuSync elle-même. Certains modèles (Mini 2, Mavic 3) ont en plus une puce Wi-Fi et Bluetooth pour transférer les médias, éteinte en vol (NDSS 2023). Les modèles C1/C2 récents émettent le Remote ID européen en balise Wi-Fi, SSID « RID-<numéro de série> »."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": "Bluetooth pour le transfert de médias sur certains modèles."
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon",
+      "ble4"
+     ],
+     "description": "Modèles marqués C1 ou C2, ou mis à jour : Remote ID européen, en balise Wi-Fi chez DJI (SSID « RID- » suivi du numéro de série). Le numéro de série commence par 1581F (préfixe constructeur DJI, à recouper sur place)."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "DroneID, si la trame garde le format OcuSync 2",
+     "outil": "RUB-SysSec/DroneSecurity ou proto17/dji_droneid",
+     "debitMinMEchS": 15.36,
+     "effortHeures": [
+      6,
+      20
+     ],
+     "verification": "non vérifié",
+     "url": "https://github.com/RUB-SysSec/DroneSecurity"
+    }
+   ],
+   "chiffrement": "Liaison : AES selon DJI. DroneID : en clair sur OcuSync 2 ; sur O3, non vérifié cette nuit.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2021,
+    "description": "Génération courante pour Mini 3, Air 2S, Mavic 3."
+   },
+   "faiblesses": [
+    {
+     "titre": "Bogues de fuzzing reproduits sur Mavic 3",
+     "resume": "Exécution de code via la puce Wi-Fi (changement de SSID, bogue 14) et exécution de code statique sur Mavic 3 01.00.0600.",
+     "versions": "Mavic 3 01.00.0600, Mini 2",
+     "consequence": "Exécution de code ; corrigé par DJI.",
+     "corrige": "oui",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Mot de passe WPA2 de QuickTransfer faible",
+     "resume": "Le réseau Wi-Fi QuickTransfer utilise un mot de passe de 8 caractères hexadécimaux, cassé en environ 2 h sur un GPU.",
+     "versions": "Mavic 3, Mini 3 Pro et autres avant les firmwares correctifs de 2024",
+     "consequence": "Accès au réseau Wi-Fi du drone quand QuickTransfer est actif ; CVSS 6,6.",
+     "corrige": "oui",
+     "annee": 2024,
+     "source": "https://www.nozominetworks.com/blog/dji-mavic-3-drone-research-part-2-vulnerability-analysis",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2023-6951"
+     ]
+    },
+    {
+     "titre": "Dépassements et dénis de service dans vtwo_sdk",
+     "resume": "Écritures hors limites (exécution de code possible en root) et dénis de service dans le service vtwo_sdk joignable par QuickTransfer.",
+     "versions": "Mavic 3 avant v01.00.1200, Mavic 3 Pro avant v01.01.0300, Mini 3 Pro avant v01.00.0620",
+     "consequence": "Exécution de code ou arrêt de service ; CVSS 3,0 à 6,8.",
+     "corrige": "oui",
+     "annee": 2024,
+     "source": "https://www.nozominetworks.com/blog/dji-mavic-3-drone-research-part-2-vulnerability-analysis",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2023-6948",
+      "CVE-2023-51452",
+      "CVE-2023-51453",
+      "CVE-2023-51454",
+      "CVE-2023-51455",
+      "CVE-2023-51456"
+     ]
+    },
+    {
+     "titre": "API HTTP et FTP de QuickTransfer",
+     "resume": "L'API HTTP (port 80) sert les médias sans authentification ; le serveur FTP peut être arrêté.",
+     "versions": "Mavic 3, Mini 3 Pro (QuickTransfer)",
+     "consequence": "Fuite des photos et vidéos ; déni de service. Contesté par DJI.",
+     "corrige": "non",
+     "annee": 2024,
+     "source": "https://www.nozominetworks.com/blog/dji-mavic-3-drone-research-part-2-vulnerability-analysis",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2023-6949",
+      "CVE-2023-6950"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Schiller et al., NDSS 2023 : Mavic 3 et transceiver P1",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Wireshark manuf : OUI DJI",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Nozomi Networks, DJI Mavic 3 research part 2, avril 2024",
+     "url": "https://www.nozominetworks.com/blog/dji-mavic-3-drone-research-part-2-vulnerability-analysis",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "DJI, O3 Pro (Enterprise) : 2,4 GHz, 40 MHz",
+     "url": "https://www.dji.com/transmission/specs",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Format et chiffrement du DroneID sur O3 et O3+",
+    "Largeur 40 MHz par modèle",
+    "Bande 5,1 GHz",
+    "QuickTransfer fait apparaître un point d'accès Wi-Fi à OUI DJI au sol ; SSID non relevé"
+   ],
+   "voirAussi": [
+    "dji-droneid",
+    "dji-o4",
+    "dji-fpv-numerique"
+   ]
+  },
+  {
+   "id": "dji-o4",
+   "nom": "DJI O4",
+   "constructeur": "DJI",
+   "famille": "liaison-proprietaire",
+   "signature": "dji",
+   "modeles": [
+    "Mini 4 Pro (2023)",
+    "Air 3 (2023)",
+    "Avata 2 (2024)",
+    "O4 Air Unit (2025)",
+    "autres modèles récents, non vérifié"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5170,
+     "hautMHz": 5250
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850
+    }
+   ],
+   "largeursMHz": [
+    10,
+    20,
+    40,
+    60
+   ],
+   "modulation": "OFDM",
+   "sautDeFrequence": {
+    "type": "adaptatif",
+    "description": "Canal choisi selon l'encombrement ; largeur variable jusqu'à 60 MHz (O4 Air Unit)."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        5170,
+        5250
+       ],
+       [
+        5725,
+        5850
+       ],
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       60
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc OFDM de 10 à 60 MHz. Moins de 14 dBm PIRE en CE à 5,8 GHz pour l'O4 Air Unit : plus discret qu'OcuSync à 2,4 GHz. Au-delà de 40 MHz, le RSA306B ne voit qu'une partie du bloc."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Rien côté Wi-Fi pour la liaison OcuSync elle-même. Certains modèles (Mini 2, Mavic 3) ont en plus une puce Wi-Fi et Bluetooth pour transférer les médias, éteinte en vol (NDSS 2023). Les modèles C1/C2 récents émettent le Remote ID européen en balise Wi-Fi, SSID « RID-<numéro de série> »."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon",
+      "ble4"
+     ],
+     "description": "Modèles marqués C1 ou C2, ou mis à jour : Remote ID européen, en balise Wi-Fi chez DJI (SSID « RID- » suivi du numéro de série). Le numéro de série commence par 1581F (préfixe constructeur DJI, à recouper sur place)."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "DroneID : indices de décodage en direct sur Mini 4 Pro (vidéo Tech Minds citée par rtl-sdr.com)",
+     "outil": "Firmware AntSDR E200 (dji_droneid_antsdr) ; à confirmer",
+     "debitMinMEchS": 15.36,
+     "effortHeures": [
+      4,
+      20
+     ],
+     "verification": "repris",
+     "url": "https://www.rtl-sdr.com/tag/droneid/",
+     "materiel": "AntSDR E200"
+    }
+   ],
+   "chiffrement": "Liaison : AES-256 avec clés de session selon le livre blanc DJI 2025. DroneID : non documenté ; décodage en direct rapporté sur Mini 4 Pro.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2023,
+    "description": "Génération la plus récente."
+   },
+   "faiblesses": [
+    {
+     "titre": "Interface DUML sans authentification en Bluetooth",
+     "resume": "Un attaquant à portée Bluetooth peut réécrire la configuration Wi-Fi (SSID, PSK, canal) puis atteindre le contrôle de vol, ou provoquer un déni de service en vol.",
+     "versions": "Neo avant 01.00.0400, Mini 4 Pro avant 01.00.1100, Mini 5 Pro avant 01.00.0600, Air 3 avant 01.00.1600, Mavic 4 Pro avant 01.00.0500, Avata 2 avant 01.00.0400",
+     "consequence": "Prise de contrôle ou arrêt en vol ; CVSS 8,1.",
+     "corrige": "oui",
+     "annee": 2026,
+     "source": "https://www.tenable.com/cve/CVE-2026-78306",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2026-78306"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "DJI, O4 Air Unit, caractéristiques (repris de la feuille 05)",
+     "url": "https://www.dji.com/o4-air-unit/specs",
+     "verification": "repris"
+    },
+    {
+     "titre": "DJI, Mini 4 Pro, caractéristiques : O4, 2,4 / 5,1 / 5,8 GHz, PIRE CE < 20 dBm à 2,4 GHz et < 14 dBm à 5,8 GHz",
+     "url": "https://www.dji.com/mini-4-pro/specs",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "rtl-sdr.com, étiquette DroneID : AntSDR E200, Mini 4 Pro décodé en direct",
+     "url": "https://www.rtl-sdr.com/tag/droneid/",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2026-78306",
+     "url": "https://www.tenable.com/cve/CVE-2026-78306",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "DroneDJ, livre blanc sécurité DJI 2025 : OcuSync en AES-256, rien sur DroneID",
+     "url": "https://dronedj.com/2025/06/24/dji-drone-security-paper-2025/",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Format et chiffrement du DroneID sur O4 : un seul indice secondaire (vidéo citée par rtl-sdr.com)",
+    "Bande 2,4 GHz sur l'O4 Air Unit FPV"
+   ],
+   "voirAussi": [
+    "dji-ocusync3",
+    "dji-droneid"
+   ]
+  },
+  {
+   "id": "dji-droneid",
+   "nom": "DJI DroneID (trame radio OcuSync)",
+   "constructeur": "DJI",
+   "famille": "liaison-proprietaire",
+   "signature": "dji",
+   "modeles": [
+    "Mini 2",
+    "Mavic Air 2",
+    "Mavic 2 Pro / Zoom",
+    "autres OcuSync : non vérifié"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2399.5,
+     "hautMHz": 2459.5,
+     "note": "centres relevés : 2399,5 / 2414,5 / 2429,5 / 2444,5 / 2459,5 MHz"
+    },
+    {
+     "basMHz": 5756.5,
+     "hautMHz": 5796.5,
+     "note": "centres relevés : 5756,5 / 5776,5 / 5796,5 MHz"
+    }
+   ],
+   "largeursMHz": [
+    9,
+    15.36
+   ],
+   "modulation": "OFDM type LTE : 1024 points à 15,36 Méch/s, 601 sous-porteuses QPSK à 15 kHz, 2 symboles Zadoff-Chu (racines 600 et 147), brouillage par séquence de Gold, code turbo LTE, CRC",
+   "sautDeFrequence": {
+    "type": "lent",
+    "description": "Fréquence fixe parmi une courte liste ; le drone bascule entre 2,4 et 5,8 GHz. Motif de changement non établi."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "droneid",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2399.5,
+        2459.5
+       ],
+       [
+        5756.5,
+        5796.5
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       15.36
+      ],
+      "forme": "ofdm-rafales",
+      "cadenceMs": [
+       600,
+       640
+      ],
+      "dureeRafaleMs": [
+       0.57,
+       0.65
+      ],
+      "description": "Rafale DroneID : 8 ou 9 symboles OFDM, 601 sous-porteuses à 15 kHz (9 MHz utiles, 15,36 MHz avec les gardes), environ 0,58 à 0,64 ms, répétée toutes les 600 à 640 ms, à une fréquence fixe parmi une courte liste. Détachée du bloc vidéo."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Ne passe pas par le Wi-Fi. Ne pas confondre avec le DroneID Wi-Fi des anciens modèles (fiche dji-wifi) ni avec le Remote ID."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Ce n'est pas le Remote ID normalisé : protocole propriétaire DJI."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Numéro de série, type de drone, positions drone / point de départ / pilote, altitude, hauteur, vitesses, heure GPS, numéro de séquence",
+     "outil": "RUB-SysSec/DroneSecurity (droneid_receiver_offline.py) avec fichiers d'exemple mini2_sm et mavic_air_2",
+     "debitMinMEchS": 15.36,
+     "effortHeures": [
+      6,
+      20
+     ],
+     "verification": "vérifié",
+     "url": "https://github.com/RUB-SysSec/DroneSecurity",
+     "materiel": "Essai hors ligne du 12 décembre 2026 sur les fichiers d'exemple : Mini 2 9 trames sur 10 au CRC correct après passage simulé à 20 Méch/s et 8 bits (HackRF), 9 sur 10 à 28 Méch/s et 14 bits (RSA306B), trame Mavic Air 2 décodée aussi ; échec sous 15 dB de rapport signal sur bruit ou si la rafale est 40 dB sous la pleine échelle. Le décodeur refuse un débit inférieur à 15,26 Méch/s."
+    },
+    {
+     "quoi": "Même contenu, chaîne MATLAB/Octave + décodeur turbo C++",
+     "outil": "proto17/dji_droneid",
+     "debitMinMEchS": 15.36,
+     "effortHeures": [
+      10,
+      24
+     ],
+     "verification": "vérifié",
+     "url": "https://github.com/proto17/dji_droneid"
+    },
+    {
+     "quoi": "Même contenu, décodage dans le FPGA d'un AntSDR E200 ; Mini 2 et Mini 3 Pro recommandés, autres modèles « peut-être chiffrés »",
+     "outil": "Firmware AntSDR E200 (dji_droneid_antsdr)",
+     "debitMinMEchS": 15.36,
+     "effortHeures": [
+      2,
+      8
+     ],
+     "verification": "repris",
+     "url": "https://www.rtl-sdr.com/tag/droneid/",
+     "materiel": "AntSDR E200 (non disponible dans l'équipe)"
+    }
+   ],
+   "chiffrement": "Aucun : démontré par l'équipe de Bochum et le CISPA (CRC vérifié sur les trames décodées).",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2017,
+    "description": "Présent sur les OcuSync 2 testés et rapporté sur Mini 3 Pro et Mini 4 Pro. DJI a arrêté la production et la vente d'Aeroscope en mars 2023 ; le Remote ID normalisé prend le relais."
+   },
+   "faiblesses": [
+    {
+     "titre": "Trame en clair",
+     "resume": "Le DroneID n'est pas chiffré, contrairement à ce que DJI avait déclaré.",
+     "versions": "OcuSync 2 testés",
+     "consequence": "Tout récepteur SDR peut localiser drone et pilote.",
+     "corrige": "par conception",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Aucune intégrité des positions",
+     "resume": "Aucune vérification de cohérence ; position du pilote et numéro de série falsifiables.",
+     "versions": "Mini 2",
+     "consequence": "Données Aeroscope non fiables pour une autorité.",
+     "corrige": "non",
+     "annee": 2023,
+     "source": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Schiller et al., NDSS 2023, section III",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "RUB-SysSec/DroneSecurity, README",
+     "url": "https://github.com/RUB-SysSec/DroneSecurity",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "proto17/dji_droneid, README",
+     "url": "https://github.com/proto17/dji_droneid",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Hackaday, Loudmouth DJI drones, 2023 (repris de la feuille 05)",
+     "url": "https://hackaday.com/2023/03/26/loudmouth-dji-drones-tell-everyone-where-you-are",
+     "verification": "repris"
+    },
+    {
+     "titre": "DroneDJ, arrêt d'Aeroscope, mars 2023",
+     "url": "https://dronedj.com/2023/03/05/dji-halts-production-of-its-aeroscope-drone-detection-product/",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "rtl-sdr.com, étiquette DroneID",
+     "url": "https://www.rtl-sdr.com/tag/droneid/",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "haute",
+   "nonVerifie": [
+    "Format et chiffrement sur O3+ et O4 (indices contradictoires)",
+    "Portée réelle avec un récepteur optimisé"
+   ],
+   "voirAussi": [
+    "dji-ocusync2",
+    "dji-ocusync3"
+   ]
+  },
+  {
+   "id": "dji-lightbridge",
+   "nom": "DJI Lightbridge 1 et 2",
+   "constructeur": "DJI",
+   "famille": "liaison-proprietaire",
+   "signature": "dji",
+   "modeles": [
+    "Phantom 3 Professional / Advanced (2015)",
+    "Inspire 1",
+    "Phantom 4 Pro (Lightbridge 2)",
+    "Matrice 600"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850,
+     "note": "Lightbridge 2 et commande des Phantom 3, non vérifié"
+    }
+   ],
+   "largeursMHz": [
+    10,
+    20
+   ],
+   "modulation": "OFDM pour la vidéo (non vérifié)",
+   "sautDeFrequence": {
+    "type": "inconnu",
+    "description": "Non documenté publiquement."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       20
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc large et continu à 2,4 GHz émis par le drone (non vérifié)."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Pas de Wi-Fi."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun."
+    }
+   },
+   "decodable": [],
+   "chiffrement": "Non documenté (non vérifié).",
+   "statut": {
+    "etat": "ancien",
+    "depuis": 2015,
+    "description": "Lancé avec les Phantom 3 Advanced et Professional ; Lightbridge 2 sur Phantom 4 et Inspire 2. Remplacé par OcuSync."
+   },
+   "faiblesses": [],
+   "sources": [
+    {
+     "titre": "Schiller et al., NDSS 2023 : générations de liaisons DJI",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "DroneDJ, OcuSync vs Lightbridge, 2018",
+     "url": "https://dronedj.com/2018/07/27/dji-ocusync-vs-lightbridge/",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "basse",
+   "nonVerifie": [
+    "Bandes, largeurs et modulation de Lightbridge 1 et 2"
+   ],
+   "voirAussi": [
+    "dji-ocusync1"
+   ]
+  },
+  {
+   "id": "dji-wifi",
+   "nom": "DJI en Wi-Fi (« Enhanced Wi-Fi »)",
+   "constructeur": "DJI",
+   "famille": "wifi",
+   "signature": "wifi",
+   "modeles": [
+    "Phantom 3 Standard / 4K / SE",
+    "Spark (2017)",
+    "Mavic Air (2018)",
+    "Mavic Mini (2019)",
+    "Mini SE (2020)",
+    "Mavic Pro en mode Wi-Fi"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850,
+     "note": "Spark, Mavic Air"
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi 802.11 (OFDM) ; « Enhanced Wi-Fi » serait du Wi-Fi modifié (non vérifié)",
+   "sautDeFrequence": {
+    "type": "lent",
+    "description": "Canal Wi-Fi choisi au démarrage, changement possible."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "wifi",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       105
+      ],
+      "dureeRafaleMs": null,
+      "description": "Trames Wi-Fi de 20 MHz, balises toutes les 102 ms environ, flux vidéo dense."
+     }
+    ],
+    "wifi": {
+     "ouis": [
+      "04:A8:5A",
+      "0C:9A:E6",
+      "34:D2:62",
+      "48:1C:B9",
+      "4C:43:F6",
+      "58:B8:58",
+      "60:60:1F",
+      "88:29:85",
+      "8C:58:23",
+      "E4:7A:2C"
+     ],
+     "ssidMotifs": [
+      "^Spark-[0-9A-Fa-f]{6}$",
+      "^Mavic-?Air-[0-9A-Za-z]+$",
+      "^PHANTOM3_[0-9A-Fa-f]{6}$",
+      "^Mavic-?Mini-[0-9A-Za-z]+$",
+      "^MINI-?SE-[0-9A-Za-z]+$"
+     ],
+     "elementsVendeur": [
+      "26:37:12"
+     ],
+     "description": "Le drone est un point d'accès : OUI DJI dans le BSSID, SSID au nom du modèle. DroneID diffusé dans les balises Wi-Fi par un élément vendeur 221 d'OUI 26:37:12 (format Kismet / Department 13), en clair. Motifs de SSID : non vérifiés, à confirmer sur place."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Pas de Remote ID normalisé d'origine ; DroneID Wi-Fi propriétaire."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "DroneID Wi-Fi : numéro de série, positions du drone et du point de départ, type de produit",
+     "outil": "Kismet ; décodeur maison dans Pocs/noeud-wifi-ble (remoteid/dji_wifi.py), testé sur vecteurs synthétiques seulement",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      2
+     ],
+     "verification": "repris",
+     "url": "https://petapixel.com/assets/uploads/2022/08/Anatomy-of-DJI-Drone-ID-Implementation1.pdf",
+     "materiel": "Carte Wi-Fi en mode moniteur ou scan avec éléments d'information"
+    },
+    {
+     "quoi": "Présence, SSID, BSSID, canal, RSSI",
+     "outil": "Tout scan Wi-Fi (netsh, CoreWLAN, Android)",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      1
+     ],
+     "verification": "vérifié"
+    }
+   ],
+   "chiffrement": "WPA2 sur les modèles récents (Spark, Mavic Air), mot de passe par défaut connu sur certains (non vérifié). DroneID Wi-Fi : en clair.",
+   "statut": {
+    "etat": "ancien",
+    "depuis": 2015,
+    "description": "Liaison Wi-Fi abandonnée par DJI au profit d'OcuSync 2 (Mini 2, 2020) ; restent beaucoup de Spark et Mavic Air en circulation."
+   },
+   "faiblesses": [
+    {
+     "titre": "DroneID Wi-Fi en clair",
+     "resume": "La balise Wi-Fi porte numéro de série et positions sans chiffrement.",
+     "versions": "Spark, Mavic Air, Mavic Pro en Wi-Fi",
+     "consequence": "Localisation passive par une simple carte Wi-Fi.",
+     "corrige": "par conception",
+     "annee": 2022,
+     "source": "https://petapixel.com/assets/uploads/2022/08/Anatomy-of-DJI-Drone-ID-Implementation1.pdf",
+     "verification": "repris"
+    },
+    {
+     "titre": "Clé codée en dur dans la télémétrie « Enhanced Wi-Fi »",
+     "resume": "Le canal de télémétrie Enhanced Wi-Fi utilise une clé cryptographique fixe.",
+     "versions": "Spark, Mavic Air, Mavic Mini 01.00.0500",
+     "consequence": "Déchiffrement de la télémétrie ; CVSS 5,0. Produits plus supportés.",
+     "corrige": "non",
+     "annee": 2025,
+     "source": "https://www.tenable.com/cve/CVE-2025-10250",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2025-10250"
+     ]
+    },
+    {
+     "titre": "Appairage Enhanced Wi-Fi rejouable",
+     "resume": "Contournement d'authentification par capture et rejeu de l'appairage.",
+     "versions": "Mavic Mini, Mavic Air, Spark, Mini SE jusqu'à 01.00.0500",
+     "consequence": "Association non autorisée ; CVSS 3,1. DJI n'a pas répondu.",
+     "corrige": "non",
+     "annee": 2026,
+     "source": "https://www.tenable.com/cve/CVE-2026-1743",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2026-1743"
+     ]
+    },
+    {
+     "titre": "Déni de service par le sous-système Enhanced Wi-Fi",
+     "resume": "Un paquet forgé arrête la liaison à distance.",
+     "versions": "Mavic Mini, Spark, Mavic Air, Mini, Mini SE jusqu'à 01.00.0500",
+     "consequence": "Perte de liaison ; CVSS 7,5. Aucun correctif indiqué.",
+     "corrige": "non",
+     "annee": 2026,
+     "source": "https://www.tenable.com/cve/CVE-2026-26673",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2026-26673"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Schiller et al., NDSS 2023 : les anciens drones utilisaient un « Enhanced WiFi » lisible avec une carte Wi-Fi",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Wireshark manuf : OUI DJI",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2025-10250",
+     "url": "https://www.tenable.com/cve/CVE-2025-10250",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2026-1743",
+     "url": "https://www.tenable.com/cve/CVE-2026-1743",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2026-26673",
+     "url": "https://www.tenable.com/cve/CVE-2026-26673",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Department 13, livre blanc lu : DroneID dans les éléments vendeur des balises depuis mi-juillet 2017, usurpation « fairly simple »",
+     "url": "https://petapixel.com/assets/uploads/2022/08/Anatomy-of-DJI-Drone-ID-Implementation1.pdf",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Motifs exacts des SSID par modèle",
+    "Mots de passe par défaut",
+    "OUI 26:37:12 jamais vu sur une vraie trame par l'équipe"
+   ],
+   "voirAussi": [
+    "ryze-tello",
+    "dji-ocusync2"
+   ]
+  },
+  {
+   "id": "ryze-tello",
+   "nom": "Ryze Tello (technologie DJI)",
+   "constructeur": "Ryze Tech (DJI, Intel)",
+   "famille": "wifi",
+   "signature": "wifi",
+   "modeles": [
+    "Tello (2018)",
+    "Tello EDU",
+    "RoboMaster TT"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi 802.11n",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Point d'accès Wi-Fi sur un canal fixe."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "wifi",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       105
+      ],
+      "dureeRafaleMs": null,
+      "description": "Wi-Fi 20 MHz, balises toutes les 102 ms environ."
+     }
+    ],
+    "wifi": {
+     "ouis": [
+      "60:60:1F"
+     ],
+     "ssidMotifs": [
+      "^TELLO-[0-9A-Fa-f]{6}$",
+      "^RMTT-[0-9A-Fa-f]{6}$"
+     ],
+     "elementsVendeur": [],
+     "description": "Point d'accès ouvert, SSID TELLO- suivi de 6 caractères hexadécimaux. OUI à confirmer sur place (60:60:1F est un OUI DJI, utilisé dans notre simulation)."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun (moins de 250 g)."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Présence, SSID, RSSI ; une fois associé : commandes texte et télémétrie UDP du SDK",
+     "outil": "Scan Wi-Fi ; SDK Tello",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      2
+     ],
+     "verification": "non vérifié"
+    }
+   ],
+   "chiffrement": "Aucun par défaut (Which? 2021) ; mot de passe Wi-Fi possible selon DJI.",
+   "statut": {
+    "etat": "ancien",
+    "depuis": 2018,
+    "description": "Jouet éducatif, encore vendu en 2024 (non vérifié)."
+   },
+   "faiblesses": [
+    {
+     "titre": "Wi-Fi sans mot de passe et sans chiffrement",
+     "resume": "Le laboratoire Which? a trouvé un Wi-Fi sans mot de passe et aucun chiffrement ; DJI répond qu'un mot de passe peut être défini.",
+     "versions": "Tello (essai 2021)",
+     "consequence": "Prise de contrôle et lecture de la vidéo par toute personne à portée ; essais réservés aux drones de l'équipe.",
+     "corrige": "par conception",
+     "annee": 2021,
+     "source": "https://www.which.co.uk/news/article/which-lab-tests-uncover-security-issues-with-toy-drones-ajI4x9h1IL4L",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Ryze, Tello SDK 2.0 User Guide",
+     "url": "https://dl-cdn.ryzerobotics.com/downloads/Tello/Tello%20SDK%202.0%20User%20Guide.pdf",
+     "verification": "non vérifié"
+    },
+    {
+     "titre": "Which?, essais de drones jouets, décembre 2021",
+     "url": "https://www.which.co.uk/news/article/which-lab-tests-uncover-security-issues-with-toy-drones-ajI4x9h1IL4L",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "OUI réel du Tello",
+    "Ports et absence d'authentification d'après le guide SDK (non ouvert cette nuit)"
+   ],
+   "voirAussi": [
+    "dji-wifi",
+    "wifi-jouet"
+   ]
+  },
+  {
+   "id": "parrot-ardrone",
+   "nom": "Parrot AR.Drone 1 et 2",
+   "constructeur": "Parrot",
+   "famille": "wifi",
+   "signature": "wifi",
+   "modeles": [
+    "AR.Drone (2010)",
+    "AR.Drone 2.0 (2012)"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi 802.11 b/g/n",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Point d'accès sur canal fixe."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "wifi",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       105
+      ],
+      "dureeRafaleMs": null,
+      "description": "Wi-Fi 20 MHz."
+     }
+    ],
+    "wifi": {
+     "ouis": [
+      "00:12:1C",
+      "00:26:7E",
+      "90:03:B7",
+      "90:3A:E6",
+      "A0:14:3D"
+     ],
+     "ssidMotifs": [
+      "^ardrone2?_[0-9A-Za-z]+$"
+     ],
+     "elementsVendeur": [],
+     "description": "Point d'accès ouvert, SSID ardrone_ ou ardrone2_ (non vérifié), OUI Parrot."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Présence, SSID, RSSI ; flux vidéo et navdata en clair pour un client associé",
+     "outil": "Scan Wi-Fi ; SDK AR.Drone",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      2
+     ],
+     "verification": "non vérifié"
+    }
+   ],
+   "chiffrement": "Aucun (réseau ouvert).",
+   "statut": {
+    "etat": "abandonné",
+    "depuis": 2010,
+    "description": "Ancien et plus vendu.",
+    "jusque": 2015
+   },
+   "faiblesses": [
+    {
+     "titre": "Aucune authentification ni chiffrement : SkyJack",
+     "resume": "SkyJack (Samy Kamkar, décembre 2013) repère les AR.Drone par leur OUI Parrot et en prend le contrôle.",
+     "versions": "AR.Drone 1 et 2",
+     "consequence": "Prise de contrôle à distance.",
+     "corrige": "non",
+     "annee": 2013,
+     "source": "https://en.wikipedia.org/wiki/SkyJack",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Telnet root ouvert",
+     "resume": "Telnet BusyBox ouvert avec accès root, présenté à DEF CON 23.",
+     "versions": "AR.Drone",
+     "consequence": "Prise de contrôle complète.",
+     "corrige": "inconnu",
+     "annee": 2015,
+     "source": "https://securityaffairs.com/39363/hacking/hacking-parrot-drones.html",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Samy Kamkar, SkyJack",
+     "url": "https://samy.pl/skyjack/",
+     "verification": "non vérifié"
+    },
+    {
+     "titre": "Wireshark manuf : OUI Parrot",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Wikipédia, SkyJack",
+     "url": "https://en.wikipedia.org/wiki/SkyJack",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Security Affairs, Hacking Parrot drones (DEF CON 23)",
+     "url": "https://securityaffairs.com/39363/hacking/hacking-parrot-drones.html",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "maclookup, OUI Parrot",
+     "url": "https://maclookup.app/vendors/parrot-sa",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Motif exact du SSID"
+   ],
+   "voirAussi": [
+    "parrot-bebop"
+   ]
+  },
+  {
+   "id": "parrot-bebop",
+   "nom": "Parrot Bebop 1 et 2, Disco",
+   "constructeur": "Parrot",
+   "famille": "wifi",
+   "signature": "wifi",
+   "modeles": [
+    "Bebop (2014)",
+    "Bebop 2 (2015)",
+    "Disco (2016)",
+    "Skycontroller 1 et 2"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5150,
+     "hautMHz": 5850
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi 802.11 a/b/g/n/ac",
+   "sautDeFrequence": {
+    "type": "lent",
+    "description": "Canal Wi-Fi choisi au démarrage."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "wifi",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5150,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       105
+      ],
+      "dureeRafaleMs": null,
+      "description": "Wi-Fi 20 MHz."
+     }
+    ],
+    "wifi": {
+     "ouis": [
+      "00:12:1C",
+      "00:26:7E",
+      "90:03:B7",
+      "90:3A:E6",
+      "A0:14:3D"
+     ],
+     "ssidMotifs": [
+      "^Bebop2?-[0-9A-Za-z]+$",
+      "^BebopDrone-[0-9A-Za-z]+$",
+      "^DISCO-[0-9A-Za-z]+$",
+      "^SkyController2?-[0-9A-Za-z]+$"
+     ],
+     "elementsVendeur": [],
+     "description": "Point d'accès, OUI Parrot, SSID au nom du modèle (motifs non vérifiés)."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Présence, SSID, RSSI",
+     "outil": "Scan Wi-Fi",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      1
+     ],
+     "verification": "vérifié"
+    }
+   ],
+   "chiffrement": "Réseau ouvert par défaut sur Bebop 1 (non vérifié).",
+   "statut": {
+    "etat": "abandonné",
+    "depuis": 2014,
+    "description": "Parrot a quitté le drone grand public (non vérifié).",
+    "jusque": 2019
+   },
+   "faiblesses": [
+    {
+     "titre": "Prise de contrôle et FTP ouvert",
+     "resume": "Présenté à DEF CON 23 : prise de contrôle après déconnexion du pilote, serveur FTP ouvert, retour au point de départ défaillant sous brouillage GPS.",
+     "versions": "Bebop (firmware de 2015)",
+     "consequence": "Prise de contrôle, accès et remplacement des médias.",
+     "corrige": "inconnu",
+     "annee": 2015,
+     "source": "https://securityaffairs.com/39363/hacking/hacking-parrot-drones.html",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Parrot, documentation développeur, radiocommandes (repris de la feuille 05)",
+     "url": "https://developer.parrot.com/docs/sphinx/remote_controllers.html",
+     "verification": "repris"
+    },
+    {
+     "titre": "Wireshark manuf : OUI Parrot",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Security Affairs, Hacking Parrot drones (DEF CON 23)",
+     "url": "https://securityaffairs.com/39363/hacking/hacking-parrot-drones.html",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Motifs de SSID",
+    "Date de correction"
+   ],
+   "voirAussi": [
+    "parrot-anafi",
+    "parrot-ardrone"
+   ]
+  },
+  {
+   "id": "parrot-anafi",
+   "nom": "Parrot Anafi (Wi-Fi, Skycontroller 3/4, 4G sur Anafi Ai)",
+   "constructeur": "Parrot",
+   "famille": "wifi",
+   "signature": "wifi",
+   "modeles": [
+    "Anafi (2018)",
+    "Anafi USA / FPV / Thermal",
+    "Anafi Ai (2021)",
+    "Anafi UKR"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2412,
+     "hautMHz": 2462
+    },
+    {
+     "basMHz": 5745,
+     "hautMHz": 5825
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi 802.11 ; Anafi Ai ajoute la 4G",
+   "sautDeFrequence": {
+    "type": "lent",
+    "description": "Canal Wi-Fi choisi par la radiocommande, bascule 2,4 / 5,8 GHz."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "wifi",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2412,
+        2462
+       ],
+       [
+        5745,
+        5825
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       105
+      ],
+      "dureeRafaleMs": null,
+      "description": "Wi-Fi 20 MHz entre drone et Skycontroller."
+     }
+    ],
+    "wifi": {
+     "ouis": [
+      "00:12:1C",
+      "00:26:7E",
+      "90:03:B7",
+      "90:3A:E6",
+      "A0:14:3D"
+     ],
+     "ssidMotifs": [
+      "^ANAFI-[0-9A-Za-z]+$",
+      "^Anafi-?Ai-[0-9A-Za-z]+$"
+     ],
+     "elementsVendeur": [
+      "FA:0B:BC"
+     ],
+     "description": "Point d'accès, OUI Parrot (90:03:B7, A0:14:3D...). SSID ANAFI- suivi d'un identifiant (motif non vérifié). Remote ID européen ajouté par FreeFlight 6.7.4."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon"
+     ],
+     "description": "Remote ID européen ajouté par mise à jour (FreeFlight 6.7.4) ; transport à confirmer sur place."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Présence, SSID, BSSID, RSSI ; Remote ID s'il est actif",
+     "outil": "Scan Wi-Fi ; Pocs/noeud-wifi-ble",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      1
+     ],
+     "verification": "repris"
+    }
+   ],
+   "chiffrement": "WPA2 entre drone et radiocommande (non vérifié) ; 4G de l'Anafi Ai chiffrée par l'opérateur.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2018,
+    "description": "Gamme professionnelle et défense ; l'Anafi Ai passe en 4G et sort alors de notre vue."
+   },
+   "faiblesses": [
+    {
+     "titre": "Désauthentification Wi-Fi en vol",
+     "resume": "Une trame de désauthentification coupe le pilote ; le drone passe en retour automatique.",
+     "versions": "Anafi avant firmware 1.5.0",
+     "consequence": "Perte de contrôle par le pilote.",
+     "corrige": "oui",
+     "annee": 2019,
+     "source": "https://tenable.com/security/research/tra-2019-22",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2019-3944"
+     ]
+    },
+    {
+     "titre": "Plantage du serveur web",
+     "resume": "Une requête forgée arrête le serveur web embarqué.",
+     "versions": "Anafi avant firmware 1.5.0",
+     "consequence": "Déni de service.",
+     "corrige": "oui",
+     "annee": 2019,
+     "source": "https://tenable.com/security/research/tra-2019-22",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2019-3945"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Parrot, Anafi Ai connectivité (repris de la feuille 05)",
+     "url": "https://www.parrot.com/en/drones/anafi-ai/technical-documentation/connectivity",
+     "verification": "repris"
+    },
+    {
+     "titre": "Parrot, FreeFlight 6.7.4 (repris de la feuille 06)",
+     "url": "https://www.parrot.com/en/newsroom/parrot-freeflight-6.7.4-update",
+     "verification": "repris"
+    },
+    {
+     "titre": "Wireshark manuf : OUI Parrot",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, TRA-2019-22",
+     "url": "https://tenable.com/security/research/tra-2019-22",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Motif exact du SSID",
+    "Chiffrement exact"
+   ],
+   "voirAussi": [
+    "parrot-bebop",
+    "remoteid-wifi-beacon"
+   ]
+  },
+  {
+   "id": "autel-skylink",
+   "nom": "Autel SkyLink",
+   "constructeur": "Autel Robotics",
+   "famille": "liaison-proprietaire",
+   "signature": "unknown",
+   "modeles": [
+    "EVO II / II Pro (2020)",
+    "EVO II v2 / v3",
+    "EVO Lite / Lite+",
+    "EVO Nano"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850
+    },
+    {
+     "basMHz": 902,
+     "hautMHz": 928,
+     "note": "hors UE, non vérifié"
+    }
+   ],
+   "largeursMHz": [
+    10,
+    20
+   ],
+   "modulation": "OFDM (non vérifié)",
+   "sautDeFrequence": {
+    "type": "adaptatif",
+    "description": "Non documenté publiquement."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ],
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       9,
+       20
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc large et continu émis par le drone (non vérifié) : se confond avec OcuSync sans mesure fine."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "OUI Autel enregistrés (blocs de 28 bits 18:D7:93:6 et EC:5B:CD:E, voir ouis.json), utiles seulement si une puce Wi-Fi annexe émet. Pas de point d'accès Wi-Fi pour la liaison principale."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon",
+      "ble4"
+     ],
+     "description": "Remote ID sur les modèles récents (non vérifié)."
+    }
+   },
+   "decodable": [],
+   "chiffrement": "AES selon Autel (non vérifié).",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2020,
+    "description": "Deuxième constructeur grand public ; environ 7 % du marché selon NDSS 2023."
+   },
+   "faiblesses": [
+    {
+     "titre": "Géorepérage contournable",
+     "resume": "Permissions non sécurisées de setNFZEnable : on peut désactiver les zones interdites.",
+     "versions": "EVO Nano v1.6.5",
+     "consequence": "Vol dans les zones interdites ; CVSS 6,5.",
+     "corrige": "inconnu",
+     "annee": 2023,
+     "source": "https://www.tenable.com/cve/CVE-2023-47335",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2023-47335"
+     ]
+    },
+    {
+     "titre": "Déni de service du contrôle de vol",
+     "resume": "Déni de service du contrôle de vol.",
+     "versions": "EVO Nano, contrôle de vol 1.6.5",
+     "consequence": "Arrêt de service ; CVSS 5,7.",
+     "corrige": "inconnu",
+     "annee": 2024,
+     "source": "https://www.tenable.com/cve/CVE-2023-50121",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2023-50121"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Wireshark manuf : OUI Autel",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Schiller et al., NDSS 2023 : part de marché d'Autel",
+     "url": "https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2023-47335",
+     "url": "https://www.tenable.com/cve/CVE-2023-47335",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2023-50121",
+     "url": "https://www.tenable.com/cve/CVE-2023-50121",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "basse",
+   "nonVerifie": [
+    "Bandes, largeurs, modulation de SkyLink",
+    "Faiblesses sur EVO II et EVO Lite : aucune trouvée"
+   ],
+   "voirAussi": [
+    "dji-ocusync2"
+   ]
+  },
+  {
+   "id": "wifi-jouet",
+   "nom": "Drones jouets Wi-Fi (caméra FPV par téléphone)",
+   "constructeur": "Divers (JJRC, Eachine, Holy Stone, Hubsan bas de gamme, sans marque)",
+   "famille": "wifi",
+   "signature": "wifi",
+   "modeles": [
+    "E58, E88, XS809, JJRC H-series, quadricoptères « WiFi FPV » sans marque"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi 802.11n ; commande parfois en 2,4 GHz propriétaire (puces type nRF24 ou XN297, non vérifié)",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Point d'accès sur canal fixe."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "wifi",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       105
+      ],
+      "dureeRafaleMs": null,
+      "description": "Wi-Fi 20 MHz, vidéo MJPEG ou H.264 en UDP."
+     }
+    ],
+    "wifi": {
+     "ouis": [
+      "00:0C:BF",
+      "98:AA:FC"
+     ],
+     "ssidMotifs": [
+      "^WIFI[-_]UFO[-_]?[0-9A-Fa-f]+",
+      "^WiFi[-_]?FPV",
+      "^FPV[-_]WIFI",
+      "^HD[-_]?720P",
+      "^HD[-_]?FPV",
+      "^JJRC[-_]",
+      "^E58[-_]",
+      "^Drone[-_][0-9A-Fa-f]{4,}"
+     ],
+     "elementsVendeur": [],
+     "description": "Point d'accès ouvert. OUI souvent celui du fabricant de la puce Wi-Fi et non du drone. Motifs de SSID non vérifiés : à compléter sur place. Holy Stone (00:0C:BF) et Hubsan (98:AA:FC:7) ont un OUI à leur nom."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun (moins de 250 g en général)."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Présence, SSID, RSSI ; flux vidéo en clair pour un client associé",
+     "outil": "Scan Wi-Fi",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      1
+     ],
+     "verification": "vérifié"
+    }
+   ],
+   "chiffrement": "Aucun en général (réseau ouvert).",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2015,
+    "description": "Très répandus, bas de gamme."
+   },
+   "faiblesses": [
+    {
+     "titre": "Réseau ouvert, commandes UDP sans authentification",
+     "resume": "La plupart des drones jouets Wi-Fi créent un réseau ouvert et acceptent les commandes de tout client associé.",
+     "versions": "Générique",
+     "consequence": "Prise de contrôle par toute personne à portée.",
+     "corrige": "par conception",
+     "annee": null,
+     "source": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "non vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "Wireshark manuf : Holy Stone, Hubsan",
+     "url": "https://www.wireshark.org/download/automated/data/manuf",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "basse",
+   "nonVerifie": [
+    "Motifs de SSID",
+    "Absence d'authentification : constat général, pas de source primaire ouverte"
+   ],
+   "voirAussi": [
+    "ryze-tello"
+   ]
+  },
+  {
+   "id": "video-analogique-58",
+   "nom": "Vidéo analogique FPV 5,8 GHz",
+   "constructeur": "Divers (TBS, Rush, Foxeer, AKK...)",
+   "famille": "video-fpv",
+   "signature": "analog-video",
+   "modeles": [
+    "Tout drone FPV analogique, y compris drones de course et drones de combat bas coût"
+   ],
+   "bandes": [
+    {
+     "basMHz": 5645,
+     "hautMHz": 5945,
+     "note": "Raceband 5658 à 5917 MHz ; légal en UE : 5725 à 5875 MHz, 25 mW PIRE"
+    }
+   ],
+   "largeursMHz": [
+    6,
+    30
+   ],
+   "modulation": "FM analogique (vidéo composite PAL/NTSC + sous-porteuse audio)",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Canal fixe choisi par le pilote (bandes A, B, E, F, R)."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        5645,
+        5945
+       ]
+      ],
+      "largeurMHz": [
+       6,
+       20
+      ],
+      "forme": "fm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Porteuse FM continue d'environ 6 MHz occupés, centrée sur un canal Raceband (5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917 MHz). Raies à 15,6 kHz (lignes PAL) dans le spectre démodulé."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Invisible en Wi-Fi."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun en général."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Image vidéo en clair (démodulation FM puis synchronisation ligne / trame)",
+     "outil": "PySDR (exemple Python), GNU Radio",
+     "debitMinMEchS": 8,
+     "effortHeures": [
+      3,
+      8
+     ],
+     "verification": "repris",
+     "url": "https://pysdr.org/content/fpv_video.html",
+     "materiel": "HackRF à 8 à 20 Méch/s ou RSA306B"
+    }
+   ],
+   "chiffrement": "Aucun.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2010,
+    "description": "Ancien mais encore massivement utilisé, notamment sur les drones FPV bon marché."
+   },
+   "faiblesses": [
+    {
+     "titre": "Vidéo en clair",
+     "resume": "Tout récepteur 5,8 GHz réglé sur le canal voit l'image du pilote.",
+     "versions": "Toutes",
+     "consequence": "Interception de la vidéo ; le canal révèle aussi la présence du drone.",
+     "corrige": "par conception",
+     "annee": null,
+     "source": "https://pysdr.org/content/fpv_video.html",
+     "verification": "repris"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "PySDR, Analog FPV Video Signals (repris de la feuille 05)",
+     "url": "https://pysdr.org/content/fpv_video.html",
+     "verification": "repris"
+    },
+    {
+     "titre": "O. Liang, FPV channels (repris de la feuille 05)",
+     "url": "https://oscarliang.com/fpv-channels/",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "haute",
+   "nonVerifie": [
+    "Absence de chiffrement : vraie par construction (FM analogique), pas de source qui l'écrive"
+   ],
+   "voirAussi": [
+    "dji-fpv-numerique",
+    "walksnail-avatar",
+    "hdzero"
+   ]
+  },
+  {
+   "id": "dji-fpv-numerique",
+   "nom": "DJI FPV numérique (DJI FPV, Avata, O3 Air Unit)",
+   "constructeur": "DJI",
+   "famille": "video-fpv",
+   "signature": "dji",
+   "modeles": [
+    "DJI Digital FPV System / Air Unit (2019)",
+    "DJI FPV (2021)",
+    "Avata (2022)",
+    "O3 Air Unit (2022)",
+    "Avata 2 et O4 : voir dji-o4"
+   ],
+   "bandes": [
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850
+    },
+    {
+     "basMHz": 5170,
+     "hautMHz": 5250,
+     "note": "selon région, non vérifié"
+    }
+   ],
+   "largeursMHz": [
+    20,
+    40
+   ],
+   "modulation": "OFDM",
+   "sautDeFrequence": {
+    "type": "lent",
+    "description": "Canal fixe ou automatique."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       18,
+       40
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc OFDM de 20 MHz (25 Mbit/s) ou 40 MHz (50 Mbit/s), continu, à 5,8 GHz."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Invisible en Wi-Fi."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon",
+      "ble4"
+     ],
+     "description": "Modèles marqués C1 ou C2, ou mis à jour : Remote ID européen, en balise Wi-Fi chez DJI (SSID « RID- » suivi du numéro de série). Le numéro de série commence par 1581F (préfixe constructeur DJI, à recouper sur place)."
+    }
+   },
+   "decodable": [],
+   "chiffrement": "Non documenté publiquement (non vérifié).",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2019,
+    "description": "Remplacé par O4 à partir de 2024-2025."
+   },
+   "faiblesses": [],
+   "sources": [
+    {
+     "titre": "DJI, O4 Air Unit (comparaison de génération, repris de la feuille 05)",
+     "url": "https://www.dji.com/o4-air-unit/specs",
+     "verification": "repris"
+    },
+    {
+     "titre": "O. Liang, FPV channels : DJI et Walksnail 20 ou 40 MHz, HDZero 27 MHz, analogique 30 MHz",
+     "url": "https://oscarliang.com/fpv-channels/",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "basse",
+   "nonVerifie": [
+    "Largeurs par génération",
+    "Présence d'un DroneID",
+    "Chiffrement"
+   ],
+   "voirAussi": [
+    "dji-o4",
+    "video-analogique-58"
+   ]
+  },
+  {
+   "id": "walksnail-avatar",
+   "nom": "Walksnail Avatar HD",
+   "constructeur": "Caddx / Walksnail",
+   "famille": "video-fpv",
+   "signature": "unknown",
+   "modeles": [
+    "Avatar HD Pro Kit, Avatar Mini, Moonlight (2022)"
+   ],
+   "bandes": [
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850
+    }
+   ],
+   "largeursMHz": [
+    20,
+    40
+   ],
+   "modulation": "OFDM (non vérifié)",
+   "sautDeFrequence": {
+    "type": "lent",
+    "description": "Canal fixe."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        5725,
+        5850
+       ]
+      ],
+      "largeurMHz": [
+       18,
+       40
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc numérique de 20 MHz (25 Mbit/s) ou 40 MHz (50 Mbit/s), continu, à 5,8 GHz."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Invisible en Wi-Fi."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun."
+    }
+   },
+   "decodable": [],
+   "chiffrement": "Non vérifié.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2022,
+    "description": "Concurrent de DJI en FPV numérique."
+   },
+   "faiblesses": [],
+   "sources": [
+    {
+     "titre": "O. Liang, FPV channels (repris de la feuille 05)",
+     "url": "https://oscarliang.com/fpv-channels/",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Modulation et chiffrement"
+   ],
+   "voirAussi": [
+    "dji-fpv-numerique",
+    "hdzero"
+   ]
+  },
+  {
+   "id": "hdzero",
+   "nom": "HDZero",
+   "constructeur": "Divimath",
+   "famille": "video-fpv",
+   "signature": "unknown",
+   "modeles": [
+    "VTX HDZero (Race, Whoop, Freestyle) depuis 2021"
+   ],
+   "bandes": [
+    {
+     "basMHz": 5645,
+     "hautMHz": 5945,
+     "note": "canaux Raceband"
+    }
+   ],
+   "largeursMHz": [
+    27
+   ],
+   "modulation": "Numérique à faible latence, non compressé par trames (non vérifié)",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Canal Raceband fixe."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "video",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        5645,
+        5945
+       ]
+      ],
+      "largeurMHz": [
+       25,
+       30
+      ],
+      "forme": "ofdm-continu",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Bloc numérique continu de 27 MHz centré sur un canal Raceband."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Invisible en Wi-Fi."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun."
+    }
+   },
+   "decodable": [],
+   "chiffrement": "Aucun d'après la communauté (non vérifié).",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2021,
+    "description": "Apprécié en course pour sa latence fixe."
+   },
+   "faiblesses": [],
+   "sources": [
+    {
+     "titre": "O. Liang, FPV channels (repris de la feuille 05)",
+     "url": "https://oscarliang.com/fpv-channels/",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Chiffrement"
+   ],
+   "voirAussi": [
+    "video-analogique-58"
+   ]
+  },
+  {
+   "id": "remoteid-ble4",
+   "nom": "Remote ID, Bluetooth 4 (legacy advertising)",
+   "constructeur": "Norme ASTM F3411 / ASD-STAN EN 4709-002",
+   "famille": "remote-id",
+   "signature": "unknown",
+   "modeles": [
+    "Drones de classe C1 à C3 (UE), modules d'identification additionnels, DJI, Parrot, Autel récents"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2402,
+     "hautMHz": 2480,
+     "note": "canaux d'annonce 37, 38, 39 (2402, 2426, 2480 MHz)"
+    }
+   ],
+   "largeursMHz": [
+    2
+   ],
+   "modulation": "GFSK 1 Mbit/s",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Annonce sur les trois canaux d'annonce BLE."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "remote-id",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2401,
+        2403
+       ],
+       [
+        2425,
+        2427
+       ],
+       [
+        2479,
+        2481
+       ]
+      ],
+      "largeurMHz": [
+       1,
+       2
+      ],
+      "forme": "ble",
+      "cadenceMs": [
+       100,
+       1000
+      ],
+      "dureeRafaleMs": [
+       0.1,
+       0.4
+      ],
+      "description": "Paquets BLE très courts sur les canaux 37, 38 et 39, plusieurs par seconde."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": "Rien en Wi-Fi."
+    },
+    "ble": {
+     "uuidsService": [
+      "0xFFFA"
+     ],
+     "description": "Service data UUID 0xFFFA, code d'application 0x0D, un message de 25 octets par annonce. Adresse MAC souvent aléatoire."
+    },
+    "remoteId": {
+     "transports": [
+      "ble4"
+     ],
+     "description": "Basic ID (numéro de série), Location/Vector, System (position du pilote), Operator ID, Self ID, au moins 1 Hz."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Tous les messages Remote ID",
+     "outil": "Pocs/noeud-wifi-ble ; OpenDroneID receiver-android ; Drone Scanner",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      2
+     ],
+     "verification": "repris",
+     "url": "https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md",
+     "materiel": "Téléphone ou PC Bluetooth"
+    }
+   ],
+   "chiffrement": "Aucun, par conception (la norme impose la diffusion en clair).",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2022,
+    "description": "Obligatoire en UE pour les classes C1 à C3 au 1er janvier 2024, aux États-Unis au 16 mars 2024."
+   },
+   "faiblesses": [
+    {
+     "titre": "Aucune authentification des messages",
+     "resume": "La norme F3411 ne définit que le cadre du message d'authentification ; un observateur ne peut pas savoir si un message vient d'un vrai drone, et l'adresse MAC et l'identifiant sont usurpables, sans protection contre le rejeu.",
+     "versions": "Toutes implémentations",
+     "consequence": "Faux drones et fausses positions ; recouper avec la mesure radio.",
+     "corrige": "par conception",
+     "annee": 2024,
+     "source": "https://www.rfc-editor.org/rfc/rfc9575.html",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Récepteurs qui acceptent l'usurpation",
+     "resume": "Les applications de réception affichent des drones forgés sans alerte.",
+     "versions": "OpenDroneID OSM 3.5.1 ; Dronetag Drone Scanner 1.5.2",
+     "consequence": "Opérateur trompé ; CVSS 8,2.",
+     "corrige": "inconnu",
+     "annee": 2024,
+     "source": "https://www.tenable.com/cve/CVE-2024-22519",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2024-22519",
+      "CVE-2024-22520"
+     ]
+    },
+    {
+     "titre": "Injection dans un récepteur Remote ID",
+     "resume": "Le récepteur DroneScout ds230 accepte des messages injectés qui écartent les vraies données, et se met à jour sans vérifier le certificat.",
+     "versions": "BlueMark DroneScout ds230 avant 20230605-1350",
+     "consequence": "Fausses données affichées, prise de contrôle du récepteur ; CVSS jusqu'à 9,3.",
+     "corrige": "oui",
+     "annee": 2023,
+     "source": "https://nozominetworks.com/blog/nozomi-networks-discovers-three-vulnerabilities-affecting-bluemark-dronescout-ds230-remote-id-receiver",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2023-31191",
+      "CVE-2023-29156",
+      "CVE-2023-31190"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "opendroneid-core-c, README (repris de la feuille 06)",
+     "url": "https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md",
+     "verification": "repris"
+    },
+    {
+     "titre": "EASA, Remote ID obligatoire en Europe (repris de la feuille 06)",
+     "url": "https://www.easa.europa.eu/en/document-library/general-publications/remote-identification-will-become-mandatory-drones-across",
+     "verification": "repris"
+    },
+    {
+     "titre": "Drone-Lab, opendroneid-vulnerability (repris de la feuille 06)",
+     "url": "https://github.com/Drone-Lab/opendroneid-vulnerability",
+     "verification": "repris"
+    },
+    {
+     "titre": "IMAV 2024, absence de signature (repris de la feuille 06)",
+     "url": "https://www.imavs.org/papers/2024/27.pdf",
+     "verification": "repris"
+    },
+    {
+     "titre": "RFC 9575, DRIP authentication formats, 2024",
+     "url": "https://www.rfc-editor.org/rfc/rfc9575.html",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2024-22519",
+     "url": "https://www.tenable.com/cve/CVE-2024-22519",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Nozomi Networks, BlueMark DroneScout ds230",
+     "url": "https://nozominetworks.com/blog/nozomi-networks-discovers-three-vulnerabilities-affecting-bluemark-dronescout-ds230-remote-id-receiver",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "haute",
+   "nonVerifie": [],
+   "voirAussi": [
+    "remoteid-ble5-lr",
+    "remoteid-wifi-beacon",
+    "remoteid-wifi-nan",
+    "fr-signalement-electronique"
+   ]
+  },
+  {
+   "id": "remoteid-ble5-lr",
+   "nom": "Remote ID, Bluetooth 5 longue portée (coded PHY)",
+   "constructeur": "Norme ASTM F3411 / EN 4709-002",
+   "famille": "remote-id",
+   "signature": "unknown",
+   "modeles": [
+    "Modules et drones récents qui l'activent"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2402,
+     "hautMHz": 2480
+    }
+   ],
+   "largeursMHz": [
+    2
+   ],
+   "modulation": "GFSK codé (coded PHY S=8), annonce étendue",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Annonce étendue : en-tête sur canal d'annonce, données sur un canal secondaire."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "remote-id",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2402,
+        2480
+       ]
+      ],
+      "largeurMHz": [
+       1,
+       2
+      ],
+      "forme": "ble",
+      "cadenceMs": [
+       100,
+       1000
+      ],
+      "dureeRafaleMs": [
+       1,
+       4
+      ],
+      "description": "Paquets BLE longs (coded PHY, débit 125 kbit/s) contenant un pack de messages."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": ""
+    },
+    "ble": {
+     "uuidsService": [
+      "0xFFFA"
+     ],
+     "description": "Annonce étendue avec pack de messages. Exige une puce qui reçoit le coded PHY (Android : isLeCodedPhySupported ; pas macOS)."
+    },
+    "remoteId": {
+     "transports": [
+      "ble5-lr"
+     ],
+     "description": "Mêmes messages que le BLE 4, groupés en pack."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Tous les messages Remote ID",
+     "outil": "receiver-android sur téléphone compatible ; ESP32-S3/C3",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      1,
+      4
+     ],
+     "verification": "repris",
+     "url": "https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md"
+    }
+   ],
+   "chiffrement": "Aucun, par conception.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2022,
+    "description": "Optionnel ; portée bien supérieure au BLE 4."
+   },
+   "faiblesses": [
+    {
+     "titre": "Aucune authentification des messages",
+     "resume": "Comme pour le BLE 4.",
+     "versions": "Toutes",
+     "consequence": "Faux drones annoncés.",
+     "corrige": "par conception",
+     "annee": 2024,
+     "source": "https://github.com/Drone-Lab/opendroneid-vulnerability",
+     "verification": "repris",
+     "cve": [
+      "CVE-2024-22519"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "opendroneid-core-c, README (repris de la feuille 06)",
+     "url": "https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "haute",
+   "nonVerifie": [
+    "Durée exacte des paquets coded PHY (calcul, non mesurée)"
+   ],
+   "voirAussi": [
+    "remoteid-ble4"
+   ]
+  },
+  {
+   "id": "remoteid-wifi-beacon",
+   "nom": "Remote ID, balise Wi-Fi",
+   "constructeur": "Norme ASTM F3411 / EN 4709-002",
+   "famille": "remote-id",
+   "signature": "wifi",
+   "modeles": [
+    "DJI C1/C2 (Mini 4 Pro...), Parrot Anafi après FreeFlight 6.7.4, modules additionnels"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    },
+    {
+     "basMHz": 5725,
+     "hautMHz": 5850,
+     "note": "possible selon le drone"
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Balise 802.11 (OFDM ou DSSS)",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Canal Wi-Fi fixe, souvent 6 à 2,4 GHz (à vérifier)."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "remote-id",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       1000
+      ],
+      "dureeRafaleMs": [
+       0.1,
+       0.5
+      ],
+      "description": "Balises Wi-Fi courtes et régulières."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [
+      "^RID-[0-9A-Z]+$"
+     ],
+     "elementsVendeur": [
+      "FA:0B:BC"
+     ],
+     "description": "Élément vendeur 221, OUI FA:0B:BC, type 0x0D. Chez DJI, SSID « RID- » + numéro de série."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-beacon"
+     ],
+     "description": "Pack de messages Remote ID dans la balise."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Tous les messages Remote ID",
+     "outil": "Pocs/noeud-wifi-ble (scan netsh, CoreWLAN ou mode moniteur) ; Kismet ; Wireshark",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      0,
+      2
+     ],
+     "verification": "repris",
+     "url": "https://mavlink.io/en/services/opendroneid.html"
+    }
+   ],
+   "chiffrement": "Aucun, par conception.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2022,
+    "description": "Transport choisi par DJI en Europe."
+   },
+   "faiblesses": [
+    {
+     "titre": "Aucune authentification des messages",
+     "resume": "Les balises sont forgeables avec un ESP32 bon marché (outils publics de démonstration).",
+     "versions": "Toutes",
+     "consequence": "Faux drones annoncés ; recouper avec la mesure radio.",
+     "corrige": "par conception",
+     "annee": 2024,
+     "source": "https://github.com/jjshoots/RemoteIDSpoofer",
+     "verification": "repris"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "MAVLink, Open Drone ID (repris de la feuille 06)",
+     "url": "https://mavlink.io/en/services/opendroneid.html",
+     "verification": "repris"
+    },
+    {
+     "titre": "DJI Enterprise, Remote ID dans l'UE (repris de la feuille 06)",
+     "url": "https://enterprise-insights.dji.com/blog/navigating-remote-id-compliance-for-drone-operations-in-the-eu",
+     "verification": "repris"
+    },
+    {
+     "titre": "RemoteIDSpoofer (repris de la feuille 06)",
+     "url": "https://github.com/jjshoots/RemoteIDSpoofer",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "haute",
+   "nonVerifie": [
+    "Canal Wi-Fi utilisé par DJI"
+   ],
+   "voirAussi": [
+    "remoteid-ble4",
+    "dji-wifi"
+   ]
+  },
+  {
+   "id": "remoteid-wifi-nan",
+   "nom": "Remote ID, Wi-Fi NAN (Neighbor Awareness Networking)",
+   "constructeur": "Norme ASTM F3411 / EN 4709-002",
+   "famille": "remote-id",
+   "signature": "wifi",
+   "modeles": [
+    "Peu répandu ; certains modules"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2437,
+     "hautMHz": 2437,
+     "note": "canal 6"
+    },
+    {
+     "basMHz": 5745,
+     "hautMHz": 5745,
+     "note": "canal 149"
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Trame d'action 802.11",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Canaux de découverte NAN."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "remote-id",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2427,
+        2447
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       1000
+      ],
+      "dureeRafaleMs": [
+       0.1,
+       0.5
+      ],
+      "description": "Trames courtes sur le canal 6."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [
+      "50:6F:9A"
+     ],
+     "description": "Trame d'action NAN, OUI Wi-Fi Alliance 50:6F:9A type 0x13, service org.opendroneid.remoteid. Nécessite le mode moniteur ou Wi-Fi Aware (Android)."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "wifi-nan"
+     ],
+     "description": "Pack de messages Remote ID."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Tous les messages Remote ID",
+     "outil": "Pocs/noeud-wifi-ble (mode moniteur) ; receiver-android avec Wi-Fi Aware",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      1,
+      4
+     ],
+     "verification": "repris",
+     "url": "https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md"
+    }
+   ],
+   "chiffrement": "Aucun, par conception.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2022,
+    "description": "Transport optionnel, rare."
+   },
+   "faiblesses": [
+    {
+     "titre": "Aucune authentification des messages",
+     "resume": "Comme les autres transports.",
+     "versions": "Toutes",
+     "consequence": "Faux drones annoncés.",
+     "corrige": "par conception",
+     "annee": 2024,
+     "source": "https://github.com/Drone-Lab/opendroneid-vulnerability",
+     "verification": "repris",
+     "cve": [
+      "CVE-2024-22519"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "opendroneid-core-c, README (repris de la feuille 06)",
+     "url": "https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Canal 149 en UE"
+   ],
+   "voirAussi": [
+    "remoteid-wifi-beacon"
+   ]
+  },
+  {
+   "id": "fr-signalement-electronique",
+   "nom": "Signalement électronique français (arrêté du 27 décembre 2019)",
+   "constructeur": "Réglementation française (DGAC)",
+   "famille": "remote-id",
+   "signature": "wifi",
+   "modeles": [
+    "Drones de plus de 800 g en France, modules type Beacon (non vérifié)"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Balise Wi-Fi 802.11",
+   "sautDeFrequence": {
+    "type": "aucun",
+    "description": "Canal fixe."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "remote-id",
+      "emetteur": "drone",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": [
+       100,
+       3000
+      ],
+      "dureeRafaleMs": null,
+      "description": "Trames Wi-Fi au plus toutes les 3 s ou tous les 30 m (projet d'arrêté)."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [
+      "6A:5C:35"
+     ],
+     "description": "Balise 802.11n à 2,4 GHz en diffusion. Identifiant de 30 octets : trigramme constructeur, modèle, numéro de série. OUI 6A:5C:35 enregistré au nom du SGDSN (CID, 2019) ; son usage dans la balise n'est pas confirmé."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [
+      "fr-signalement"
+     ],
+     "description": "Identifiant, position, altitude, vitesse, route, point de décollage."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Identifiant et positions",
+     "outil": "Wireshark (dissecteur), Kismet, ou décodeur maison",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      2,
+      4
+     ],
+     "verification": "non vérifié",
+     "url": "https://www.ecologie.gouv.fr/sites/default/files/documents/DSAC_signalement_electronique_trigramme_constructeur.pdf"
+    }
+   ],
+   "chiffrement": "Aucun.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2020,
+    "description": "Obligatoire depuis le 29 juin 2020 en France pour les drones de plus de 800 g ; coexiste avec le Remote ID européen."
+   },
+   "faiblesses": [
+    {
+     "titre": "Message non chiffré et non authentifié",
+     "resume": "Le projet d'arrêté précise que le message n'est pas chiffré ; aucune signature.",
+     "versions": "Toutes",
+     "consequence": "Lecture par tous, faux signalements possibles (l'émission volontaire d'un faux signalement est une contravention, art. R. 20-29-8 du CPCE).",
+     "corrige": "par conception",
+     "annee": 2019,
+     "source": "https://members.wto.org/crnattachments/2018/TBT/FRA/18_2739_00_f.pdf",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "DSAC, signalement électronique, trigramme constructeur (repris de la feuille 06)",
+     "url": "https://www.ecologie.gouv.fr/sites/default/files/documents/DSAC_signalement_electronique_trigramme_constructeur.pdf",
+     "verification": "repris"
+    },
+    {
+     "titre": "Projet d'arrêté notifié à l'OMC, 2018",
+     "url": "https://members.wto.org/crnattachments/2018/TBT/FRA/18_2739_00_f.pdf",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Décret 2019-1114 notifié à l'UE (TRIS)",
+     "url": "https://technical-regulation-information-system.ec.europa.eu/en/notification/18057/text/F/FR",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "DJI Enterprise, Remote ID français : format FR de 30 caractères, AlphaTango",
+     "url": "https://enterprise-insights.dji.com/blog/how-to-make-your-dji-drone-compliant-with-french-remote-id?hsLang=en",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "maclookup, 6A:5C:35 (SGDSN)",
+     "url": "https://maclookup.app/macaddress/6a5c35",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Texte final de l'arrêté (Légifrance inaccessible) : sous-type de trame et usage de l'OUI 6A:5C:35"
+   ],
+   "voirAussi": [
+    "remoteid-wifi-beacon"
+   ]
+  },
+  {
+   "id": "mavlink",
+   "nom": "MAVLink (télémétrie et commande)",
+   "constructeur": "Dronecode / ArduPilot / PX4",
+   "famille": "telemetrie",
+   "signature": "unknown",
+   "modeles": [
+    "Drones ArduPilot et PX4, drones de fabrication artisanale, certains drones militaires bas coût"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400,
+     "hautMHz": 2483.5,
+     "note": "MAVLink sur Wi-Fi (ESP8266, routeurs)"
+    },
+    {
+     "basMHz": 433,
+     "hautMHz": 435,
+     "note": "radios SiK, hors sujet ici"
+    },
+    {
+     "basMHz": 863,
+     "hautMHz": 870,
+     "note": "radios SiK, hors sujet ici"
+    }
+   ],
+   "largeursMHz": [
+    20
+   ],
+   "modulation": "Wi-Fi (UDP) ou GFSK à saut de fréquence (radios SiK)",
+   "sautDeFrequence": {
+    "type": "rapide",
+    "description": "Radios SiK : FHSS et TDM synchrone. Sur Wi-Fi : aucun."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "telemetrie",
+      "emetteur": "les deux",
+      "bandesMHz": [
+       [
+        2400,
+        2483.5
+       ]
+      ],
+      "largeurMHz": [
+       16.6,
+       20
+      ],
+      "forme": "wifi",
+      "cadenceMs": null,
+      "dureeRafaleMs": null,
+      "description": "Wi-Fi 20 MHz ; rien de distinctif au spectre."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [
+      "^ArduPilot",
+      "^ArduCopter",
+      "^PX4",
+      "^MAVLink",
+      "^ESP-?[0-9A-F]{6}$"
+     ],
+     "elementsVendeur": [],
+     "description": "Point d'accès d'un pont Wi-Fi (ESP8266 / ESP32) : SSID par défaut type ArduPilot ou ESP-xxxxxx (non vérifié). Trames UDP vers le port 14550 en mode moniteur sur un réseau ouvert."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "ArduPilot sait piloter un module Remote ID (ArduRemoteID)."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Position, attitude, mode de vol, batterie, plan de vol, si le réseau est ouvert",
+     "outil": "Wireshark (dissecteur MAVLink), pymavlink",
+     "debitMinMEchS": null,
+     "effortHeures": [
+      2,
+      6
+     ],
+     "verification": "non vérifié",
+     "url": "https://mavlink.io/en/guide/message_signing.html"
+    }
+   ],
+   "chiffrement": "Aucun dans le protocole. La signature MAVLink 2 (authentification, pas de chiffrement) est optionnelle et rarement activée.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2009,
+    "description": "MAVLink 1 ancien ; MAVLink 2 depuis 2017 (non vérifié)."
+   },
+   "faiblesses": [
+    {
+     "titre": "MAVLink 1 sans authentification",
+     "resume": "MAVLink 1 n'a ni authentification ni autorisation ; MAVLink 2 propose une signature HMAC optionnelle.",
+     "versions": "MAVLink 1 ; MAVLink 2 sans signature",
+     "consequence": "Lecture de la télémétrie et commandes acceptées de n'importe qui sur le lien ; CVSS 9,8.",
+     "corrige": "partiel",
+     "annee": 2020,
+     "source": "https://www.tenable.com/cve/CVE-2020-10282",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2020-10282"
+     ]
+    },
+    {
+     "titre": "PX4 accepte tout sans signature",
+     "resume": "Sans signature MAVLink 2, PX4 accepte tout message, y compris SERIAL_CONTROL qui ouvre un shell.",
+     "versions": "PX4 (avis CISA ICSA-26-090-02)",
+     "consequence": "Prise de contrôle ; CVSS 9,8.",
+     "corrige": "inconnu",
+     "annee": 2026,
+     "source": "https://www.tenable.com/cve/CVE-2026-1579",
+     "verification": "vérifié",
+     "cve": [
+      "CVE-2026-1579"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "titre": "MAVLink, Message Signing",
+     "url": "https://mavlink.io/en/guide/message_signing.html",
+     "verification": "non vérifié"
+    },
+    {
+     "titre": "ArduPilot, radios SiK (repris de la feuille 05)",
+     "url": "https://ardupilot.org/copter/docs/common-3dr-radio-advanced-configuration-and-technical-information.html",
+     "verification": "repris"
+    },
+    {
+     "titre": "Tenable, CVE-2020-10282",
+     "url": "https://www.tenable.com/cve/CVE-2020-10282",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Tenable, CVE-2026-1579",
+     "url": "https://www.tenable.com/cve/CVE-2026-1579",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "SSID par défaut des ponts Wi-Fi MAVLink"
+   ],
+   "voirAussi": [
+    "elrs-24"
+   ]
+  },
+  {
+   "id": "elrs-24",
+   "nom": "ExpressLRS 2,4 GHz",
+   "constructeur": "ExpressLRS (libre)",
+   "famille": "radiocommande",
+   "signature": "elrs",
+   "modeles": [
+    "Radiocommandes et récepteurs ELRS 2,4 GHz (RadioMaster, BetaFPV, Happymodel...)"
+   ],
+   "bandes": [
+    {
+     "basMHz": 2400.4,
+     "hautMHz": 2479.4,
+     "note": "80 canaux de 1 MHz"
+    }
+   ],
+   "largeursMHz": [
+    0.8
+   ],
+   "modulation": "LoRa, FLRC ou FSK (puce SX1280)",
+   "sautDeFrequence": {
+    "type": "rapide",
+    "description": "Saut sur 80 canaux, séquence tirée de la phrase d'appairage."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "commande",
+      "emetteur": "pilote",
+      "bandesMHz": [
+       [
+        2400,
+        2480
+       ]
+      ],
+      "largeurMHz": [
+       0.5,
+       1.2
+      ],
+      "forme": "rafales-saut",
+      "cadenceMs": [
+       1,
+       20
+      ],
+      "dureeRafaleMs": [
+       0.1,
+       8
+      ],
+      "description": "Rafales de 0,6 à 0,8 MHz qui sautent sur une grille de 1 MHz, 50 à 1000 paquets par seconde. Le drone renvoie peu de télémétrie."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [
+      "^ExpressLRS"
+     ],
+     "elementsVendeur": [],
+     "description": "Aucun Wi-Fi en vol. Le module ouvre un point d'accès « ExpressLRS TX » ou « ExpressLRS RX » pour la configuration seulement (non vérifié)."
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": "Certains modules offrent le joystick Bluetooth (non vérifié)."
+    },
+    "remoteId": {
+     "transports": [],
+     "description": "Aucun."
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Démodulation LoRa d'un canal ; contenu inexploitable sans la phrase d'appairage",
+     "outil": "gr-lora_sdr (EPFL)",
+     "debitMinMEchS": 2,
+     "effortHeures": [
+      6,
+      16
+     ],
+     "verification": "repris",
+     "url": "https://github.com/tapparelj/gr-lora_sdr"
+    }
+   ],
+   "chiffrement": "Aucun chiffrement ; la phrase d'appairage sert d'identifiant, pas de clé.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2018,
+    "description": "Projet lancé en 2018 ; standard de fait en FPV, y compris sur des drones militaires bon marché."
+   },
+   "faiblesses": [
+    {
+     "titre": "Appairage dérivable et séquence de saut prévisible (NCC Group)",
+     "resume": "Le paquet de synchronisation révèle 3 octets sur 4 de l'identifiant, l'initialisation du CRC utilise l'identifiant, et le générateur pseudo-aléatoire répète les séquences de saut.",
+     "versions": "Versions de 2022, non précisées",
+     "consequence": "Un tiers peut prendre le contrôle d'un récepteur après écoute ; le projet dit que la phrase d'appairage n'est pas une sécurité.",
+     "corrige": "inconnu",
+     "annee": 2022,
+     "source": "https://securityaffairs.com/133146/hacking/expresslrs-protocol-flaws-drones-takeover.html",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "ExpressLRS, FHSS.cpp (repris de la feuille 05)",
+     "url": "https://raw.githubusercontent.com/ExpressLRS/ExpressLRS/master/src/lib/FHSS/FHSS.cpp",
+     "verification": "repris"
+    },
+    {
+     "titre": "ExpressLRS, common.cpp (repris de la feuille 05)",
+     "url": "https://raw.githubusercontent.com/ExpressLRS/ExpressLRS/master/src/src/common.cpp",
+     "verification": "repris"
+    },
+    {
+     "titre": "ExpressLRS, Signal Health (repris de la feuille 05)",
+     "url": "https://www.expresslrs.org/info/signal-health/",
+     "verification": "repris"
+    },
+    {
+     "titre": "Security Affairs, avis NCC Group sur ExpressLRS, juillet 2022",
+     "url": "https://securityaffairs.com/133146/hacking/expresslrs-protocol-flaws-drones-takeover.html",
+     "verification": "vérifié"
+    },
+    {
+     "titre": "Wikipédia, ExpressLRS",
+     "url": "https://en.wikipedia.org/wiki/ExpressLRS",
+     "verification": "vérifié"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [
+    "Avis NCC Group lu de seconde main ; correctif non documenté"
+   ],
+   "voirAussi": [
+    "elrs-868",
+    "crossfire"
+   ]
+  },
+  {
+   "id": "elrs-868",
+   "nom": "ExpressLRS 868 MHz (fiche courte, hors périmètre 2,4 / 5,8 GHz)",
+   "constructeur": "ExpressLRS (libre)",
+   "famille": "radiocommande",
+   "signature": "elrs",
+   "modeles": [
+    "Radiocommandes ELRS 900 MHz en domaine EU868"
+   ],
+   "bandes": [
+    {
+     "basMHz": 863.275,
+     "hautMHz": 869.575,
+     "note": "13 canaux espacés de 525 kHz"
+    }
+   ],
+   "largeursMHz": [
+    0.5
+   ],
+   "modulation": "LoRa SF5 à SF9 (SX127x), FSK en K1000",
+   "sautDeFrequence": {
+    "type": "rapide",
+    "description": "Saut toutes les 2 à 4 rafales sur 13 canaux."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "commande",
+      "emetteur": "pilote",
+      "bandesMHz": [
+       [
+        863,
+        870
+       ]
+      ],
+      "largeurMHz": [
+       0.4,
+       0.6
+      ],
+      "forme": "rafales-saut",
+      "cadenceMs": [
+       4,
+       40
+      ],
+      "dureeRafaleMs": [
+       4,
+       30
+      ],
+      "description": "Rafales de 500 kHz sur la grille 863,275 + k × 0,525 MHz. Détail sur la feuille 05."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": ""
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": ""
+    }
+   },
+   "decodable": [
+    {
+     "quoi": "Démodulation LoRa ; contenu lié à la phrase d'appairage",
+     "outil": "gr-lora_sdr, rpp0/gr-lora",
+     "debitMinMEchS": 1,
+     "effortHeures": [
+      6,
+      16
+     ],
+     "verification": "repris",
+     "url": "https://github.com/tapparelj/gr-lora_sdr"
+    }
+   ],
+   "chiffrement": "Aucun.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2020,
+    "description": "Mis de côté par l'équipe le 12 décembre."
+   },
+   "faiblesses": [
+    {
+     "titre": "Même faiblesse d'appairage que la version 2,4 GHz",
+     "resume": "Voir elrs-24.",
+     "versions": "Voir elrs-24",
+     "consequence": "Voir elrs-24.",
+     "corrige": "inconnu",
+     "annee": 2022,
+     "source": "https://securityaffairs.com/133146/hacking/expresslrs-protocol-flaws-drones-takeover.html",
+     "verification": "vérifié"
+    }
+   ],
+   "sources": [
+    {
+     "titre": "ExpressLRS, FHSS.cpp (repris de la feuille 05)",
+     "url": "https://raw.githubusercontent.com/ExpressLRS/ExpressLRS/master/src/lib/FHSS/FHSS.cpp",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "moyenne",
+   "nonVerifie": [],
+   "voirAussi": [
+    "elrs-24"
+   ]
+  },
+  {
+   "id": "crossfire",
+   "nom": "TBS Crossfire (fiche courte, hors périmètre 2,4 / 5,8 GHz)",
+   "constructeur": "Team BlackSheep",
+   "famille": "radiocommande",
+   "signature": "crossfire",
+   "modeles": [
+    "Crossfire TX, Micro TX, Nano RX"
+   ],
+   "bandes": [
+    {
+     "basMHz": 863,
+     "hautMHz": 870,
+     "note": "version UE"
+    },
+    {
+     "basMHz": 902,
+     "hautMHz": 928,
+     "note": "version FCC"
+    }
+   ],
+   "largeursMHz": [
+    0.3
+   ],
+   "modulation": "Propriétaire (LoRa et FSK selon le mode, non vérifié)",
+   "sautDeFrequence": {
+    "type": "rapide",
+    "description": "Saut de fréquence, 150 Hz."
+   },
+   "empreintes": {
+    "sdr": [
+     {
+      "role": "commande",
+      "emetteur": "pilote",
+      "bandesMHz": [
+       [
+        863,
+        870
+       ]
+      ],
+      "largeurMHz": [
+       0.1,
+       0.5
+      ],
+      "forme": "rafales-saut",
+      "cadenceMs": [
+       6,
+       20
+      ],
+      "dureeRafaleMs": null,
+      "description": "Rafales à saut de fréquence, jusqu'à 150 paquets par seconde ; jusqu'à 2 W en vente."
+     }
+    ],
+    "wifi": {
+     "ouis": [],
+     "ssidMotifs": [],
+     "elementsVendeur": [],
+     "description": ""
+    },
+    "ble": {
+     "uuidsService": [],
+     "description": ""
+    },
+    "remoteId": {
+     "transports": [],
+     "description": ""
+    }
+   },
+   "decodable": [],
+   "chiffrement": "Non documenté.",
+   "statut": {
+    "etat": "actuel",
+    "depuis": 2015,
+    "description": "Mis de côté par l'équipe le 12 décembre."
+   },
+   "faiblesses": [],
+   "sources": [
+    {
+     "titre": "Team BlackSheep, Crossfire TX (repris de la feuille 05)",
+     "url": "https://www.team-blacksheep.com/products/prod:crossfire_tx",
+     "verification": "repris"
+    },
+    {
+     "titre": "O. Liang, TBS Crossfire (repris de la feuille 05)",
+     "url": "https://oscarliang.com/tbs-crossfire/",
+     "verification": "repris"
+    }
+   ],
+   "confiance": "basse",
+   "nonVerifie": [
+    "Largeur, modulation",
+    "Faiblesses publiées"
+   ],
+   "voirAussi": [
+    "elrs-868"
+   ]
+  }
+ ]
+}

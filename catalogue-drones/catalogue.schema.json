@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue-drones/catalogue.schema.json",
+  "title": "Catalogue des protocoles de drones",
+  "type": "object",
+  "required": ["version", "miseAJour", "cadre", "fiches"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "miseAJour": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "cadre": {"type": "string", "minLength": 40},
+    "lecture": {"type": "string"},
+    "fiches": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/fiche"}}
+  },
+  "$defs": {
+    "url": {"type": "string", "pattern": "^https?://"},
+    "intervalle": {
+      "type": "array",
+      "prefixItems": [{"type": "number", "minimum": 0}, {"type": "number", "minimum": 0}],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "verification": {"enum": ["vérifié", "repris", "non vérifié"]},
+    "source": {
+      "type": "object",
+      "required": ["titre", "url", "verification"],
+      "additionalProperties": false,
+      "properties": {
+        "titre": {"type": "string", "minLength": 3},
+        "url": {"$ref": "#/$defs/url"},
+        "verification": {"$ref": "#/$defs/verification"}
+      }
+    },
+    "bande": {
+      "type": "object",
+      "required": ["basMHz", "hautMHz"],
+      "additionalProperties": false,
+      "properties": {
+        "basMHz": {"type": "number", "minimum": 1},
+        "hautMHz": {"type": "number", "minimum": 1},
+        "note": {"type": "string"}
+      }
+    },
+    "signatureSdr": {
+      "type": "object",
+      "required": ["role", "emetteur", "bandesMHz", "largeurMHz", "forme", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "role": {"enum": ["video", "commande", "telemetrie", "droneid", "wifi", "balise", "remote-id"]},
+        "emetteur": {"enum": ["drone", "pilote", "les deux"]},
+        "bandesMHz": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/intervalle"}},
+        "largeurMHz": {"$ref": "#/$defs/intervalle"},
+        "forme": {"enum": ["ofdm-continu", "ofdm-rafales", "fm-continu", "rafales-saut", "wifi", "ble", "inconnue"]},
+        "cadenceMs": {"oneOf": [{"$ref": "#/$defs/intervalle"}, {"type": "null"}]},
+        "dureeRafaleMs": {"oneOf": [{"$ref": "#/$defs/intervalle"}, {"type": "null"}]},
+        "description": {"type": "string", "minLength": 10}
+      }
+    },
+    "empreintes": {
+      "type": "object",
+      "required": ["sdr", "wifi", "ble", "remoteId"],
+      "additionalProperties": false,
+      "properties": {
+        "sdr": {"type": "array", "items": {"$ref": "#/$defs/signatureSdr"}},
+        "wifi": {
+          "type": "object",
+          "required": ["ouis", "ssidMotifs", "elementsVendeur", "description"],
+          "additionalProperties": false,
+          "properties": {
+            "ouis": {"type": "array", "items": {"type": "string", "pattern": "^[0-9A-F]{2}(:[0-9A-F]{2}){2}$"}},
+            "ssidMotifs": {"type": "array", "items": {"type": "string"}},
+            "elementsVendeur": {"type": "array", "items": {"type": "string", "pattern": "^[0-9A-F]{2}(:[0-9A-F]{2}){2}"}},
+            "description": {"type": "string"}
+          }
+        },
+        "ble": {
+          "type": "object",
+          "required": ["uuidsService", "description"],
+          "additionalProperties": false,
+          "properties": {
+            "uuidsService": {"type": "array", "items": {"type": "string"}},
+            "description": {"type": "string"}
+          }
+        },
+        "remoteId": {
+          "type": "object",
+          "required": ["transports", "description"],
+          "additionalProperties": false,
+          "properties": {
+            "transports": {"type": "array", "items": {"enum": ["ble4", "ble5-lr", "wifi-beacon", "wifi-nan", "fr-signalement"]}},
+            "description": {"type": "string"}
+          }
+        }
+      }
+    },
+    "decodage": {
+      "type": "object",
+      "required": ["quoi", "outil", "debitMinMEchS", "effortHeures", "verification"],
+      "additionalProperties": false,
+      "properties": {
+        "quoi": {"type": "string", "minLength": 5},
+        "outil": {"type": "string"},
+        "url": {"$ref": "#/$defs/url"},
+        "materiel": {"type": "string"},
+        "debitMinMEchS": {"type": ["number", "null"], "minimum": 0},
+        "effortHeures": {"$ref": "#/$defs/intervalle"},
+        "verification": {"$ref": "#/$defs/verification"}
+      }
+    },
+    "faiblesse": {
+      "type": "object",
+      "required": ["titre", "resume", "versions", "consequence", "corrige", "annee", "source", "verification"],
+      "additionalProperties": false,
+      "properties": {
+        "titre": {"type": "string", "minLength": 5},
+        "resume": {"type": "string", "minLength": 10},
+        "versions": {"type": "string"},
+        "consequence": {"type": "string"},
+        "corrige": {"enum": ["oui", "non", "partiel", "par conception", "inconnu"]},
+        "annee": {"type": ["integer", "null"], "minimum": 2000, "maximum": 2030},
+        "cve": {"type": "array", "items": {"type": "string", "pattern": "^CVE-\\d{4}-\\d{4,}$"}},
+        "source": {"$ref": "#/$defs/url"},
+        "verification": {"$ref": "#/$defs/verification"}
+      }
+    },
+    "fiche": {
+      "type": "object",
+      "required": ["id", "nom", "constructeur", "famille", "modeles", "bandes", "largeursMHz", "modulation", "sautDeFrequence",
+                   "empreintes", "decodable", "chiffrement", "statut", "faiblesses", "sources", "confiance", "nonVerifie"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "nom": {"type": "string", "minLength": 3},
+        "constructeur": {"type": "string"},
+        "famille": {"enum": ["liaison-proprietaire", "wifi", "video-fpv", "remote-id", "telemetrie", "radiocommande"]},
+        "signature": {"enum": ["elrs", "crossfire", "dji", "wifi", "analog-video", "unknown"]},
+        "modeles": {"type": "array", "items": {"type": "string"}},
+        "bandes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/bande"}},
+        "largeursMHz": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}},
+        "modulation": {"type": "string"},
+        "sautDeFrequence": {
+          "type": "object",
+          "required": ["type", "description"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {"enum": ["aucun", "lent", "rapide", "adaptatif", "inconnu"]},
+            "description": {"type": "string"}
+          }
+        },
+        "empreintes": {"$ref": "#/$defs/empreintes"},
+        "decodable": {"type": "array", "items": {"$ref": "#/$defs/decodage"}},
+        "chiffrement": {"type": "string"},
+        "statut": {
+          "type": "object",
+          "required": ["etat", "depuis", "description"],
+          "additionalProperties": false,
+          "properties": {
+            "etat": {"enum": ["actuel", "ancien", "abandonné"]},
+            "depuis": {"type": ["integer", "null"], "minimum": 1990, "maximum": 2030},
+            "jusque": {"type": ["integer", "null"], "minimum": 1990, "maximum": 2030},
+            "description": {"type": "string"}
+          }
+        },
+        "faiblesses": {"type": "array", "items": {"$ref": "#/$defs/faiblesse"}},
+        "sources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/source"}},
+        "confiance": {"enum": ["haute", "moyenne", "basse"]},
+        "nonVerifie": {"type": "array", "items": {"type": "string"}},
+        "voirAussi": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

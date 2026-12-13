@@ -1,0 +1,2341 @@
+{
+ "source": "https://github.com/jlrjr/faa-rid-lookup",
+ "extraitLe": "2026-12-12",
+ "nombre": 389,
+ "entrees": [
+  {
+   "prefixe": "1596F3348945804F6041",
+   "codeConstructeur": "1596",
+   "constructeur": "A2Z",
+   "modele": "Longtail"
+  },
+  {
+   "prefixe": "216546",
+   "codeConstructeur": "2165",
+   "constructeur": "A2Z",
+   "modele": "Longtail"
+  },
+  {
+   "prefixe": "A2ZD46",
+   "codeConstructeur": "A2ZD",
+   "constructeur": "A2Z",
+   "modele": "Longtail"
+  },
+  {
+   "prefixe": "1759FABZ0000000000",
+   "codeConstructeur": "1759",
+   "constructeur": "ABZ Innovation",
+   "modele": "L30"
+  },
+  {
+   "prefixe": "1634FS0TEN2112A000",
+   "codeConstructeur": "1634",
+   "constructeur": "ACSL",
+   "modele": "SOTEN"
+  },
+  {
+   "prefixe": "1620A10",
+   "codeConstructeur": "1620",
+   "constructeur": "Aero Systems West",
+   "modele": "Heavy Lift Multirotor"
+  },
+  {
+   "prefixe": "1620A110240",
+   "codeConstructeur": "1620",
+   "constructeur": "Aero Systems West",
+   "modele": "Intermediate Lift Multirotor"
+  },
+  {
+   "prefixe": "180993400001",
+   "codeConstructeur": "1809",
+   "constructeur": "Aerobits",
+   "modele": "idME"
+  },
+  {
+   "prefixe": "20499AP00000",
+   "codeConstructeur": "2049",
+   "constructeur": "Aeroo",
+   "modele": "Aeroo Pro"
+  },
+  {
+   "prefixe": "2061FADPR001",
+   "codeConstructeur": "2061",
+   "constructeur": "Aerostar Dynamics",
+   "modele": "Pro"
+  },
+  {
+   "prefixe": "2061FADSCT01",
+   "codeConstructeur": "2061",
+   "constructeur": "Aerostar Dynamics",
+   "modele": "Scout"
+  },
+  {
+   "prefixe": "2061FU5501",
+   "codeConstructeur": "2061",
+   "constructeur": "Aerostar Dynamics",
+   "modele": "U5501"
+  },
+  {
+   "prefixe": "1587A05",
+   "codeConstructeur": "1587",
+   "constructeur": "AgEagle (senseFly)",
+   "modele": "eBee X series"
+  },
+  {
+   "prefixe": "20473",
+   "codeConstructeur": "2047",
+   "constructeur": "Airobotics",
+   "modele": "Optimus 1-EX"
+  },
+  {
+   "prefixe": "17865",
+   "codeConstructeur": "1786",
+   "constructeur": "Amazon Prime Air",
+   "modele": "MK30"
+  },
+  {
+   "prefixe": "17868SN0007",
+   "codeConstructeur": "1786",
+   "constructeur": "Amazon Prime Air",
+   "modele": "MK27-2"
+  },
+  {
+   "prefixe": "2137FDE1",
+   "codeConstructeur": "2137",
+   "constructeur": "Antigravity",
+   "modele": "A1(DE001)"
+  },
+  {
+   "prefixe": "1907F7UEE23B800100",
+   "codeConstructeur": "1907",
+   "constructeur": "Anzu Robotics",
+   "modele": "Raptor T"
+  },
+  {
+   "prefixe": "1907F7USE23B800100",
+   "codeConstructeur": "1907",
+   "constructeur": "Anzu Robotics",
+   "modele": "Raptor"
+  },
+  {
+   "prefixe": "16416",
+   "codeConstructeur": "1641",
+   "constructeur": "Applied Aeronautics",
+   "modele": "Albatross"
+  },
+  {
+   "prefixe": "1924A01",
+   "codeConstructeur": "1924",
+   "constructeur": "Arcsky",
+   "modele": "X55"
+  },
+  {
+   "prefixe": "1924A01000000",
+   "codeConstructeur": "1924",
+   "constructeur": "Arcsky",
+   "modele": "X55"
+  },
+  {
+   "prefixe": "1812FNX30",
+   "codeConstructeur": "1812",
+   "constructeur": "Ascent AeroSystems",
+   "modele": "NX30"
+  },
+  {
+   "prefixe": "1812FSPRT",
+   "codeConstructeur": "1812",
+   "constructeur": "Ascent AeroSystems",
+   "modele": "Spirit"
+  },
+  {
+   "prefixe": "1812FSPRTAAA0000",
+   "codeConstructeur": "1812",
+   "constructeur": "Ascent AeroSystems Inc",
+   "modele": "K257B-Spirit"
+  },
+  {
+   "prefixe": "1710FFLATMUAVW00",
+   "codeConstructeur": "1710",
+   "constructeur": "Atom UAV",
+   "modele": "FLATMUAVW"
+  },
+  {
+   "prefixe": "1710FFLATMUAOW0099",
+   "codeConstructeur": "1710",
+   "constructeur": "Atom UAV (OEM)",
+   "modele": "FLATMUAOW"
+  },
+  {
+   "prefixe": "19069B000140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "Tarot 650"
+  },
+  {
+   "prefixe": "19069B010140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X4"
+  },
+  {
+   "prefixe": "19069B020239",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X6 Standard"
+  },
+  {
+   "prefixe": "19069B030140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X6 Pro"
+  },
+  {
+   "prefixe": "19069B040140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X6 MAX"
+  },
+  {
+   "prefixe": "19069B050140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X8 Standard"
+  },
+  {
+   "prefixe": "19069B060",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X8 MAX"
+  },
+  {
+   "prefixe": "19069B070140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "Skywalker"
+  },
+  {
+   "prefixe": "19069B080140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "Talon GT"
+  },
+  {
+   "prefixe": "19069B090140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "Believer"
+  },
+  {
+   "prefixe": "19069B100140",
+   "codeConstructeur": "1906",
+   "constructeur": "Aurelia",
+   "modele": "X6 Pro V2"
+  },
+  {
+   "prefixe": "2046DSKRXB003",
+   "codeConstructeur": "2046",
+   "constructeur": "Aurora Flight Sciences",
+   "modele": "SKIRON-X B003"
+  },
+  {
+   "prefixe": "1748CH",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO II"
+  },
+  {
+   "prefixe": "1748CHL7823",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO II V3"
+  },
+  {
+   "prefixe": "1748CJD2",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "Dragonfish Lite"
+  },
+  {
+   "prefixe": "1748CLT",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO Lite"
+  },
+  {
+   "prefixe": "1748CLTC",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO Lite+"
+  },
+  {
+   "prefixe": "1748CLTC",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO Lite"
+  },
+  {
+   "prefixe": "1748CNA",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO Nano"
+  },
+  {
+   "prefixe": "1748CNAC823",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO Nano+"
+  },
+  {
+   "prefixe": "1748FDF2JD2924",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "Dragonfish Lite"
+  },
+  {
+   "prefixe": "1748FDF3JD3924",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "Dragonfish Pro"
+  },
+  {
+   "prefixe": "1748FEV3HM",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "MDX-1"
+  },
+  {
+   "prefixe": "1748FEV3HMA1114680",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "EVO Max"
+  },
+  {
+   "prefixe": "1748FEV4ALP9",
+   "codeConstructeur": "1748",
+   "constructeur": "Autel Robotics",
+   "modele": "Autel Alpha"
+  },
+  {
+   "prefixe": "1787F03BM23",
+   "codeConstructeur": "1787",
+   "constructeur": "Avidrone",
+   "modele": "210TL"
+  },
+  {
+   "prefixe": "1787F03BM2401001164",
+   "codeConstructeur": "1787",
+   "constructeur": "Avidrone",
+   "modele": "F4"
+  },
+  {
+   "prefixe": "1914CL2D2339000",
+   "codeConstructeur": "1914",
+   "constructeur": "BRINC",
+   "modele": "LEMUR 2"
+  },
+  {
+   "prefixe": "1914CR1D2439000",
+   "codeConstructeur": "1914",
+   "constructeur": "BRINC",
+   "modele": "RESPONDER"
+  },
+  {
+   "prefixe": "20686E2",
+   "codeConstructeur": "2068",
+   "constructeur": "Black Swift Technologies",
+   "modele": "E2"
+  },
+  {
+   "prefixe": "20686S1",
+   "codeConstructeur": "2068",
+   "constructeur": "Black Swift Technologies",
+   "modele": "S1"
+  },
+  {
+   "prefixe": "20686S2",
+   "codeConstructeur": "2068",
+   "constructeur": "Black Swift Technologies",
+   "modele": "S2"
+  },
+  {
+   "prefixe": "20686S3",
+   "codeConstructeur": "2068",
+   "constructeur": "Black Swift Technologies",
+   "modele": "S3"
+  },
+  {
+   "prefixe": "20686S01",
+   "codeConstructeur": "2068",
+   "constructeur": "Blackswift Technologies",
+   "modele": "S0 VTOL"
+  },
+  {
+   "prefixe": "1787F01BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db100"
+  },
+  {
+   "prefixe": "1787F04BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db120"
+  },
+  {
+   "prefixe": "1787F05BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db121"
+  },
+  {
+   "prefixe": "1787F06BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db121pcb"
+  },
+  {
+   "prefixe": "1787F07BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db122fpv"
+  },
+  {
+   "prefixe": "1787F0CBM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db152fpv"
+  },
+  {
+   "prefixe": "1787F0DBM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db153fpv"
+  },
+  {
+   "prefixe": "1787F0EBM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db150"
+  },
+  {
+   "prefixe": "1787F11BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db154"
+  },
+  {
+   "prefixe": "1787F12BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db151pcb"
+  },
+  {
+   "prefixe": "1787F14BM",
+   "codeConstructeur": "1787",
+   "constructeur": "BlueMark",
+   "modele": "db151"
+  },
+  {
+   "prefixe": "1935C4831B7",
+   "codeConstructeur": "1935",
+   "constructeur": "Broadcast",
+   "modele": "Module"
+  },
+  {
+   "prefixe": "2051FEABPT",
+   "codeConstructeur": "2051",
+   "constructeur": "Broadcast Module",
+   "modele": "EabloPilot Tag"
+  },
+  {
+   "prefixe": "18757",
+   "codeConstructeur": "1875",
+   "constructeur": "Bwine",
+   "modele": "B112S"
+  },
+  {
+   "prefixe": "18757",
+   "codeConstructeur": "1875",
+   "constructeur": "Bwine",
+   "modele": "B112"
+  },
+  {
+   "prefixe": "1875BF7GB20000",
+   "codeConstructeur": "1875",
+   "constructeur": "Bwine",
+   "modele": "F7GB2"
+  },
+  {
+   "prefixe": "1875BF7GM",
+   "codeConstructeur": "1875",
+   "constructeur": "Bwine",
+   "modele": "F7GIM"
+  },
+  {
+   "prefixe": "1875CF7GB3",
+   "codeConstructeur": "1875",
+   "constructeur": "Bwine",
+   "modele": "F7GB3"
+  },
+  {
+   "prefixe": "1875CF7GM2",
+   "codeConstructeur": "1875",
+   "constructeur": "Bwine",
+   "modele": "F7GIM2"
+  },
+  {
+   "prefixe": "19346C115",
+   "codeConstructeur": "1934",
+   "constructeur": "C100",
+   "modele": "Block 1C"
+  },
+  {
+   "prefixe": "2078F000",
+   "codeConstructeur": "2078",
+   "constructeur": "CHCNAV",
+   "modele": "X500 Rotor UAV"
+  },
+  {
+   "prefixe": "2126F",
+   "codeConstructeur": "2126",
+   "constructeur": "Caelone 01",
+   "modele": "AUDAFV"
+  },
+  {
+   "prefixe": "1871C00000000",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "CRD1-SE"
+  },
+  {
+   "prefixe": "1871C00000000",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "Ascent"
+  },
+  {
+   "prefixe": "1871C00000000",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "Aurora"
+  },
+  {
+   "prefixe": "1871C0000000020",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "CRD1"
+  },
+  {
+   "prefixe": "1871C000000005",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "Aurora SE"
+  },
+  {
+   "prefixe": "1871CASNT1000",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "Ascent"
+  },
+  {
+   "prefixe": "1871CAUR00000",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "Ascent"
+  },
+  {
+   "prefixe": "1871CAURSE000",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "Aurora SE"
+  },
+  {
+   "prefixe": "1871CC",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "CRD1-SE"
+  },
+  {
+   "prefixe": "1871CCRDSE100",
+   "codeConstructeur": "1871",
+   "constructeur": "Camflite",
+   "modele": "CRD1-SE"
+  },
+  {
+   "prefixe": "17187042",
+   "codeConstructeur": "1718",
+   "constructeur": "Censys Technologies",
+   "modele": "Sentaero 5"
+  },
+  {
+   "prefixe": "1718710251",
+   "codeConstructeur": "1718",
+   "constructeur": "Censys Technologies",
+   "modele": "Sentaero 6"
+  },
+  {
+   "prefixe": "19114000",
+   "codeConstructeur": "1911",
+   "constructeur": "Cider Copter",
+   "modele": "H10"
+  },
+  {
+   "prefixe": "2009A",
+   "codeConstructeur": "2009",
+   "constructeur": "Cinnamon Drones",
+   "modele": "RID Broadcast Module"
+  },
+  {
+   "prefixe": "1787F03BM230",
+   "codeConstructeur": "1787",
+   "constructeur": "Commaris",
+   "modele": "SEEKER"
+  },
+  {
+   "prefixe": "2146BF33000000",
+   "codeConstructeur": "2146",
+   "constructeur": "Contixo Inc.",
+   "modele": "F33"
+  },
+  {
+   "prefixe": "1836FF1E01",
+   "codeConstructeur": "1836",
+   "constructeur": "Coretronic Intelligent Robotics Corporation",
+   "modele": "SIRAS"
+  },
+  {
+   "prefixe": "1925C0000000000",
+   "codeConstructeur": "1925",
+   "constructeur": "DIY-D LLC",
+   "modele": "DIY-D ESP32-C3-MINI-1"
+  },
+  {
+   "prefixe": "1581F08Q3",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic Pro Platinum"
+  },
+  {
+   "prefixe": "1581F0M6",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 2 Zoom"
+  },
+  {
+   "prefixe": "1581F0UY",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Phantom 4 RTK"
+  },
+  {
+   "prefixe": "1581F11V",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Phantom 4 Pro V2.0"
+  },
+  {
+   "prefixe": "1581F163",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 2 Pro"
+  },
+  {
+   "prefixe": "1581F1WN",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic Air 2 (MA2UE1N)"
+  },
+  {
+   "prefixe": "1581F1ZN",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M300 RTK"
+  },
+  {
+   "prefixe": "1581F37Q",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "FPV"
+  },
+  {
+   "prefixe": "1581F3N3",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic Air 2 (MA2UE3W)"
+  },
+  {
+   "prefixe": "1581F3YT",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Air 2S"
+  },
+  {
+   "prefixe": "1581F446",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T10"
+  },
+  {
+   "prefixe": "1581F446",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T30"
+  },
+  {
+   "prefixe": "1581F45T",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 3"
+  },
+  {
+   "prefixe": "1581F4BN",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M30"
+  },
+  {
+   "prefixe": "1581F4GC",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 2 Enterprise Advanced"
+  },
+  {
+   "prefixe": "1581F4QW",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "AVATA"
+  },
+  {
+   "prefixe": "1581F4QZ",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 3 Cine"
+  },
+  {
+   "prefixe": "1581F4XF",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mini 3 Pro"
+  },
+  {
+   "prefixe": "1581F4Z4",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Inspire 3"
+  },
+  {
+   "prefixe": "1581F574",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T20P"
+  },
+  {
+   "prefixe": "1581F574",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T40"
+  },
+  {
+   "prefixe": "1581F5BK",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M30T"
+  },
+  {
+   "prefixe": "1581F5BL",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M30 Dock version"
+  },
+  {
+   "prefixe": "1581F5BM",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M30T Dock version"
+  },
+  {
+   "prefixe": "1581F5FH",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M3E"
+  },
+  {
+   "prefixe": "1581F5FJ",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M3T"
+  },
+  {
+   "prefixe": "1581F5FK",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M3M"
+  },
+  {
+   "prefixe": "1581F5YH",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mini 3"
+  },
+  {
+   "prefixe": "1581F62H",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M30T (EU&KR)"
+  },
+  {
+   "prefixe": "1581F67P",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 3 Classic"
+  },
+  {
+   "prefixe": "1581F67Q",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 3 Pro"
+  },
+  {
+   "prefixe": "1581F6BU",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T50 & T25"
+  },
+  {
+   "prefixe": "1581F6GK",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M350 RTK"
+  },
+  {
+   "prefixe": "1581F6MK",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 3 Pro Cine"
+  },
+  {
+   "prefixe": "1581F6N8",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Air 3"
+  },
+  {
+   "prefixe": "1581F6Q8",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M3TD"
+  },
+  {
+   "prefixe": "1581F6QA",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M3D"
+  },
+  {
+   "prefixe": "1581F6W8",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Avata 2"
+  },
+  {
+   "prefixe": "1581F6Z9",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mini 4 Pro"
+  },
+  {
+   "prefixe": "1581F7C6",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "FlyCart 30"
+  },
+  {
+   "prefixe": "1581F7FV",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Matrice 4E"
+  },
+  {
+   "prefixe": "1581F7K3",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Matrice 4T"
+  },
+  {
+   "prefixe": "1581F836",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T25P"
+  },
+  {
+   "prefixe": "1581F895",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Air 3S"
+  },
+  {
+   "prefixe": "1581F8DB",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Matrice 400"
+  },
+  {
+   "prefixe": "1581F8HG",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Matrice 4TD"
+  },
+  {
+   "prefixe": "1581F8HH",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Matrice 4D"
+  },
+  {
+   "prefixe": "1581F8LQ",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 4 Pro (64 GB)"
+  },
+  {
+   "prefixe": "1581F8ZL",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T100"
+  },
+  {
+   "prefixe": "1581F8ZX",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Agras T70P"
+  },
+  {
+   "prefixe": "1581F986",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mavic 4 Pro (512 GB)"
+  },
+  {
+   "prefixe": "1581F9DE",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "Mini 5 Pro"
+  },
+  {
+   "prefixe": "1581FBEX",
+   "codeConstructeur": "1581",
+   "constructeur": "DJI",
+   "modele": "M3TA"
+  },
+  {
+   "prefixe": "2110AX5024",
+   "codeConstructeur": "2110",
+   "constructeur": "DMR Technologies",
+   "modele": "Field Ranger X50"
+  },
+  {
+   "prefixe": "2110F313",
+   "codeConstructeur": "2110",
+   "constructeur": "DMR Technologies",
+   "modele": "D313"
+  },
+  {
+   "prefixe": "2110FD517",
+   "codeConstructeur": "2110",
+   "constructeur": "DMR Technologies",
+   "modele": "D517"
+  },
+  {
+   "prefixe": "1862CE1G12513017",
+   "codeConstructeur": "1862",
+   "constructeur": "DeltaQuad",
+   "modele": "Evo"
+  },
+  {
+   "prefixe": "18088",
+   "codeConstructeur": "1808",
+   "constructeur": "Draganfly",
+   "modele": "Apex"
+  },
+  {
+   "prefixe": "18088",
+   "codeConstructeur": "1808",
+   "constructeur": "Draganfly Innovations",
+   "modele": "Commander3 XL"
+  },
+  {
+   "prefixe": "18088",
+   "codeConstructeur": "1808",
+   "constructeur": "Draganfly Innovations",
+   "modele": "Commander 2"
+  },
+  {
+   "prefixe": "1796F001",
+   "codeConstructeur": "1796",
+   "constructeur": "Drone Defence",
+   "modele": "AeroPing"
+  },
+  {
+   "prefixe": "1801BDV",
+   "codeConstructeur": "1801",
+   "constructeur": "Drone Volt",
+   "modele": "Hercules 20"
+  },
+  {
+   "prefixe": "1894AL5DCX999",
+   "codeConstructeur": "1894",
+   "constructeur": "Drone-Clone Xperts",
+   "modele": "LIMITLESS 5"
+  },
+  {
+   "prefixe": "1894BL4SDCX000",
+   "codeConstructeur": "1894",
+   "constructeur": "Drone-Clone Xperts",
+   "modele": "LIMITLESS 4S"
+  },
+  {
+   "prefixe": "1894DRAZRXDCX000",
+   "codeConstructeur": "1894",
+   "constructeur": "Drone-Clone Xperts",
+   "modele": "RAZOR X"
+  },
+  {
+   "prefixe": "1596A30",
+   "codeConstructeur": "1596",
+   "constructeur": "Dronetag",
+   "modele": "Beacon gen.2"
+  },
+  {
+   "prefixe": "1596A34",
+   "codeConstructeur": "1596",
+   "constructeur": "Dronetag",
+   "modele": "Beacon"
+  },
+  {
+   "prefixe": "1596F31",
+   "codeConstructeur": "1596",
+   "constructeur": "Dronetag",
+   "modele": "BS"
+  },
+  {
+   "prefixe": "1596F33",
+   "codeConstructeur": "1596",
+   "constructeur": "Dronetag",
+   "modele": "DRI"
+  },
+  {
+   "prefixe": "1596F35",
+   "codeConstructeur": "1596",
+   "constructeur": "Dronetag",
+   "modele": "Mini"
+  },
+  {
+   "prefixe": "21239ESA1",
+   "codeConstructeur": "2123",
+   "constructeur": "Dunlevy Consulting",
+   "modele": "Angel 1"
+  },
+  {
+   "prefixe": "21239ESA2",
+   "codeConstructeur": "2123",
+   "constructeur": "Dunlevy Consulting",
+   "modele": "Angel 2"
+  },
+  {
+   "prefixe": "1826EE3",
+   "codeConstructeur": "1826",
+   "constructeur": "ELIOS 3 UAV",
+   "modele": "107000"
+  },
+  {
+   "prefixe": "1748CLTC82",
+   "codeConstructeur": "1748",
+   "constructeur": "EVO Lite",
+   "modele": "MDXM"
+  },
+  {
+   "prefixe": "1748CLTC82",
+   "codeConstructeur": "1748",
+   "constructeur": "EVO Lite+",
+   "modele": "MDXM2"
+  },
+  {
+   "prefixe": "1895BX7R000000",
+   "codeConstructeur": "1895",
+   "constructeur": "EXO",
+   "modele": "X7 Ranger Plus"
+  },
+  {
+   "prefixe": "1895FBC00000000000",
+   "codeConstructeur": "1895",
+   "constructeur": "EXO",
+   "modele": "Blackhawk 3 PRO"
+  },
+  {
+   "prefixe": "1895FBF00000000000",
+   "codeConstructeur": "1895",
+   "constructeur": "EXO",
+   "modele": "Mini Pro+"
+  },
+  {
+   "prefixe": "19027N0000",
+   "codeConstructeur": "1902",
+   "constructeur": "Elsight Ltd.",
+   "modele": "HNF4W"
+  },
+  {
+   "prefixe": "18077400",
+   "codeConstructeur": "1807",
+   "constructeur": "Event38 Unmanned Systems",
+   "modele": "E400"
+  },
+  {
+   "prefixe": "18077455",
+   "codeConstructeur": "1807",
+   "constructeur": "Event38 Unmanned Systems",
+   "modele": "E455"
+  },
+  {
+   "prefixe": "2125FD110EX2",
+   "codeConstructeur": "2125",
+   "constructeur": "Exedy Drones",
+   "modele": "AYRE CX"
+  },
+  {
+   "prefixe": "18165E12",
+   "codeConstructeur": "1816",
+   "constructeur": "Explorer",
+   "modele": "1.3"
+  },
+  {
+   "prefixe": "1990AE9900000",
+   "codeConstructeur": "1990",
+   "constructeur": "FACEGLE",
+   "modele": "E99"
+  },
+  {
+   "prefixe": "1971F3A85113",
+   "codeConstructeur": "1971",
+   "constructeur": "FIMI X8 SE 2022 Drone",
+   "modele": "FMWRJ03A8"
+  },
+  {
+   "prefixe": "1971F3A851131",
+   "codeConstructeur": "1971",
+   "constructeur": "FIMI X8 SE 2022 Drone",
+   "modele": "FMWRJ03A8"
+  },
+  {
+   "prefixe": "1971F4A19113",
+   "codeConstructeur": "1971",
+   "constructeur": "FIMI X8 Tele Drone",
+   "modele": "FMWRJ04A1"
+  },
+  {
+   "prefixe": "18167E3010",
+   "codeConstructeur": "1816",
+   "constructeur": "Field",
+   "modele": "Explorer E30"
+  },
+  {
+   "prefixe": "18167UEX10",
+   "codeConstructeur": "1816",
+   "constructeur": "Field",
+   "modele": "Urban Explorer"
+  },
+  {
+   "prefixe": "18797",
+   "codeConstructeur": "1879",
+   "constructeur": "Flightwave",
+   "modele": "Edge 130"
+  },
+  {
+   "prefixe": "1886BSKY200020",
+   "codeConstructeur": "1886",
+   "constructeur": "Flytrex",
+   "modele": "SKY II"
+  },
+  {
+   "prefixe": "1886FFTXM600P00010",
+   "codeConstructeur": "1886",
+   "constructeur": "Flytrex",
+   "modele": "FTX-M600P"
+  },
+  {
+   "prefixe": "1898B00",
+   "codeConstructeur": "1898",
+   "constructeur": "Fotokite",
+   "modele": "Sigma"
+  },
+  {
+   "prefixe": "1973FR1M2K23",
+   "codeConstructeur": "1973",
+   "constructeur": "FrSky",
+   "modele": "FrID"
+  },
+  {
+   "prefixe": "1817913",
+   "codeConstructeur": "1817",
+   "constructeur": "Freefly Systems",
+   "modele": "Astro"
+  },
+  {
+   "prefixe": "181792",
+   "codeConstructeur": "1817",
+   "constructeur": "Freefly Systems",
+   "modele": "Alta X"
+  },
+  {
+   "prefixe": "181793",
+   "codeConstructeur": "1817",
+   "constructeur": "Freefly Systems",
+   "modele": "Remote ID Upgrade Kit (Alta X)"
+  },
+  {
+   "prefixe": "20557",
+   "codeConstructeur": "2055",
+   "constructeur": "Gleesfun",
+   "modele": "G115S"
+  },
+  {
+   "prefixe": "20557",
+   "codeConstructeur": "2055",
+   "constructeur": "Gleesfun",
+   "modele": "G115"
+  },
+  {
+   "prefixe": "2055BG11P",
+   "codeConstructeur": "2055",
+   "constructeur": "Gleesfun",
+   "modele": "G11PRO"
+  },
+  {
+   "prefixe": "2055CG11P2",
+   "codeConstructeur": "2055",
+   "constructeur": "Gleesfun",
+   "modele": "G11PRO2"
+  },
+  {
+   "prefixe": "2054AGD980000",
+   "codeConstructeur": "2054",
+   "constructeur": "Global Drone",
+   "modele": "GD98"
+  },
+  {
+   "prefixe": "2054DGD98MAX0000",
+   "codeConstructeur": "2054",
+   "constructeur": "Global Drone",
+   "modele": "GD98MAX"
+  },
+  {
+   "prefixe": "18136H6E",
+   "codeConstructeur": "1813",
+   "constructeur": "Harris Aerial",
+   "modele": "Carrier H6"
+  },
+  {
+   "prefixe": "18136H8E",
+   "codeConstructeur": "1813",
+   "constructeur": "Harris Aerial",
+   "modele": "Carrier H8E"
+  },
+  {
+   "prefixe": "2129853",
+   "codeConstructeur": "2129",
+   "constructeur": "Heilongjiang Huida Technology Co., Ltd",
+   "modele": "3WWDZ-U70A"
+  },
+  {
+   "prefixe": "18656A000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HSRID01"
+  },
+  {
+   "prefixe": "1865AHS600000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS600"
+  },
+  {
+   "prefixe": "1865C0000000000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS720"
+  },
+  {
+   "prefixe": "1865C0000010000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS720E"
+  },
+  {
+   "prefixe": "1865C0000020000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS720R"
+  },
+  {
+   "prefixe": "1865C0000030000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS700E"
+  },
+  {
+   "prefixe": "1865CBM02",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HSRID02"
+  },
+  {
+   "prefixe": "1865CHS600D",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS600D"
+  },
+  {
+   "prefixe": "1865CHS720G0000",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS720G"
+  },
+  {
+   "prefixe": "1865CHS920",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS920"
+  },
+  {
+   "prefixe": "1865F10X",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HSRID03"
+  },
+  {
+   "prefixe": "1865F113",
+   "codeConstructeur": "1865",
+   "constructeur": "Holy Stone",
+   "modele": "HS790"
+  },
+  {
+   "prefixe": "2003AHT60",
+   "codeConstructeur": "2003",
+   "constructeur": "Holyton",
+   "modele": "HT60"
+  },
+  {
+   "prefixe": "2003AHT70",
+   "codeConstructeur": "2003",
+   "constructeur": "Holyton",
+   "modele": "HT70"
+  },
+  {
+   "prefixe": "2003F100",
+   "codeConstructeur": "2003",
+   "constructeur": "Holyton",
+   "modele": "HT65"
+  },
+  {
+   "prefixe": "1867F18001000",
+   "codeConstructeur": "1867",
+   "constructeur": "Hoverfly Technologies",
+   "modele": "Sentry/Spectre"
+  },
+  {
+   "prefixe": "17906070",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-272"
+  },
+  {
+   "prefixe": "179060702",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-272"
+  },
+  {
+   "prefixe": "17906080",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-210"
+  },
+  {
+   "prefixe": "179060802",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-210"
+  },
+  {
+   "prefixe": "17906090",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-216"
+  },
+  {
+   "prefixe": "179060902",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-216"
+  },
+  {
+   "prefixe": "17906100",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-230"
+  },
+  {
+   "prefixe": "179061002",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "AG-230"
+  },
+  {
+   "prefixe": "17906110",
+   "codeConstructeur": "1790",
+   "constructeur": "Hylio",
+   "modele": "HYL-150"
+  },
+  {
+   "prefixe": "17915",
+   "codeConstructeur": "1791",
+   "constructeur": "Inspired Flight",
+   "modele": "IF1200A"
+  },
+  {
+   "prefixe": "179158",
+   "codeConstructeur": "1791",
+   "constructeur": "Inspired Flight",
+   "modele": "IF800"
+  },
+  {
+   "prefixe": "1943EX38HK22",
+   "codeConstructeur": "1943",
+   "constructeur": "LISHI",
+   "modele": "X38"
+  },
+  {
+   "prefixe": "17207",
+   "codeConstructeur": "1720",
+   "constructeur": "Leica Geosystems AG",
+   "modele": "BLK2FLY"
+  },
+  {
+   "prefixe": "1968FS20S200",
+   "codeConstructeur": "1968",
+   "constructeur": "Light Quadcopter UAV",
+   "modele": "GDU-S200"
+  },
+  {
+   "prefixe": "1968FS22220",
+   "codeConstructeur": "1968",
+   "constructeur": "Light Quadcopter UAV",
+   "modele": "S220 Pro"
+  },
+  {
+   "prefixe": "1968FS22220P",
+   "codeConstructeur": "1968",
+   "constructeur": "Light Quadcopter UAV",
+   "modele": "S220 Pro"
+  },
+  {
+   "prefixe": "1968FS22S220",
+   "codeConstructeur": "1968",
+   "constructeur": "Light Quadcopter UAV",
+   "modele": "S220"
+  },
+  {
+   "prefixe": "1877ESHP23C1CD013",
+   "codeConstructeur": "1877",
+   "constructeur": "Lucid Bots",
+   "modele": "Sherpa"
+  },
+  {
+   "prefixe": "1972C",
+   "codeConstructeur": "1972",
+   "constructeur": "Lumenier",
+   "modele": "RID"
+  },
+  {
+   "prefixe": "18106M220",
+   "codeConstructeur": "1810",
+   "constructeur": "Matternet",
+   "modele": "M2 Block 2"
+  },
+  {
+   "prefixe": "1901EMD02568608",
+   "codeConstructeur": "1901",
+   "constructeur": "Meteodrone",
+   "modele": "MM-670"
+  },
+  {
+   "prefixe": "19089MF01000",
+   "codeConstructeur": "1908",
+   "constructeur": "MicroFlight Inc",
+   "modele": "DB130 UAS Beacon"
+  },
+  {
+   "prefixe": "1644FMD4100000007",
+   "codeConstructeur": "1644",
+   "constructeur": "Microdrones",
+   "modele": "md4-1000"
+  },
+  {
+   "prefixe": "1644FMD4300000001",
+   "codeConstructeur": "1644",
+   "constructeur": "Microdrones",
+   "modele": "md4-3000"
+  },
+  {
+   "prefixe": "1644FMD4E1VA0000",
+   "codeConstructeur": "1644",
+   "constructeur": "Microdrones",
+   "modele": "EasyOne"
+  },
+  {
+   "prefixe": "1644FMD4E1VA00010",
+   "codeConstructeur": "1644",
+   "constructeur": "Microdrones",
+   "modele": "EasyOne NDAA"
+  },
+  {
+   "prefixe": "2071F",
+   "codeConstructeur": "2071",
+   "constructeur": "NewBeeDrone",
+   "modele": "BeeID"
+  },
+  {
+   "prefixe": "1588E040452",
+   "codeConstructeur": "1588",
+   "constructeur": "PARROT",
+   "modele": "ANAFI Ai"
+  },
+  {
+   "prefixe": "1588E040505",
+   "codeConstructeur": "1588",
+   "constructeur": "PARROT",
+   "modele": "ANAFI USA"
+  },
+  {
+   "prefixe": "1701AGAS",
+   "codeConstructeur": "1701",
+   "constructeur": "Percepto",
+   "modele": "AirMax OGI"
+  },
+  {
+   "prefixe": "1701ASPR",
+   "codeConstructeur": "1701",
+   "constructeur": "Percepto",
+   "modele": "AirMax"
+  },
+  {
+   "prefixe": "1701DGAS",
+   "codeConstructeur": "1701",
+   "constructeur": "Percepto",
+   "modele": "AirMax OGI"
+  },
+  {
+   "prefixe": "1701DSPR",
+   "codeConstructeur": "1701",
+   "constructeur": "Percepto",
+   "modele": "AirMax"
+  },
+  {
+   "prefixe": "1701D",
+   "codeConstructeur": "1701",
+   "constructeur": "Percepto AirMax",
+   "modele": "Percepto AirMax OGI, Percepto Airmax"
+  },
+  {
+   "prefixe": "1701DGAS00120623PR",
+   "codeConstructeur": "1701",
+   "constructeur": "Percepto AirMax",
+   "modele": "OGI"
+  },
+  {
+   "prefixe": "1961FA000000000000",
+   "codeConstructeur": "1961",
+   "constructeur": "Phoenix UAS",
+   "modele": "mRID"
+  },
+  {
+   "prefixe": "1893FB10000",
+   "codeConstructeur": "1893",
+   "constructeur": "Pierce Aerospace",
+   "modele": "B1"
+  },
+  {
+   "prefixe": "1893FB100000000000",
+   "codeConstructeur": "1893",
+   "constructeur": "Pierce Aerospace",
+   "modele": "B1"
+  },
+  {
+   "prefixe": "1910F",
+   "codeConstructeur": "1910",
+   "constructeur": "Potensic",
+   "modele": "ATOM 2"
+  },
+  {
+   "prefixe": "1910F916",
+   "codeConstructeur": "1910",
+   "constructeur": "Potensic",
+   "modele": "RID-916"
+  },
+  {
+   "prefixe": "19375114",
+   "codeConstructeur": "1937",
+   "constructeur": "PrecisionVision",
+   "modele": "PV40X"
+  },
+  {
+   "prefixe": "16056PS00",
+   "codeConstructeur": "1605",
+   "constructeur": "Pyka",
+   "modele": "Pelican"
+  },
+  {
+   "prefixe": "1968FS40GDE2",
+   "codeConstructeur": "1968",
+   "constructeur": "Quadcopter",
+   "modele": "S400E"
+  },
+  {
+   "prefixe": "1968FS40S40",
+   "codeConstructeur": "1968",
+   "constructeur": "Quadcopter",
+   "modele": "S400E"
+  },
+  {
+   "prefixe": "1656DTYR06MBD000",
+   "codeConstructeur": "1656",
+   "constructeur": "Quantum-Systems",
+   "modele": "Trinity R6"
+  },
+  {
+   "prefixe": "1656DTYR07MBD000",
+   "codeConstructeur": "1656",
+   "constructeur": "Quantum-Systems",
+   "modele": "Trinity R7"
+  },
+  {
+   "prefixe": "1656DTYR08MBD000",
+   "codeConstructeur": "1656",
+   "constructeur": "Quantum-Systems",
+   "modele": "Trinity R8"
+  },
+  {
+   "prefixe": "1656DTYR10MBD000",
+   "codeConstructeur": "1656",
+   "constructeur": "Quantum-Systems",
+   "modele": "Trinity R10"
+  },
+  {
+   "prefixe": "1656DTYR14MBD000",
+   "codeConstructeur": "1656",
+   "constructeur": "Quantum-Systems",
+   "modele": "Trinity R14"
+  },
+  {
+   "prefixe": "2160BV2EL",
+   "codeConstructeur": "2160",
+   "constructeur": "Rainmaker",
+   "modele": "Elijah"
+  },
+  {
+   "prefixe": "16988ER0",
+   "codeConstructeur": "1698",
+   "constructeur": "RigiTech",
+   "modele": "Eiger"
+  },
+  {
+   "prefixe": "18697",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "R111S"
+  },
+  {
+   "prefixe": "18699F110000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11"
+  },
+  {
+   "prefixe": "1869AF11P0000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11PRO"
+  },
+  {
+   "prefixe": "1869AU11P0000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "U11PRO"
+  },
+  {
+   "prefixe": "1869AU11S0000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "U11S"
+  },
+  {
+   "prefixe": "1869BF11GM0000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11GIM"
+  },
+  {
+   "prefixe": "1869BF11P20000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11PRO 2"
+  },
+  {
+   "prefixe": "1869BU11P20000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "U11PRO 2"
+  },
+  {
+   "prefixe": "1869CF11GM20000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11GIM2"
+  },
+  {
+   "prefixe": "1869CF11GM3",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11GIM3"
+  },
+  {
+   "prefixe": "1869CF11P3",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "F11PRO 3"
+  },
+  {
+   "prefixe": "1869CU11GM20000",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "U11GIM2"
+  },
+  {
+   "prefixe": "1869CU11PR2",
+   "codeConstructeur": "1869",
+   "constructeur": "Ruko",
+   "modele": "U11PRO2"
+  },
+  {
+   "prefixe": "2021CAE86PM0670",
+   "codeConstructeur": "2021",
+   "constructeur": "SHANGHENG",
+   "modele": "AE86 Pro Max"
+  },
+  {
+   "prefixe": "18929BTA0886",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "BTM001"
+  },
+  {
+   "prefixe": "1892AF1100000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F11 4K PRO"
+  },
+  {
+   "prefixe": "1892BF7A238000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F7 4K PRO"
+  },
+  {
+   "prefixe": "1892CF11S1P0000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F11s 4K PRO+"
+  },
+  {
+   "prefixe": "1892CF11S237000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F11s 4K PRO"
+  },
+  {
+   "prefixe": "1892CF11S2P0000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F11 S2 PRO"
+  },
+  {
+   "prefixe": "1892CF11S3P0000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F11 S3 PRO"
+  },
+  {
+   "prefixe": "1892CF22A238000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F22 4K PRO"
+  },
+  {
+   "prefixe": "1892CF22B237000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F22s 4K PRO"
+  },
+  {
+   "prefixe": "1892CF22BS38965",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F22 S2 PRO+"
+  },
+  {
+   "prefixe": "1892CF22DS38404",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F22 S3 PRO"
+  },
+  {
+   "prefixe": "1892CF5SA000000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F5s PRO"
+  },
+  {
+   "prefixe": "1892CF5SP000",
+   "codeConstructeur": "1892",
+   "constructeur": "SJRC",
+   "modele": "F5s Pro+"
+  },
+  {
+   "prefixe": "1949A0000M499",
+   "codeConstructeur": "1949",
+   "constructeur": "SKYFISH",
+   "modele": "M4"
+  },
+  {
+   "prefixe": "1949A0000M600",
+   "codeConstructeur": "1949",
+   "constructeur": "SKYFISH",
+   "modele": "M6"
+  },
+  {
+   "prefixe": "1949A0SPREY",
+   "codeConstructeur": "1949",
+   "constructeur": "SKYFISH",
+   "modele": "OSPREY"
+  },
+  {
+   "prefixe": "1939F83Z",
+   "codeConstructeur": "1939",
+   "constructeur": "SPECTA",
+   "modele": "AIR"
+  },
+  {
+   "prefixe": "1798F11324000000",
+   "codeConstructeur": "1798",
+   "constructeur": "Sentera",
+   "modele": "PHX"
+  },
+  {
+   "prefixe": "1904C0000000000",
+   "codeConstructeur": "1904",
+   "constructeur": "ShenZhen C-Fly Intelligent Technology Co.,Ltd",
+   "modele": "DF-BLE-A"
+  },
+  {
+   "prefixe": "1767CSRH",
+   "codeConstructeur": "1767",
+   "constructeur": "SkyRanger / SkyRaider",
+   "modele": "R70 / R80D"
+  },
+  {
+   "prefixe": "1969BFS000000",
+   "codeConstructeur": "1969",
+   "constructeur": "SkySpecs",
+   "modele": "Foresight V1"
+  },
+  {
+   "prefixe": "1969BFS000000054",
+   "codeConstructeur": "1969",
+   "constructeur": "SkySpecs",
+   "modele": "Foresight V1"
+  },
+  {
+   "prefixe": "1969BFS2",
+   "codeConstructeur": "1969",
+   "constructeur": "SkySpecs",
+   "modele": "Foresight V2"
+  },
+  {
+   "prefixe": "1969BFS3",
+   "codeConstructeur": "1969",
+   "constructeur": "SkySpecs",
+   "modele": "Foresight V2-C"
+  },
+  {
+   "prefixe": "1668BE10JA00",
+   "codeConstructeur": "1668",
+   "constructeur": "Skydio",
+   "modele": "X2E SDR21V2"
+  },
+  {
+   "prefixe": "1668BE10JA00",
+   "codeConstructeur": "1668",
+   "constructeur": "Skydio",
+   "modele": "X2E SDR21V1"
+  },
+  {
+   "prefixe": "1668BR40EA00",
+   "codeConstructeur": "1668",
+   "constructeur": "Skydio",
+   "modele": "X10E SR47P"
+  },
+  {
+   "prefixe": "1668BS20",
+   "codeConstructeur": "1668",
+   "constructeur": "Skydio",
+   "modele": "2+ SDR35V1"
+  },
+  {
+   "prefixe": "1668BS20",
+   "codeConstructeur": "1668",
+   "constructeur": "Skydio",
+   "modele": "2+ SDR35V2"
+  },
+  {
+   "prefixe": "1668BS20FA00",
+   "codeConstructeur": "1668",
+   "constructeur": "Skydio",
+   "modele": "2 SDRC2V1"
+  },
+  {
+   "prefixe": "1926FP82306LRS1N10",
+   "codeConstructeur": "1926",
+   "constructeur": "Skyfront",
+   "modele": "Perimeter 8"
+  },
+  {
+   "prefixe": "1866ASD300000",
+   "codeConstructeur": "1866",
+   "constructeur": "SmartDrone",
+   "modele": "Discovery 3"
+  },
+  {
+   "prefixe": "1866ASDD000",
+   "codeConstructeur": "1866",
+   "constructeur": "SmartDrone",
+   "modele": "Discovery 2"
+  },
+  {
+   "prefixe": "17287",
+   "codeConstructeur": "1728",
+   "constructeur": "Sony",
+   "modele": "ARS-S1"
+  },
+  {
+   "prefixe": "17287200",
+   "codeConstructeur": "1728",
+   "constructeur": "Sony",
+   "modele": "ARS-S1"
+  },
+  {
+   "prefixe": "1849E074B839",
+   "codeConstructeur": "1849",
+   "constructeur": "Spektrum",
+   "modele": "SPMA9500 SkyID"
+  },
+  {
+   "prefixe": "1595B11A204",
+   "codeConstructeur": "1595",
+   "constructeur": "Sunflower Labs",
+   "modele": "Beehive 01"
+  },
+  {
+   "prefixe": "1930FARD",
+   "codeConstructeur": "1930",
+   "constructeur": "SwellPro",
+   "modele": "A-RID"
+  },
+  {
+   "prefixe": "1930FD02",
+   "codeConstructeur": "1930",
+   "constructeur": "SwellPro",
+   "modele": "FD2"
+  },
+  {
+   "prefixe": "1930FD03",
+   "codeConstructeur": "1930",
+   "constructeur": "SwellPro",
+   "modele": "FD3"
+  },
+  {
+   "prefixe": "19476",
+   "codeConstructeur": "1947",
+   "constructeur": "Swoop Aero",
+   "modele": "Kite"
+  },
+  {
+   "prefixe": "1922BTF3500000",
+   "codeConstructeur": "1922",
+   "constructeur": "TRIPLEFINE",
+   "modele": "TF35 PRO"
+  },
+  {
+   "prefixe": "1922DTF15EX00000",
+   "codeConstructeur": "1922",
+   "constructeur": "TRIPLEFINE",
+   "modele": "TF-15EX"
+  },
+  {
+   "prefixe": "2104F7EZ",
+   "codeConstructeur": "2104",
+   "constructeur": "Talos Drones",
+   "modele": "Talos T60x"
+  },
+  {
+   "prefixe": "1839FTD50293233200",
+   "codeConstructeur": "1839",
+   "constructeur": "Teal Drones",
+   "modele": "Teal 2"
+  },
+  {
+   "prefixe": "2161F105",
+   "codeConstructeur": "2161",
+   "constructeur": "Tofect",
+   "modele": "T60A"
+  },
+  {
+   "prefixe": "2111FP602523B2",
+   "codeConstructeur": "2111",
+   "constructeur": "TopXGun",
+   "modele": "3WWDZ-50B"
+  },
+  {
+   "prefixe": "2111FP702524B2",
+   "codeConstructeur": "2111",
+   "constructeur": "TopXGun",
+   "modele": "3WWDZ-U60B"
+  },
+  {
+   "prefixe": "19338TD20",
+   "codeConstructeur": "1933",
+   "constructeur": "Triad Drones",
+   "modele": "Echo"
+  },
+  {
+   "prefixe": "1900A12S0022",
+   "codeConstructeur": "1900",
+   "constructeur": "Tucok",
+   "modele": "012S"
+  },
+  {
+   "prefixe": "1900AT7000000",
+   "codeConstructeur": "1900",
+   "constructeur": "Tucok",
+   "modele": "T70"
+  },
+  {
+   "prefixe": "1900CMAX2S00000",
+   "codeConstructeur": "1900",
+   "constructeur": "Tucok",
+   "modele": "193MAX2S"
+  },
+  {
+   "prefixe": "1774FREM1010000",
+   "codeConstructeur": "1774",
+   "constructeur": "UAS",
+   "modele": "RC"
+  },
+  {
+   "prefixe": "18727",
+   "codeConstructeur": "1872",
+   "constructeur": "Veeniix",
+   "modele": "V113S"
+  },
+  {
+   "prefixe": "18727",
+   "codeConstructeur": "1872",
+   "constructeur": "Veeniix",
+   "modele": "V113"
+  },
+  {
+   "prefixe": "18729V110000",
+   "codeConstructeur": "1872",
+   "constructeur": "Veeniix",
+   "modele": "V11"
+  },
+  {
+   "prefixe": "1872BV11P",
+   "codeConstructeur": "1872",
+   "constructeur": "Veeniix",
+   "modele": "V11PRO"
+  },
+  {
+   "prefixe": "1872CV11AR",
+   "codeConstructeur": "1872",
+   "constructeur": "Veeniix",
+   "modele": "V11Air"
+  },
+  {
+   "prefixe": "2108F",
+   "codeConstructeur": "2108",
+   "constructeur": "Vesper UAS",
+   "modele": "Vesper UAS"
+  },
+  {
+   "prefixe": "178852",
+   "codeConstructeur": "1788",
+   "constructeur": "Vision Aerial",
+   "modele": "SwitchBlade-Elite"
+  },
+  {
+   "prefixe": "178852",
+   "codeConstructeur": "1788",
+   "constructeur": "Vision Aerial",
+   "modele": "Vector"
+  },
+  {
+   "prefixe": "17885200",
+   "codeConstructeur": "1788",
+   "constructeur": "Vision Aerial",
+   "modele": "SwitchBlade-Elite"
+  },
+  {
+   "prefixe": "1840A00000100",
+   "codeConstructeur": "1840",
+   "constructeur": "Voliro",
+   "modele": "Voliro T"
+  },
+  {
+   "prefixe": "1889ERE0000",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "Ranger Elite"
+  },
+  {
+   "prefixe": "1889ERP1100",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "Ranger Pro 1100"
+  },
+  {
+   "prefixe": "1889ESP",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "SkyScout Pro"
+  },
+  {
+   "prefixe": "1889ESP0000",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "SkyScout Pro"
+  },
+  {
+   "prefixe": "1889ESP2000000079",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "SkyScout"
+  },
+  {
+   "prefixe": "1889ESPP",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "SkyScout 2+"
+  },
+  {
+   "prefixe": "1889ESS0000",
+   "codeConstructeur": "1889",
+   "constructeur": "WISPR",
+   "modele": "SkyScout"
+  },
+  {
+   "prefixe": "1785C00000000",
+   "codeConstructeur": "1785",
+   "constructeur": "Watts Innovations",
+   "modele": "PRISM Sky"
+  },
+  {
+   "prefixe": "1785C0000000010",
+   "codeConstructeur": "1785",
+   "constructeur": "Watts Innovations",
+   "modele": "PRISM"
+  },
+  {
+   "prefixe": "1785C000000001000",
+   "codeConstructeur": "1785",
+   "constructeur": "Watts Innovations",
+   "modele": "AERO Sky"
+  },
+  {
+   "prefixe": "1785C0000000020",
+   "codeConstructeur": "1785",
+   "constructeur": "Watts Innovations",
+   "modele": "PRISM Lite"
+  },
+  {
+   "prefixe": "16335",
+   "codeConstructeur": "1633",
+   "constructeur": "Wing Aviation LLC",
+   "modele": "Hummingbird"
+  },
+  {
+   "prefixe": "16335A3",
+   "codeConstructeur": "1633",
+   "constructeur": "Wing Aviation LLC",
+   "modele": "Hummingbird v2"
+  },
+  {
+   "prefixe": "16335F",
+   "codeConstructeur": "1633",
+   "constructeur": "Wing Aviation LLC",
+   "modele": "Hummingbird"
+  },
+  {
+   "prefixe": "16635",
+   "codeConstructeur": "1663",
+   "constructeur": "Wing Aviation LLC",
+   "modele": "Hummingbird"
+  },
+  {
+   "prefixe": "17444",
+   "codeConstructeur": "1744",
+   "constructeur": "Wingtra",
+   "modele": "WingtraOne Gen II"
+  },
+  {
+   "prefixe": "174451",
+   "codeConstructeur": "1744",
+   "constructeur": "Wingtra",
+   "modele": "WingtraRAY"
+  },
+  {
+   "prefixe": "188470000",
+   "codeConstructeur": "1884",
+   "constructeur": "Workhorse Aero",
+   "modele": "WA4-100"
+  },
+  {
+   "prefixe": "1863F242",
+   "codeConstructeur": "1863",
+   "constructeur": "XAG",
+   "modele": "P60"
+  },
+  {
+   "prefixe": "1863F251",
+   "codeConstructeur": "1863",
+   "constructeur": "XAG",
+   "modele": "P150 Max"
+  },
+  {
+   "prefixe": "1863FPEG8218",
+   "codeConstructeur": "1863",
+   "constructeur": "XAG",
+   "modele": "P100"
+  },
+  {
+   "prefixe": "1863FPEG8219",
+   "codeConstructeur": "1863",
+   "constructeur": "XAG",
+   "modele": "P100 Pro"
+  },
+  {
+   "prefixe": "1863FPEG8223",
+   "codeConstructeur": "1863",
+   "constructeur": "XAG",
+   "modele": "P150"
+  },
+  {
+   "prefixe": "1928FXTD0000000002",
+   "codeConstructeur": "1928",
+   "constructeur": "XM2 Labs",
+   "modele": "XTD-120"
+  },
+  {
+   "prefixe": "2098EMD241V010000",
+   "codeConstructeur": "2098",
+   "constructeur": "XPECE",
+   "modele": "ONE"
+  },
+  {
+   "prefixe": "1860A01900408",
+   "codeConstructeur": "1860",
+   "constructeur": "XiL",
+   "modele": "019"
+  },
+  {
+   "prefixe": "1860B193E00000",
+   "codeConstructeur": "1860",
+   "constructeur": "XiL",
+   "modele": "193E"
+  },
+  {
+   "prefixe": "2095FH04",
+   "codeConstructeur": "2095",
+   "constructeur": "ZERO ZERO ROBOTICS",
+   "modele": "ZZ-H-1-004"
+  },
+  {
+   "prefixe": "2095FH05",
+   "codeConstructeur": "2095",
+   "constructeur": "ZERO ZERO ROBOTICS",
+   "modele": "ZZ-H-1-003"
+  },
+  {
+   "prefixe": "1795F01ZS",
+   "codeConstructeur": "1795",
+   "constructeur": "Zephyr Systems",
+   "modele": "Module 100"
+  },
+  {
+   "prefixe": "1795F350ZS",
+   "codeConstructeur": "1795",
+   "constructeur": "Zephyr Systems",
+   "modele": "ARK-350"
+  },
+  {
+   "prefixe": "18918ZL0000",
+   "codeConstructeur": "1891",
+   "constructeur": "Zing Drone Solutions",
+   "modele": "Z-RID Lite"
+  },
+  {
+   "prefixe": "18918ZLL000",
+   "codeConstructeur": "1891",
+   "constructeur": "Zing Drone Solutions",
+   "modele": "Z-RID Lite V2"
+  },
+  {
+   "prefixe": "18919ZNG0",
+   "codeConstructeur": "1891",
+   "constructeur": "Zing Drone Solutions",
+   "modele": "Z-RID"
+  },
+  {
+   "prefixe": "184380000",
+   "codeConstructeur": "1843",
+   "constructeur": "blueflite",
+   "modele": "461"
+  },
+  {
+   "prefixe": "184384610",
+   "codeConstructeur": "1843",
+   "constructeur": "blueflite",
+   "modele": "461"
+  },
+  {
+   "prefixe": "180993000001",
+   "codeConstructeur": "1809",
+   "constructeur": "idME",
+   "modele": "Pro"
+  },
+  {
+   "prefixe": "1792C000000",
+   "codeConstructeur": "1792",
+   "constructeur": "uAvionix",
+   "modele": "pingRID"
+  }
+ ]
+}

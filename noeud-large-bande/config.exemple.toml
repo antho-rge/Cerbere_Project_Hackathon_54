@@ -1,0 +1,28 @@
+serveur = "https://SERVEUR/?jeton=JETON"
+nom = "HackRF Alpha"
+apparie = "n-91bc"
+tls_non_verifie = true
+
+position = "48.81019, 7.83826"
+azimut_deg = 90.0
+altitude_m = 12.0
+
+source = "hackrf"
+dossier_hackrf = 'C:\Users\VOUS\radioconda\Library\bin'
+hackrf_lna_db = 24
+hackrf_vga_db = 20
+hackrf_ampli = false
+
+dossier_rsa = 'C:\Tektronix\RSA_API\lib\x64'
+niveau_reference_rsa_dbm = -30.0
+
+entree_externe = "udp:9870"
+
+largeur_bin_hz = 250000
+seuil_db = 8.0
+envoyer_wifi = false
+
+antenne_type = "directive"
+antenne_gain_dbi = 9.0
+antenne_ouverture_deg = 60.0
+antenne_avant_arriere_db = 15.0
