@@ -1,0 +1,174 @@
+Interface name : Wi-Fi
+There are 4 networks currently visible.
+
+SSID 1 : TELLO-5A1B2C
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 60:60:1f:12:34:56
+         Signal             : 76%
+         Radio type         : 802.11n
+         Band               : 2.4 GHz
+         Channel            : 6
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 2 : ANAFI-G-4A1122
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 90:03:b7:4a:11:22
+         Signal             : 64%
+         Radio type         : 802.11ac
+         Band               : 5 GHz
+         Channel            : 149
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 3 : Livebox-1234
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : 3c:90:66:55:44:33
+         Signal             : 88%
+         Radio type         : 802.11ax
+         Band               : 2.4 GHz
+         Channel            : 11
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+    BSSID 2                 : 3c:90:66:55:44:34
+         Signal             : 70%
+         Radio type         : 802.11ax
+         Band               : 5 GHz
+         Channel            : 36
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 4 : 
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : 60:60:1f:77:88:99
+         Signal             : 40%
+         Radio type         : 802.11n
+         Band               : 2.4 GHz
+         Channel            : 1
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+Interface name : Wi-Fi
+There are 4 networks currently visible.
+
+SSID 1 : TELLO-5A1B2C
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 60:60:1f:12:34:56
+         Signal             : 72%
+         Radio type         : 802.11n
+         Band               : 2.4 GHz
+         Channel            : 6
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 2 : ANAFI-G-4A1122
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 90:03:b7:4a:11:22
+         Signal             : 60%
+         Radio type         : 802.11ac
+         Band               : 5 GHz
+         Channel            : 149
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 3 : Livebox-1234
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : 3c:90:66:55:44:33
+         Signal             : 84%
+         Radio type         : 802.11ax
+         Band               : 2.4 GHz
+         Channel            : 11
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+    BSSID 2                 : 3c:90:66:55:44:34
+         Signal             : 66%
+         Radio type         : 802.11ax
+         Band               : 5 GHz
+         Channel            : 36
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 4 : 
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : 60:60:1f:77:88:99
+         Signal             : 36%
+         Radio type         : 802.11n
+         Band               : 2.4 GHz
+         Channel            : 1
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+Interface name : Wi-Fi
+There are 4 networks currently visible.
+
+SSID 1 : TELLO-5A1B2C
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 60:60:1f:12:34:56
+         Signal             : 68%
+         Radio type         : 802.11n
+         Band               : 2.4 GHz
+         Channel            : 6
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 2 : ANAFI-G-4A1122
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+    BSSID 1                 : 90:03:b7:4a:11:22
+         Signal             : 56%
+         Radio type         : 802.11ac
+         Band               : 5 GHz
+         Channel            : 149
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 3 : Livebox-1234
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : 3c:90:66:55:44:33
+         Signal             : 80%
+         Radio type         : 802.11ax
+         Band               : 2.4 GHz
+         Channel            : 11
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+    BSSID 2                 : 3c:90:66:55:44:34
+         Signal             : 62%
+         Radio type         : 802.11ax
+         Band               : 5 GHz
+         Channel            : 36
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+
+SSID 4 : 
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+    BSSID 1                 : 60:60:1f:77:88:99
+         Signal             : 32%
+         Radio type         : 802.11n
+         Band               : 2.4 GHz
+         Channel            : 1
+         Basic rates (Mbps) : 1 2 5.5 11
+         Other rates (Mbps) : 6 9 12 18 24 36 48 54
+

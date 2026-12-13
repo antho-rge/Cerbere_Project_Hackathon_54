@@ -1,0 +1,12 @@
+[project]
+name = "faux-drone-hackrf"
+version = "0.1.0"
+description = "Génère des fichiers I/Q cs8 pour hackrf_transfer : saut de fréquence façon ELRS 868 et balise fixe"
+requires-python = ">=3.11"
+dependencies = ["noeud-sdr"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+noeud-sdr = { path = "../noeud-rtlsdr", editable = true }

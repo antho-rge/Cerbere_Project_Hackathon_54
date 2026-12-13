@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essai Web Bluetooth Remote ID</title>
+<style>
+:root{--papier:#eef0e4;--feuille:#f8f9f1;--encre:#1d2a1f;--encre-2:#55604f;--magenta:#c2127a;--hydro:#2f6f96;--alerte:#b3261e;--trait:#c5cab4}
+@media (prefers-color-scheme: dark){:root{--papier:#0f140f;--feuille:#151c15;--encre:#dfe6d3;--encre-2:#97a38c;--magenta:#ff6fbd;--hydro:#7fb6d6;--alerte:#ff8a80;--trait:#2c382a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--papier);color:var(--encre);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:8px 0 4px}
+p{margin:6px 0}
+button{font:700 16px system-ui;padding:12px 16px;border:2px solid var(--encre);background:var(--feuille);color:var(--encre);margin:8px 8px 8px 0}
+input{font:15px ui-monospace,monospace;padding:8px;width:100%;border:1px solid var(--encre);background:var(--feuille);color:var(--encre)}
+#etat{font:14px ui-monospace,monospace;color:var(--encre-2)}
+.erreur{color:var(--alerte)}
+article{background:var(--feuille);border:1px solid var(--encre);padding:12px;margin:12px 0}
+article h2{font:700 16px ui-monospace,monospace;margin:0 0 6px;color:var(--magenta)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;font:14px ui-monospace,monospace}
+dt{color:var(--encre-2)}
+dd{margin:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Remote ID par Web Bluetooth</h1>
+<p>Chrome Android, drapeau <code>chrome://flags/#enable-experimental-web-platform-features</code> activé, page servie en HTTPS ou sur localhost.</p>
+<label>Serveur WebSocket (optionnel) <input id="serveur" placeholder="wss://serveur/ws"></label>
+<button id="lancer">Lancer le scan</button>
+<button id="arreter">Arrêter</button>
+<p id="etat">En attente.</p>
+<section id="drones"></section>
+</main>
+<script>
+const ASTM_UUID = "0000fffa-0000-1000-8000-00805f9b34fb";
+const ETAT = document.getElementById("etat");
+const DRONES = document.getElementById("drones");
+const NODE_ID = "n-web-" + Math.random().toString(16).slice(2, 6);
+const records = new Map();
+let scan = null;
+let socket = null;
+
+const ascii = (view, start, end) => {
+  let text = "";
+  for (let i = start; i < end; i++) {
+    const c = view.getUint8(i);
+    if (c === 0) break;
+    text += String.fromCharCode(c);
+  }
+  return text.trim();
+};
+const latlon = raw => raw === 0 ? null : raw * 1e-7;
+const altitude = raw => raw === 0 ? null : raw * 0.5 - 1000;
+
+const DECODERS = {
+  0: (v, o) => ({ uasId: ascii(v, o + 2, o + 22), idType: v.getUint8(o + 1) >> 4 }),
+  1: (v, o) => {
+    const flags = v.getUint8(o + 1);
+    const direction = v.getUint8(o + 2) + (flags & 2 ? 180 : 0);
+    const speedRaw = v.getUint8(o + 3);
+    return { drone: {
+      lat: latlon(v.getInt32(o + 5, true)), lon: latlon(v.getInt32(o + 9, true)),
+      altGeoM: altitude(v.getUint16(o + 15, true)), heightM: altitude(v.getUint16(o + 17, true)),
+      trackDeg: direction > 360 ? null : direction,
+      speedMs: flags & 1 ? speedRaw * 0.75 + 63.75 : speedRaw * 0.25,
+    } };
+  },
+  4: (v, o) => ({ pilot: {
+    lat: latlon(v.getInt32(o + 2, true)), lon: latlon(v.getInt32(o + 6, true)),
+    source: ["takeoff", "live", "fixed"][v.getUint8(o + 1) & 3] || "unknown",
+  } }),
+  5: (v, o) => ({ operatorId: ascii(v, o + 2, o + 22) }),
+};
+
+function decodeMessages(view, offset) {
+  const kind = view.getUint8(offset) >> 4;
+  if (kind === 0xF) {
+    const count = view.getUint8(offset + 2);
+    return Array.from({ length: count }, (_, i) => decodeMessages(view, offset + 3 + i * 25)).flat();
+  }
+  const decoder = DECODERS[kind];
+  return decoder ? [decoder(view, offset)] : [];
+}
+
+function send(message) {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function render() {
+  DRONES.replaceChildren(...[...records.entries()].map(([key, record]) => {
+    const article = document.createElement("article");
+    const title = document.createElement("h2");
+    title.textContent = record.uasId || key;
+    const list = document.createElement("dl");
+    const rows = [
+      ["RSSI", `${record.rssi} dBm`],
+      ["Drone", record.drone ? `${record.drone.lat?.toFixed(6)}, ${record.drone.lon?.toFixed(6)}, ${record.drone.heightM ?? "?"} m` : "?"],
+      ["Vitesse", record.drone ? `${record.drone.speedMs} m/s, cap ${record.drone.trackDeg ?? "?"}°` : "?"],
+      ["Pilote", record.pilot ? `${record.pilot.lat?.toFixed(6)}, ${record.pilot.lon?.toFixed(6)} (${record.pilot.source})` : "?"],
+      ["Exploitant", record.operatorId || "?"],
+      ["Vu il y a", `${((Date.now() - record.seen) / 1000).toFixed(1)} s`],
+    ];
+    for (const [name, value] of rows) {
+      const dt = document.createElement("dt");
+      dt.textContent = name;
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      list.append(dt, dd);
+    }
+    article.append(title, list);
+    return article;
+  }));
+}
+
+function onAdvertisement(event) {
+  const data = event.serviceData.get(ASTM_UUID);
+  if (!data || data.byteLength < 27 || data.getUint8(0) !== 0x0D) return;
+  const key = event.device.id;
+  const record = records.get(key) || {};
+  for (const part of decodeMessages(data, 2)) Object.assign(record, part);
+  record.rssi = event.rssi;
+  record.seen = Date.now();
+  records.set(key, record);
+  if (record.drone) {
+    send({ type: "remoteid", nodeId: NODE_ID, t: Date.now(), transport: "ble4", mac: key, rssiDb: event.rssi,
+           uasId: record.uasId || null, drone: record.drone, pilot: record.pilot || null, operatorId: record.operatorId || null });
+  }
+  render();
+}
+
+async function start() {
+  if (!navigator.bluetooth || !navigator.bluetooth.requestLEScan) {
+    ETAT.textContent = "requestLEScan absent : activez le drapeau experimental-web-platform-features dans Chrome.";
+    ETAT.className = "erreur";
+    return;
+  }
+  const url = document.getElementById("serveur").value.trim();
+  if (url) {
+    socket = new WebSocket(url);
+    socket.onopen = () => socket.send(JSON.stringify({ type: "hello", nodeId: NODE_ID, name: "Web BLE", kind: "sdr",
+      caps: { sdr: "none", radios: ["ble"], iq: false, calDbm: 0, remoteId: true } }));
+  }
+  try {
+    scan = await navigator.bluetooth.requestLEScan({ acceptAllAdvertisements: true, keepRepeatedDevices: true });
+    navigator.bluetooth.addEventListener("advertisementreceived", onAdvertisement);
+    ETAT.textContent = `Scan actif (${NODE_ID}).`;
+    ETAT.className = "";
+  } catch (error) {
+    ETAT.textContent = `Scan refusé : ${error.message}`;
+    ETAT.className = "erreur";
+  }
+}
+
+function stop() {
+  if (scan && scan.active) scan.stop();
+  navigator.bluetooth?.removeEventListener("advertisementreceived", onAdvertisement);
+  if (socket) socket.close();
+  ETAT.textContent = "Arrêté.";
+}
+
+document.getElementById("lancer").addEventListener("click", start);
+document.getElementById("arreter").addEventListener("click", stop);
+setInterval(() => records.size && render(), 1000);
+</script>
+</body>
+</html>

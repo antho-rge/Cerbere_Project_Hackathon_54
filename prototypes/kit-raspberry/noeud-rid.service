@@ -1,0 +1,18 @@
+[Unit]
+Description=Noeud Wi-Fi moniteur et Remote ID (hackathon drones)
+Wants=bluetooth.target
+After=network.target bluetooth.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/opt/noeud-rid/kit/lancer-noeud.sh
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+StateDirectory=noeud-rid
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

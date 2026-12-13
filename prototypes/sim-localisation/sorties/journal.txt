@@ -1,0 +1,19 @@
+vol 100 m 3 nœuds terminé
+vol 100 m 4 nœuds terminé
+vol 100 m 5 nœuds terminé
+vol 300 m 3 nœuds terminé
+vol 300 m 4 nœuds terminé
+vol 300 m 5 nœuds terminé
+vol 1000 m 3 nœuds terminé
+vol 1000 m 4 nœuds terminé
+vol 1000 m 5 nœuds terminé
+sol 100 m 3 nœuds terminé
+sol 100 m 4 nœuds terminé
+sol 100 m 5 nœuds terminé
+sol 300 m 3 nœuds terminé
+sol 300 m 4 nœuds terminé
+sol 300 m 5 nœuds terminé
+sol 1000 m 3 nœuds terminé
+sol 1000 m 4 nœuds terminé
+sol 1000 m 5 nœuds terminé
+résultats écrits dans /Users/brase/.t3/projects/hackathon-54/Recherche/Pocs/sim-localisation/sorties/resultats.json

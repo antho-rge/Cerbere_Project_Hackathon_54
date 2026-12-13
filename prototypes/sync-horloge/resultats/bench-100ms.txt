@@ -1,0 +1,8 @@
+$ bun src/bench.ts
+banc : 300 pings par profil, toutes les 100 ms, fenêtre 30, horloge nœud décalée de -1234.5 ms et dérive 40 ppm
+profil      | RTT p50 | RTT p95 | brut p50 | brut p95 | filt p50 | filt p95 | filt max |  borne | dans borne | asym th.
+local       |    0.10 |    0.26 |    0.01 |    0.04 |    0.01 |    0.04 |    0.07 |    0.14 |  100 % |    0.00
+wifi        |    7.30 |   12.71 |    0.62 |    2.81 |    0.19 |    0.48 |    0.78 |    3.27 |  100 % |    0.00
+5g          |   21.07 |   29.54 |    1.68 |    6.25 |    1.29 |    1.89 |    2.06 |    9.25 |  100 % |    1.50
+4g          |   46.96 |   68.38 |    4.30 |   16.13 |    3.39 |    4.29 |    5.20 |   20.24 |  100 % |    4.00
+4g-degrade  |  102.13 |  492.17 |   14.00 |  189.12 |    9.40 |   11.40 |   11.55 |   38.54 |  100 % |   10.00

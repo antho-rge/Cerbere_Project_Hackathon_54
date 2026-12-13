@@ -1,0 +1,20 @@
+serveur = "ws://192.168.1.10:8765/ws"
+noeud_id = "n-a001"
+nom = "Alpha"
+apparie = "n-91bc"
+
+source = "rtlsdr"
+index_rtlsdr = 0
+gain_db = 29.7
+ppm = 0
+debit_hz = 2400000
+
+scan_centre_hz = 866500000
+scan_largeur_hz = 7000000
+seuil_db = 8.0
+palier_ms = 100
+
+amplitude_dt_ms = 20
+iq_budget_octets_s = 250000
+
+journal_rafales = "rafales.csv"

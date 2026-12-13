@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nœud téléphone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 16px/1.5 "B612",system-ui,sans-serif;
+  background-image:linear-gradient(var(--trait) 1px,transparent 1px),linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.page{max-width:880px;margin:0 auto;padding:16px 16px 64px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0 16px}
+h1{font:700 26px/1.1 "B612",sans-serif;margin:0}
+h1 small{display:block;font:400 12px/1.6 "B612 Mono",monospace;color:var(--encre-2);margin-top:4px}
+#etat{font:700 12px/1 "B612 Mono",monospace;padding:7px 10px;border:2px solid var(--alerte);color:var(--alerte);background:var(--feuille)}
+#etat[data-connecte="oui"]{border-color:var(--ok);color:var(--ok)}
+section{background:var(--feuille);border:1px solid var(--encre);padding:18px 16px 20px;margin-top:16px}
+h2{font:700 13px/1.4 "B612 Mono",monospace;text-transform:uppercase;letter-spacing:.06em;margin:0 0 14px;color:var(--courbe)}
+.grille{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.grille{grid-template-columns:1fr 1fr}}
+label{display:flex;flex-direction:column;gap:4px;font:400 12px/1.4 "B612 Mono",monospace;color:var(--encre-2)}
+input{font:400 16px/1.3 "B612 Mono",monospace;color:var(--encre);background:var(--papier);border:1px solid var(--encre);padding:9px 10px;width:100%;border-radius:0}
+input:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:700 15px/1 "B612",sans-serif;padding:13px 16px;border:2px solid var(--encre);background:var(--encre);color:var(--feuille);cursor:pointer;border-radius:0;min-height:46px}
+button.second{background:transparent;color:var(--encre)}
+button:disabled{opacity:.4;cursor:not-allowed}
+body[data-actif="oui"] #bouton-usb,body[data-actif="oui"] #bouton-simule{display:none}
+body:not([data-actif="oui"]) #bouton-arret{display:none}
+.note{font-size:14px;color:var(--alerte);margin:12px 0 0;max-width:60ch}
+.mesures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:0 0 14px;font:400 13px/1.4 "B612 Mono",monospace}
+@media(min-width:640px){.mesures{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mesures dt{color:var(--encre-2);font-size:11px}
+.mesures dd{margin:0;overflow-wrap:anywhere}
+#mode{color:var(--magenta);font-weight:700}
+canvas{display:block;width:100%;height:220px;background:var(--papier);border:1px solid var(--trait)}
+.axe{display:flex;justify-content:space-between;font:400 11px/1.6 "B612 Mono",monospace;color:var(--encre-2)}
+.legende{font:400 11px/1.6 "B612 Mono",monospace;color:var(--encre-2);margin-top:4px}
+.legende i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin:0 4px 0 10px}
+ul{list-style:none;margin:0;padding:0}
+#detections li{border-left:4px solid var(--magenta);padding:6px 0 6px 12px;margin-bottom:8px}
+#detections b{display:block;font:700 14px/1.3 "B612 Mono",monospace}
+#detections span{font:400 13px/1.4 "B612 Mono",monospace;color:var(--encre-2)}
+#detections:empty::after{content:"Aucune détection pour l'instant.";color:var(--encre-2);font-size:14px}
+#journal{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);max-height:220px;overflow-y:auto}
+#journal li{padding:2px 0;border-bottom:1px solid var(--trait);overflow-wrap:anywhere}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-actif="non">
+<div class="page">
+  <header>
+    <h1>Nœud téléphone<small>RTL-SDR en WebUSB · protocole v1 · <span id="source-nom">aucune source</span></small></h1>
+    <div id="etat" data-connecte="non" role="status">hors ligne</div>
+  </header>
+
+  <section aria-labelledby="titre-liaison">
+    <h2 id="titre-liaison">Liaison et récepteur</h2>
+    <div class="grille">
+      <label>Serveur (WebSocket)<input id="serveur" inputmode="url" autocomplete="off" spellcheck="false"></label>
+      <label>Nom affiché<input id="nom" autocomplete="off"></label>
+      <label>Identifiant du nœud<input id="noeud" autocomplete="off" spellcheck="false"></label>
+      <label>Téléphone lié (pairedWith)<input id="apparie" placeholder="n-91bc" autocomplete="off" spellcheck="false"></label>
+      <label>Gain manuel, dB<input id="gain" type="number" step="0.1" min="0" max="50" inputmode="decimal"></label>
+      <label>Correction, ppm<input id="ppm" type="number" step="1" inputmode="numeric"></label>
+    </div>
+    <div class="actions">
+      <button id="bouton-usb" type="button">Brancher le RTL-SDR</button>
+      <button id="bouton-simule" class="second" type="button">Source simulée</button>
+      <button id="bouton-arret" class="second" type="button">Arrêter</button>
+    </div>
+    <p id="usb-absent" class="note" hidden>WebUSB absent : il faut Chrome (Android ou ordinateur) et une page servie en HTTPS ou depuis localhost.</p>
+  </section>
+
+  <section aria-labelledby="titre-spectre">
+    <h2 id="titre-spectre">Spectre</h2>
+    <dl class="mesures">
+      <div><dt>Mode</dt><dd id="mode">scan</dd></div>
+      <div><dt>Plancher</dt><dd id="plancher">–</dd></div>
+      <div><dt>Horloge</dt><dd id="horloge">–</dd></div>
+      <div><dt>Envoyés</dt><dd id="envoyes">–</dd></div>
+    </dl>
+    <canvas id="spectre" aria-label="Spectre moyen et max-hold de la bande balayée"></canvas>
+    <div class="axe"><span id="axe-bas">863 MHz</span><span id="axe-haut">870 MHz</span></div>
+    <div class="legende">dBFS<i style="background:var(--encre)"></i>moyenne<i style="background:var(--courbe)"></i>max-hold<i style="background:var(--hydro)"></i>plancher</div>
+  </section>
+
+  <section aria-labelledby="titre-detections">
+    <h2 id="titre-detections">Détections</h2>
+    <ul id="detections"></ul>
+  </section>
+
+  <section aria-labelledby="titre-journal">
+    <h2 id="titre-journal">Journal</h2>
+    <ul id="journal"></ul>
+  </section>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

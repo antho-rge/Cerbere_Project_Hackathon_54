@@ -1,0 +1,77 @@
+{
+  "config": {
+    "pings": 120,
+    "intervalMs": 1000,
+    "windowSize": 30,
+    "skewMs": -1234.5,
+    "driftPpm": 40,
+    "warmup": 8
+  },
+  "results": [
+    {
+      "profile": "local",
+      "rttP50": 0.366943359375,
+      "rttP95": 1.110107421875,
+      "rawErrorP50": 0.14770956054690032,
+      "rawErrorP95": 0.3963516308592716,
+      "filteredErrorP50": 0.15584178441395125,
+      "filteredErrorP95": 0.33936334021313996,
+      "filteredErrorMax": 0.3679298532053963,
+      "meanBound": 0.37663705008370535,
+      "withinBound": 0.9910714285714286,
+      "asymmetryMs": 0
+    },
+    {
+      "profile": "wifi",
+      "rttP50": 7.126953125,
+      "rttP95": 12.88818359375,
+      "rawErrorP50": 0.63802276367187,
+      "rawErrorP95": 2.30451235351552,
+      "filteredErrorP50": 0.24669419870883758,
+      "filteredErrorP95": 0.8439786621092935,
+      "filteredErrorMax": 0.9850311328125372,
+      "meanBound": 3.3611537388392856,
+      "withinBound": 1,
+      "asymmetryMs": 0
+    },
+    {
+      "profile": "5g",
+      "rttP50": 21.289794921875,
+      "rttP95": 28.943603515625,
+      "rawErrorP50": 1.7426263867187117,
+      "rawErrorP95": 4.477598779296841,
+      "filteredErrorP50": 1.584209010903578,
+      "filteredErrorP95": 2.1684466796875768,
+      "filteredErrorMax": 2.3683026464843806,
+      "meanBound": 8.958064488002233,
+      "withinBound": 1,
+      "asymmetryMs": 1.5
+    },
+    {
+      "profile": "4g",
+      "rttP50": 47.552978515625,
+      "rttP95": 162.564697265625,
+      "rawErrorP50": 4.8091821679688564,
+      "rawErrorP95": 57.82271193359384,
+      "filteredErrorP50": 3.569267240035515,
+      "filteredErrorP95": 4.431329376723852,
+      "filteredErrorMax": 5.1704852476107135,
+      "meanBound": 20.669910975864955,
+      "withinBound": 1,
+      "asymmetryMs": 4
+    },
+    {
+      "profile": "4g-degrade",
+      "rttP50": 101.456298828125,
+      "rttP95": 513.545654296875,
+      "rawErrorP50": 15.12577245117177,
+      "rawErrorP95": 218.9254297949219,
+      "filteredErrorP50": 9.863032431640704,
+      "filteredErrorP95": 12.997452001953206,
+      "filteredErrorMax": 13.179536347656267,
+      "meanBound": 38.55228315080915,
+      "withinBound": 1,
+      "asymmetryMs": 10
+    }
+  ]
+}
