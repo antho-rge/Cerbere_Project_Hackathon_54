@@ -17,7 +17,7 @@ flowchart LR
 
     serveur["app-tactique<br/>fusion et localisation"] --> carte["Carte tactique<br/>pistes, zones probables, journal"]
 
-    cam --> video["Suivi vidéo<br/>trajectoire 3D"]
+    cam --> video["multi-cam<br/>trajectoire 3D"]
     carte -.->|"drone dans le champ :<br/>vidéo à récupérer"| video
 ```
 
@@ -29,7 +29,7 @@ flowchart LR
 | [`agent-telephone/`](agent-telephone) | Le téléphone devient un capteur | Kotlin, Android 8+ |
 | [`hackdrone/`](hackdrone) | Détection radio au SDR, radar Doppler | Python |
 | [`noeud-large-bande/`](noeud-large-bande) | Relais entre le poste SDR et le serveur | Python |
-| `main.py`, `step1` à `step4` | Suivi vidéo : synchronisation, calibration, détection, triangulation | Python, OpenCV, YOLO |
+| [`multi-cam/`](multi-cam) | Suivi vidéo à plusieurs caméras : synchronisation, calibration, détection, triangulation | Python, OpenCV, YOLO |
 | [`catalogue-drones/`](catalogue-drones) | Fiches des protocoles, identification des signaux | JSON, Python |
 | [`prototypes/`](prototypes) | Essais : nœuds RTL-SDR, WebUSB et Wi-Fi, radar HackRF, simulations | Python, TypeScript |
 | [`docs/`](docs) | Études et protocole commun | HTML, Markdown |
@@ -43,10 +43,10 @@ cd app-tactique && bun install && bun run demo
 La carte est servie sur `http://localhost:8780`, avec un scénario simulé.
 
 ```bash
-pip install -r requirements.txt && python main.py
+cd multi-cam && pip install -r requirements.txt && python main.py
 ```
 
-Le suivi vidéo lit les vidéos déclarées dans `config.py` et écrit dans `outputs/`.
+Le suivi vidéo lit les vidéos déclarées dans `config.py`, à poser dans `multi-cam/`, et écrit dans `multi-cam/outputs/`.
 
 ```bash
 cd hackdrone/passive-fusion && uv sync --extra rsa && bash scripts/demo_sim.sh
