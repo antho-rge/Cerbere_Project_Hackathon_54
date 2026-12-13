@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyse globale et faisabilité</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+svg text{font-family:"B612 Mono",monospace;fill:var(--encre)}
+svg .t{font-family:"B612",sans-serif;font-weight:700}
+.risque{font:700 12px/1 "B612 Mono",monospace;padding:4px 7px;border:1px solid currentColor;white-space:nowrap;display:inline-block}
+.risque.bas{color:var(--ok)} .risque.moyen{color:var(--courbe)} .risque.haut{color:var(--alerte)}</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>08</b>
+    <span>Feuille 08 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Le projet tient en 48 heures, à condition de changer la donnée qui localise</h1>
+    <p class="chapo">Chaque composant de l'idée de départ, ce que les sept études en disent, son risque et la décision proposée. Tout ce qui suit vient de simulations et de lectures : rien n'a encore été mesuré sur le terrain.</p>
+
+    <div class="verdict"><p>Garder l'architecture (nœuds piétons, serveur central, carte partagée). Remplacer le croisement d'amplitudes par des relèvements à l'antenne directive, fusionnés avec l'amplitude. Annoncer clairement qu'à 868 MHz on trouve le pilote.</p></div>
+
+    <h2>L'architecture corrigée</h2>
+    <figure>
+      <svg viewBox="0 0 820 345" role="img" aria-label="Chaque opérateur envoie pose, relèvement et amplitude au serveur central par 4G. Le serveur, qui porte le RSA306B, fusionne et renvoie la carte.">
+        <rect x="10" y="30" width="250" height="150" fill="none" stroke="var(--encre)" stroke-width="1.5"/>
+        <text x="24" y="54" class="t" font-size="15">Opérateur, 3 à 5 fois</text>
+        <text x="24" y="80" font-size="12">Yagi 868 MHz + RTL-SDR</text>
+        <text x="24" y="98" font-size="12">sur Pi ou portable Linux</text>
+        <text x="24" y="124" font-size="12">Téléphone : GPS, boussole,</text>
+        <text x="24" y="142" font-size="12">carte, consignes</text>
+        <text x="24" y="166" font-size="12" fill="var(--encre-2)">voit 868 MHz, pas 2,4 GHz</text>
+
+        <rect x="10" y="220" width="250" height="110" fill="none" stroke="var(--encre)" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="24" y="244" class="t" font-size="15">Nœud sans SDR</text>
+        <text x="24" y="270" font-size="12">PC ou ESP32 : Remote ID</text>
+        <text x="24" y="288" font-size="12">Bluetooth et Wi-Fi</text>
+        <text x="24" y="314" font-size="12" fill="var(--encre-2)">drones conformes seulement</text>
+
+        <rect x="560" y="30" width="250" height="210" fill="none" stroke="var(--encre)" stroke-width="2.5"/>
+        <text x="574" y="54" class="t" font-size="15">Serveur central</text>
+        <text x="574" y="80" font-size="12">RSA306B sur PC Linux :</text>
+        <text x="574" y="98" font-size="12">2,4 GHz, référence en dBm</text>
+        <text x="574" y="124" font-size="12">Cycle de détection</text>
+        <text x="574" y="142" font-size="12">Grille bayésienne :</text>
+        <text x="574" y="160" font-size="12">relèvements + amplitudes</text>
+        <text x="574" y="186" font-size="12">Zone, ellipse ou point</text>
+        <text x="574" y="204" font-size="12">selon l'incertitude</text>
+        <text x="574" y="228" font-size="12" fill="var(--encre-2)">étoile en 4G, pas un mesh</text>
+
+        <line x1="262" y1="70" x2="552" y2="70" stroke="var(--hydro)" stroke-width="2"/>
+        <path d="M552 70 l-10 -5 v10z" fill="var(--hydro)"/>
+        <text x="282" y="62" font-size="12">pose, 1 Hz</text>
+        <line x1="262" y1="105" x2="552" y2="105" stroke="var(--magenta)" stroke-width="3"/>
+        <path d="M552 105 l-12 -6 v12z" fill="var(--magenta)"/>
+        <text x="282" y="97" font-size="12" class="t" fill="var(--magenta)">relèvement, à chaque balayage</text>
+        <line x1="262" y1="140" x2="552" y2="140" stroke="var(--hydro)" stroke-width="2"/>
+        <path d="M552 140 l-10 -5 v10z" fill="var(--hydro)"/>
+        <text x="282" y="132" font-size="12">amplitude par paquet, 2 Hz</text>
+        <line x1="262" y1="170" x2="552" y2="170" stroke="var(--encre-2)" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M552 170 l-10 -5 v10z" fill="var(--encre-2)"/>
+        <text x="282" y="162" font-size="12" fill="var(--encre-2)">extrait I/Q de 100 ms, à la demande</text>
+
+        <line x1="262" y1="275" x2="600" y2="275" stroke="var(--hydro)" stroke-width="2"/>
+        <line x1="600" y1="275" x2="600" y2="248" stroke="var(--hydro)" stroke-width="2"/>
+        <path d="M600 242 l-5 10 h10z" fill="var(--hydro)"/>
+        <text x="282" y="267" font-size="12">position annoncée du drone et du pilote</text>
+
+        <line x1="560" y1="205" x2="135" y2="205" stroke="var(--encre)" stroke-width="1.5"/>
+        <line x1="135" y1="205" x2="135" y2="190" stroke="var(--encre)" stroke-width="1.5"/>
+        <path d="M135 182 l-5 10 h10z" fill="var(--encre)"/>
+        <text x="282" y="222" font-size="12">carte, piste, consigne de visée</text>
+      </svg>
+      <figcaption>Fig. 1. Le relèvement, en magenta, est la donnée qui localise. L'amplitude lève les ambiguïtés. L'I/Q ne sert qu'à classifier.</figcaption>
+    </figure>
+
+    <h2>Composant par composant</h2>
+    <div class="table"><table>
+      <thead><tr><th>Composant</th><th>Idée de départ</th><th>Ce que disent les études</th><th>Risque</th><th>Feuille</th></tr></thead>
+      <tbody>
+        <tr><td>Détection</td><td>Signature suspecte sur un nœud</td><td>Faisable sur un RTL-SDR : rafales de 500 kHz sur la grille ELRS, 8 dB au-dessus du plancher. La clé ne voit que 4 canaux sur 13, soit 30 % des paquets : suffisant.</td><td><span class="risque bas">Faible</span></td><td><a href="../05-signatures-drones/index.html">05</a></td></tr>
+        <tr><td>Confirmation</td><td>Les autres nœuds vérifient la même fréquence</td><td>Le principe tient, mais pas sur une fréquence : la liaison saute. Il faut mesurer sur toute la bande de saut, donc balayer 7 MHz.</td><td><span class="risque moyen">Moyen</span></td><td><a href="../05-signatures-drones/index.html">05</a></td></tr>
+        <tr><td>Localisation</td><td>Croiser les amplitudes</td><td>Insuffisant : 70 à 80 m d'erreur sur 300 m. Avec un relèvement par nœud : 22 à 25 m, et 60 m dans 9 cas sur 10. Chiffres de simulation, avec une boussole juste à 10° près.</td><td><span class="risque haut">Élevé</span></td><td><a href="../01-localisation/index.html">01</a></td></tr>
+        <tr><td>Flux I/Q du nœud le plus fort</td><td>I/Q complet en priorité</td><td>38 Mbit/s nécessaires, 1 à 3 disponibles. N'aide pas à localiser. Extraits de 100 ms pour classifier.</td><td><span class="risque bas">Faible</span></td><td><a href="../03-synchronisation/index.html">03</a></td></tr>
+        <tr><td>Synchronisation</td><td>Primordiale</td><td>20 ms suffisent. Ping/pong sur le WebSocket : environ 3 ms en 4G simulée. Le point faible est l'horodatage des échantillons du RTL-SDR, à faire en comptant les échantillons.</td><td><span class="risque bas">Faible</span></td><td><a href="../03-synchronisation/index.html">03</a></td></tr>
+        <tr><td>Réseau</td><td>Mesh</td><td>Étoile vers le serveur en 4G. Un vrai mesh LoRa émettrait dans la bande surveillée.</td><td><span class="risque bas">Faible</span></td><td><a href="../03-synchronisation/index.html">03</a></td></tr>
+        <tr><td>Nœud terrain</td><td>RTL-SDR sur le téléphone, 900 MHz et 2,4 GHz</td><td>Le RTL-SDR s'arrête à 1,766 GHz. Recommandé : clé sur un Pi ou un portable, téléphone pour la pose et l'écran. WebUSB sur Android seulement, non essayé sur une vraie clé.</td><td><span class="risque moyen">Moyen</span></td><td><a href="../04-materiel-sdr/index.html">04</a></td></tr>
+        <tr><td>Récepteur central</td><td>SDR de très bonne qualité</td><td>Le RSA306B est le seul œil calibré et le seul à voir 40 MHz en 2,4 GHz. Aucune API sur macOS, API Linux avec défauts connus. À 1 km sur un DJI, il reste 4 dB de marge : un préamplificateur aide.</td><td><span class="risque haut">Élevé</span></td><td><a href="../04-materiel-sdr/index.html">04</a></td></tr>
+        <tr><td>Cible</td><td>Le drone</td><td>À 868 MHz, 97 % des paquets viennent de la radiocommande : on trouve le pilote. Le drone se trouve en 2,4 GHz, avec un seul ou deux récepteurs, donc par relèvement.</td><td><span class="risque moyen">Moyen</span></td><td><a href="../05-signatures-drones/index.html">05</a></td></tr>
+        <tr><td>Restitution</td><td>Heatmap ou point</td><td>Zone avec contours à 50 % et 90 % par défaut, ellipse sous 150 m, point sous 30 m avec au moins trois relèvements. Le serveur choisit.</td><td><span class="risque bas">Faible</span></td><td><a href="../02-restitution/index.html">02</a></td></tr>
+        <tr><td>Nœud sans SDR</td><td>Wi-Fi et Bluetooth du téléphone</td><td>Lit le Remote ID des drones conformes : position du drone et du pilote, sans localisation. Aveugle aux drones qui n'émettent rien. Pas possible dans une web app : PC ou ESP32 à 5 à 10 €.</td><td><span class="risque moyen">Moyen</span></td><td><a href="../06-noeud-sans-sdr/index.html">06</a></td></tr>
+        <tr><td>Radar</td><td>HackRF en émission et réception</td><td>Impossible avec le HackRF seul. En barrière face à un RTL-SDR, ou en Doppler avec le RSA306B : 30 à 80 m. Ne sert que contre un drone muet.</td><td><span class="risque haut">Élevé</span></td><td><a href="../07-radar-hackrf/index.html">07</a></td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Les trois risques qui peuvent faire rater la démo</h2>
+    <h3>1. La boussole du téléphone près de la clé et de l'antenne</h3>
+    <p>Toute la précision annoncée suppose un relèvement juste à 10° près. Une clé USB, un câble et une antenne métallique à quelques centimètres du téléphone peuvent fausser la boussole de bien plus. C'est la première mesure à faire.</p>
+    <div class="mesure"><p><strong>À mesurer.</strong> Dix balayages depuis trois points connus, source à 150 m. Au-delà de 20° d'écart-type : éloigner le téléphone de 50 cm sur le manche, ou faire plus d'arrêts.</p></div>
+    <h3>2. L'application n'a pas encore tourné sur un vrai téléphone</h3>
+    <p>GPS, boussole et maintien de l'écran allumé demandent une page en https et des permissions qui diffèrent entre Android et iPhone. À essayer dès que l'application est lancée, pas la veille de la démo.</p>
+    <h3>3. Aucun matériel radio n'a été branché</h3>
+    <p>Le nœud RTL-SDR, la page WebUSB, le faux drone, le RSA306B et les deux ESP32 n'ont tourné qu'en simulation. Compter une demi-journée de surprises : gain, saturation à courte distance, pilotes, câbles.</p>
+
+    <h2>Le discours pour le jury</h2>
+    <ul>
+      <li>Un opérateur à pied, avec 60 € de matériel en plus de son téléphone, donne une direction. Trois ou quatre opérateurs donnent une position.</li>
+      <li>À 868 MHz, le système trouve le pilote. C'est lui qu'il faut arrêter.</li>
+      <li>La carte ne ment pas : elle montre une zone tant qu'elle n'est pas sûre, et la vraie position tombe dans le cercle annoncé 9 fois sur 10.</li>
+      <li>Les drones conformes s'annoncent eux-mêmes par Remote ID. Le système s'en sert comme vérité terrain, et repère ceux qui mentent sur leur position.</li>
+      <li>Ce qui reste à faire après le hackathon : le suivi d'un drone qui bouge, la goniométrie en 2,4 GHz, un boîtier de ceinture à la place du portable.</li>
+    </ul>
+
+    <h2>Faisable en 48 h ?</h2>
+    <div class="table"><table>
+      <thead><tr><th>Brique</th><th>Verdict</th><th>Condition</th></tr></thead>
+      <tbody>
+        <tr><td>Détection ELRS sur RTL-SDR</td><td>Oui</td><td>Régler le seuil sur des captures réelles</td></tr>
+        <tr><td>Relèvements et fusion</td><td>Oui</td><td>Quatre antennes directives et une boussole fiable</td></tr>
+        <tr><td>Carte partagée sur téléphone</td><td>Oui</td><td>Serveur joignable en https</td></tr>
+        <tr><td>Rejeu d'une session enregistrée</td><td>Oui</td><td>L'enregistrer samedi soir, comme secours</td></tr>
+        <tr><td>Drone DJI en 2,4 GHz</td><td>Partiel</td><td>RSA306B sur un PC Linux ou Windows ; détection oui, position non</td></tr>
+        <tr><td>Remote ID</td><td>Partiel</td><td>Un drone conforme sur place, ou la balise de test ESP32</td></tr>
+        <tr><td>Radar en barrière</td><td>Partiel</td><td>Une personne dédiée une demi-journée</td></tr>
+        <tr><td>Différence de temps d'arrivée</td><td>Non</td><td>Synchronisation à 100 ns hors de portée</td></tr>
+        <tr><td>RTL-SDR tout dans le téléphone</td><td>Non pour la démo</td><td>Android seulement, jamais essayé sur une vraie clé</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Ce qui n'est pas vérifié</h2>
+    <ul>
+      <li>Aucune mesure réelle : tous les chiffres de précision et de portée sortent de simulations.</li>
+      <li>Le réseau a été instable toute la nuit. Les sources des feuilles 04, 05 et 06 n'ont pas toutes été rouvertes : à relire avant de les citer au jury.</li>
+      <li>Les textes français sur les puissances d'émission n'ont pas été lus directement, seulement la recommandation européenne ERC 70-03.</li>
+      <li>Les prix des antennes et accessoires n'ont pas été vérifiés en boutique.</li>
+    </ul>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 08</span></div>
+  </main>
+</div>
+
+</body>
+</html>

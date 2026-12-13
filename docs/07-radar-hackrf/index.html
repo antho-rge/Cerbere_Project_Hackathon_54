@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar à drone au HackRF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>07</b>
+    <span>Feuille 07 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span>Projet secondaire</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Radar à drone au HackRF : oui pour une barrière de 30 à 80 m avec le RSA306B, non avec le HackRF seul</h1>
+    <p class="chapo">Question : peut-on détecter qu'un drone entre dans la zone en émettant avec le HackRF One et en recevant avec lui, avec le RSA306B ou avec un RTL-SDR ? Réponse : le HackRF seul ne peut pas, il ne sait pas émettre et recevoir en même temps. Le couple HackRF en émission et RSA306B en réception, en Doppler continu, détecte un petit drone jusqu'à 30 à 80 m dans un terrain dégagé. Ce n'est pas le bruit thermique qui limite, c'est le trajet direct entre les deux antennes, 70 à 100 dB plus fort que l'écho.</p>
+
+    <div class="verdict"><p><strong>HackRF seul : non</strong>, physiquement impossible (semi-duplex, commutation de l'ordre de la milliseconde, soit une zone aveugle de plus de 100 km). <strong>HackRF + RSA306B : oui, en Doppler CW bistatique</strong>, portée réaliste 30 à 80 m sur un drone de 0,01 m² avec 10 m entre antennes et un obstacle entre elles. La meilleure surprise est la <strong>barrière par diffusion vers l'avant</strong> : l'ombre du drone sur la ligne émetteur-récepteur n'est que 40 à 50 dB sous le trajet direct, contre 85 dB en rétrodiffusion. À tenter en premier avec le Doppler CW. Pour le produit, la détection des émissions du drone reste bien meilleure (kilomètres contre dizaines de mètres) : le radar ne sert que contre un drone muet.</p></div>
+
+    <h2>Ce que la demande suppose</h2>
+    <p>Le porteur veut émettre avec le HackRF et recevoir soit avec le même HackRF, soit avec le RSA306B, pour savoir si un drone entre dans la zone. Il craint que la réception en semi-duplex soit mauvaise.</p>
+    <div class="objection"><p><strong>Objection 1 : le HackRF seul n'est pas « mauvais », il est inutilisable en radar.</strong> Le HackRF One est semi-duplex : un seul convertisseur, une seule chaîne active à la fois. Basculer de l'émission à la réception passe par une reconfiguration USB qui prend de l'ordre de la milliseconde. Un écho à 100 m revient en 0,67 µs. Il faudrait commuter mille fois plus vite. Aucun réglage ne contourne ça. Il faut deux appareils : le HackRF émet, un autre reçoit.</p></div>
+    <div class="objection"><p><strong>Objection 2 : la limite n'est pas la puissance, c'est la fuite directe.</strong> Le bilan thermique promet 200 à 400 m à 2,4 GHz (tableau ci-dessous). Mais le récepteur voit aussi l'émetteur en direct, à quelques mètres. À 100 m, l'écho d'un drone de 0,01 m² est 71 à 85 dB sous ce trajet direct. Un convertisseur 8 bits (HackRF, RTL-SDR) ne voit plus rien sous environ 85 dB, le RSA306B 14 bits tient jusqu'à environ 100 dB. Les portées réelles sont donc 3 à 7 fois plus courtes que la promesse thermique.</p></div>
+    <div class="objection"><p><strong>Objection 3 : deux horloges libres tuent le traitement cohérent.</strong> Le HackRF et le RSA306B ont chacun leur oscillateur. En simulation, sans horloge commune, le traitement cohérent ne détecte plus rien, même à 50 dB sous le trajet direct. Ce qui survit : la détection d'enveloppe (on prend le module du signal reçu, le trajet direct sert d'oscillateur local) ou une horloge 10 MHz commune (CLKOUT du HackRF vers l'entrée de référence du RSA306B).</p></div>
+    <div class="objection"><p><strong>Objection 4 : le drone émet lui-même dans la bande du radar.</strong> Un DJI émet en OFDM à 2,4 et 5,8 GHz. Ses salves tombent dans le canal du radar et montent le plancher. Le radar « détecte » alors le drone par sa radio, pas par son écho. Pour un essai honnête, faire les tests 3 et 4 avec un drone piloté en ELRS ou Crossfire hors de la bande du radar, ou forcer le DJI en 5,8 GHz quand le radar est à 2,4 GHz.</p></div>
+
+    <h2>Bilan de liaison</h2>
+    <p>Équation du radar bistatique, émetteur et récepteur proches de la zone : P<sub>r</sub> = PIRE · G<sub>r</sub> · λ² · σ / ((4π)³ · R⁴). Le bruit est −174 dBm/Hz plus le facteur de bruit, sur une bande égale à l'inverse du temps d'intégration. Exemple à 2,44 GHz, 100 m, PIRE 14 dBm (25 mW), antenne de réception 12 dBi, σ = 0,01 m² : écho à −125 dBm, bruit à −152 dBm en 0,1 s, rapport signal sur bruit 27 dB. Sur le papier, c'est large.</p>
+    <h3>Surface équivalente radar d'un petit drone</h3>
+    <p>Les mesures publiées sur des quadricoptères du type DJI Phantom donnent de l'ordre de −15 à −13 dBsm (0,03 à 0,05 m²), mais à 15 et 24 GHz (sources 6 et 7, résumés seulement, pages non ouvertes cette nuit) ; aucune mesure fiable trouvée à 2,4 GHz. Retenir 0,01 à 0,1 m², avec de fortes variations selon l'angle. Le calcul prend 0,01 m² à 2,4 GHz (cas prudent), 0,005 m² à 868 MHz (drone plus petit que la longueur d'onde) et 0,02 m² à 5,8 GHz. Une personne fait environ 1 m², soit 20 dB de plus : un marcheur sera toujours plus facile à voir qu'un drone.</p>
+    <h3>Puissance, antennes, dynamique</h3>
+    <div class="table"><table>
+      <thead><tr><th>Élément</th><th class="num">Valeur</th><th>Remarque</th></tr></thead>
+      <tbody>
+        <tr><td>HackRF, sortie max à 2,4 GHz</td><td class="num">≈ +13 dBm</td><td>doc officielle : 13 à 15 dBm entre 2170 et 2740 MHz, 5 à 15 dBm sous 2170 MHz, −10 à 0 dBm entre 4 et 6 GHz. L'ampli TX apporte environ 11 dB : sans lui (<code>-a 0</code>), compter ≈ +2 dBm à 2,4 GHz.</td></tr>
+        <tr><td>Antenne directive (patch, Yagi)</td><td class="num">8 à 14 dBi</td><td>+13 dBm + 12 dBi = 25 dBm PIRE, dix fois la limite légale : rester sans ampli.</td></tr>
+        <tr><td>Facteur de bruit</td><td class="num">7 à 13 dB</td><td>RTL-SDR ≈ 7, HackRF ≈ 12, RSA306B ≈ 13 : hypothèses du modèle, non trouvées dans la doc HackRF. Le RSA306B annonce environ −160 dBm/Hz de plancher (DANL) sous 1 GHz, à confirmer sur la fiche.</td></tr>
+        <tr><td>Dynamique utile après traitement</td><td class="num">60 / 65 / 80 dB</td><td>RTL-SDR, HackRF (8 bits) / RSA306B (14 bits). Calée sur les courbes d'effondrement simulées.</td></tr>
+        <tr><td>Couplage direct, 2 m d'écart, 2,44 GHz</td><td class="num">≈ −46 dB</td><td>affaiblissement en espace libre ; on compte 20 dB d'isolation en plus (lobes arrière, obstacle).</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Portée attendue</h3>
+    <p>La portée retenue est la plus petite des deux : portée thermique (bruit) et portée de dynamique (écho au-dessus du seuil où la détection s'effondre). Calcul : <code>radar bilan</code>, intégration 0,1 s, rapport signal sur bruit requis 13 dB, isolation 20 dB.</p>
+    <div class="table"><table>
+      <thead><tr><th>Bande</th><th>Récepteur</th><th class="num">PIRE</th><th class="num">Thermique</th><th class="num">Dynamique, 2 m</th><th class="num">Dynamique, 10 m</th></tr></thead>
+      <tbody>
+        <tr><td>868 MHz</td><td>RTL-SDR</td><td class="num">16 dBm</td><td class="num">375 m</td><td class="num">20 m</td><td class="num">45 m</td></tr>
+        <tr><td>868 MHz</td><td>HackRF</td><td class="num">16 dBm</td><td class="num">282 m</td><td class="num">27 m</td><td class="num">60 m</td></tr>
+        <tr><td>868 MHz</td><td>RSA306B</td><td class="num">16 dBm</td><td class="num">266 m</td><td class="num">63 m</td><td class="num">141 m</td></tr>
+        <tr><td>2,4 GHz</td><td>HackRF</td><td class="num">14 dBm</td><td class="num">221 m</td><td class="num">32 m</td><td class="num">71 m</td></tr>
+        <tr><td><strong>2,4 GHz</strong></td><td><strong>RSA306B</strong></td><td class="num">14 dBm</td><td class="num">209 m</td><td class="num"><strong>75 m</strong></td><td class="num"><strong>168 m</strong></td></tr>
+        <tr><td>5,8 GHz</td><td>HackRF</td><td class="num">9 dBm</td><td class="num">144 m</td><td class="num">38 m</td><td class="num">84 m</td></tr>
+        <tr><td>5,8 GHz</td><td>RSA306B</td><td class="num">9 dBm</td><td class="num">136 m</td><td class="num">89 m</td><td class="num">200 m</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Ordre de grandeur franc :</strong> 30 à 80 m dans la vraie vie avec le RSA306B, moins de 30 m avec un récepteur 8 bits. Les 168 m du tableau supposent 10 m d'écart, 20 dB d'isolation tenus et aucun fouillis mobile (herbe, arbres au vent). Le RTL-SDR ne voit pas 2,4 GHz ; à 868 MHz, la PIRE légale en continu tombe à 5 mW PAR, ce qui retire encore 7 dB. Intégrer plus longtemps (1 s) n'aide que la portée thermique, pas la dynamique.</p>
+
+    <h2>Le vrai problème : trajet direct et fouillis</h2>
+    <figure>
+      <svg viewBox="0 0 800 300" role="img" aria-label="Géométrie bistatique : émetteur, récepteur, trajet direct, fouillis du sol et écho du drone, avec les niveaux relatifs">
+        <rect x="0" y="0" width="800" height="300" fill="none"/>
+        <line x1="20" y1="250" x2="560" y2="250" stroke="var(--encre-2)" stroke-width="1.5"/>
+        <path d="M20 250 q20 -12 40 0 q20 -10 40 0 q30 -14 60 0 q25 -8 50 0 q30 -12 60 0 q35 -10 70 0 q30 -14 60 0 q40 -8 80 0 q30 -12 60 0 q30 -6 60 0" fill="var(--foret)" stroke="var(--ok)" stroke-width="1"/>
+        <rect x="56" y="200" width="22" height="50" fill="var(--magenta)"/>
+        <text x="40" y="192" font-family="B612 Mono, monospace" font-size="13" fill="var(--encre)">TX HackRF</text>
+        <rect x="156" y="200" width="22" height="50" fill="var(--hydro)"/>
+        <text x="140" y="192" font-family="B612 Mono, monospace" font-size="13" fill="var(--encre)">RX RSA306B</text>
+        <line x1="78" y1="222" x2="156" y2="222" stroke="var(--alerte)" stroke-width="5"/>
+        <text x="80" y="275" font-family="B612 Mono, monospace" font-size="12" fill="var(--alerte)">direct : 0 dB</text>
+        <path d="M78 210 L330 248 L178 214" fill="none" stroke="var(--courbe)" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="300" y="242" font-family="B612 Mono, monospace" font-size="12" fill="var(--courbe)">sol : −25 à −45 dB</text>
+        <g transform="translate(470 80)">
+          <line x1="-22" y1="0" x2="22" y2="0" stroke="var(--encre)" stroke-width="3"/>
+          <line x1="-22" y1="-6" x2="-22" y2="6" stroke="var(--encre)" stroke-width="2"/>
+          <line x1="22" y1="-6" x2="22" y2="6" stroke="var(--encre)" stroke-width="2"/>
+          <ellipse cx="-22" cy="-7" rx="14" ry="2.5" fill="none" stroke="var(--magenta)"/>
+          <ellipse cx="22" cy="-7" rx="14" ry="2.5" fill="none" stroke="var(--magenta)"/>
+        </g>
+        <path d="M78 204 L462 84" stroke="var(--magenta)" stroke-width="1.5"/>
+        <path d="M466 92 L178 206" stroke="var(--hydro)" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="390" y="52" font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">drone 0,01 m² à 100 m</text>
+        <text x="390" y="68" font-family="B612 Mono, monospace" font-size="12" fill="var(--hydro)">écho : −71 à −85 dB</text>
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">
+          <line x1="620" y1="30" x2="620" y2="270" stroke="var(--encre)"/>
+          <rect x="626" y="30" width="60" height="6" fill="var(--alerte)"/><text x="692" y="37">direct</text>
+          <rect x="626" y="96" width="60" height="6" fill="var(--courbe)"/><text x="692" y="103">sol</text>
+          <rect x="626" y="190" width="60" height="6" fill="var(--hydro)"/><text x="692" y="197">drone</text>
+          <line x1="626" y1="232" x2="686" y2="232" stroke="var(--encre-2)" stroke-dasharray="4 3"/><text x="692" y="236">fin 8 bits</text>
+          <line x1="626" y1="262" x2="686" y2="262" stroke="var(--encre-2)" stroke-dasharray="4 3"/><text x="692" y="266">fin 14 bits</text>
+          <text x="560" y="37">0 dB</text><text x="548" y="197">−80 dB</text><text x="540" y="266">−100 dB</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 1. Le récepteur doit trouver l'écho du drone sous un trajet direct 70 à 100 dB plus fort et sous les échos fixes du sol. Seul le Doppler (le drone bouge, le sol non) les sépare.</figcaption>
+    </figure>
+    <p>Le rapport écho sur direct vaut σ · d² / (4π · R⁴) multiplié par l'isolation, où d est l'écart entre antennes et R la distance du drone. Chaque doublement de la distance coûte 12 dB. Chaque doublement de l'écart entre antennes en rend 6.</p>
+    <div class="table"><table>
+      <thead><tr><th>Distance du drone</th><th class="num">Écart 2 m</th><th class="num">Écart 10 m</th></tr></thead>
+      <tbody>
+        <tr><td>20 m</td><td class="num">−57 dB</td><td class="num">−43 dB</td></tr>
+        <tr><td>50 m</td><td class="num">−73 dB</td><td class="num">−59 dB</td></tr>
+        <tr><td>100 m</td><td class="num">−85 dB</td><td class="num">−71 dB</td></tr>
+        <tr><td>200 m</td><td class="num">−97 dB</td><td class="num">−83 dB</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Où la détection s'effondre (simulation)</h3>
+    <figure>
+      <svg viewBox="0 0 800 310" role="img" aria-label="Courbes de rapport signal sur bruit de la cible en fonction du rapport écho sur direct, pour quatre récepteurs">
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre-2)">
+          <line x1="70" y1="250" x2="760" y2="250" stroke="var(--encre)"/>
+          <line x1="70" y1="20" x2="70" y2="250" stroke="var(--encre)"/>
+          <line x1="70" y1="198" x2="760" y2="198" stroke="var(--alerte)" stroke-dasharray="5 4"/>
+          <text x="660" y="192" fill="var(--alerte)">seuil 13 dB</text>
+          <text x="58" y="268">−50</text><text x="171" y="268">−60</text><text x="285" y="268">−70</text><text x="398" y="268">−80</text><text x="511" y="268">−90</text><text x="621" y="268">−100</text><text x="734" y="268">−110</text>
+          <text x="250" y="292">rapport écho sur trajet direct (dB)</text>
+          <text x="30" y="254">0</text><text x="22" y="174">20</text><text x="22" y="94">40</text>
+          <text x="4" y="14">RSB cible (dB)</text>
+        </g>
+        <polyline fill="none" stroke="var(--courbe)" stroke-width="2.5" points="70,96 183,134 297,174 410,213 467,230 523,242 580,242 637,242 750,242"/>
+        <polyline fill="none" stroke="var(--hydro)" stroke-width="2.5" points="70,52 183,92 297,132 410,172 467,191 523,210 580,227 637,240 750,248"/>
+        <polyline fill="none" stroke="var(--ok)" stroke-width="2.5" stroke-dasharray="7 4" points="70,39 183,79 297,119 410,159 467,179 523,198 580,217 637,233 750,248"/>
+        <polyline fill="none" stroke="var(--magenta)" stroke-width="3" points="70,248 183,250 297,250 410,250 467,250 523,250 580,250 637,250 750,250"/>
+        <g font-family="B612 Mono, monospace" font-size="12">
+          <text x="200" y="124" fill="var(--courbe)">enveloppe 8 bits</text>
+          <text x="200" y="76" fill="var(--hydro)">enveloppe 14 bits</text>
+          <text x="90" y="30" fill="var(--ok)">cohérent, horloge commune</text>
+          <text x="90" y="240" fill="var(--magenta)">cohérent, deux horloges libres : rien</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 2. Simulation du POC (<code>sorties/resultats.json</code>, 0,6 s de CW à 2,44 GHz, drone à 3 m/s avec hélices). En 8 bits, la cible passe sous 13 dB vers −78 dB et disparaît sous −85 dB. En 14 bits, elle tient jusqu'à −90 dB. L'horloge commune gagne 3 à 5 dB de plus. Sans horloge commune, le traitement cohérent est inutilisable.</figcaption>
+    </figure>
+
+    <h3>Parades, de la moins chère à la plus fine</h3>
+    <div class="table"><table>
+      <thead><tr><th>Parade</th><th class="num">Gain</th><th>Comment</th></tr></thead>
+      <tbody>
+        <tr><td>Écarter les antennes</td><td class="num">+6 dB par doublement</td><td>2 m → 20 m : +20 dB. Câble coaxial ou deux PC.</td></tr>
+        <tr><td>Obstacle entre TX et RX</td><td class="num">10 à 30 dB</td><td>Voiture, talus, plaque métallique au sol entre les deux. Le plus rentable.</td></tr>
+        <tr><td>Antennes directives, dos à dos ou parallèles</td><td class="num">10 à 25 dB</td><td>Patch ou Yagi pointées vers la zone ; le couplage passe par les lobes arrière.</td></tr>
+        <tr><td>Doppler : retirer tout ce qui est fixe</td><td class="num">40 à 60 dB</td><td>Le trajet direct et le sol tombent à 0 Hz ; le drone est à ±50 à 1500 Hz. Ne marche que si le convertisseur n'est pas saturé ni écrasé.</td></tr>
+        <tr><td>Annulation du trajet direct (ECA)</td><td class="num">≈ 52 dB simulés</td><td>Demande une voie de référence cohérente (même récepteur, ou horloge commune).</td></tr>
+        <tr><td>Micro-Doppler des hélices</td><td class="num">discrimination</td><td>Pales à 40 à 90 m/s en bout : 700 à 1400 Hz à 2,44 GHz. Un marcheur reste sous 100 Hz. Mesuré sur un Phantom 4 : rotors à 70 tr/s, éclairs de pales à 140 Hz ; un oiseau ne dépasse pas environ 300 Hz de largeur Doppler (source 4, à 9,85 et 76 GHz). Signal faible (pales en plastique), mais c'est la signature qui distingue un drone d'un oiseau.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Résultats simulés du traitement CW (score de 0 à 1, tranches avec écho, tranches avec hélices) : scène vide 0,09 ; marcheur 0,62 ; drone stationnaire 0,76 (27 % de tranches avec hélices) ; drone en approche 0,69. Le score sépare bien le vide du reste. Il sépare mal le marcheur du drone : seule la part de tranches « hélices » (7 % contre 12 à 27 %) les distingue. Il faudra régler ce seuil sur les mesures réelles. Autre leçon de la simulation : sans enregistrement préalable d'une scène vide (le « fond »), le seuil adaptatif déclenche sur le fouillis qui bouge et une scène vide atteint 0,57. Avec le fond, elle reste vers 0,1 à 0,25.</p>
+
+    <h2>Architectures comparées</h2>
+    <div class="table"><table>
+      <thead><tr><th>Architecture</th><th>Répond à « un drone entre ? »</th><th>Portée réaliste</th><th>Difficulté</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>(a) HackRF seul, semi-duplex</td><td>non</td><td>aucune</td><td>impossible</td><td><strong>écarté</strong></td></tr>
+        <tr><td>(b) Bistatique CW, HackRF TX, RSA306B RX</td><td>oui</td><td>30 à 80 m</td><td>faible</td><td><strong>à tenter en premier</strong></td></tr>
+        <tr><td>(b') idem, RX RTL-SDR à 868 MHz</td><td>oui, de près</td><td>15 à 40 m</td><td>faible</td><td>repli peu coûteux</td></tr>
+        <tr><td>(c) Doppler CW simple, enveloppe</td><td>oui, sans distance</td><td>idem (b)</td><td>faible</td><td>c'est le traitement de (b)</td></tr>
+        <tr><td>(d) FMCW ou bruit corrélé</td><td>oui, avec distance</td><td>idem (b), résolution 15 m à 10 MHz</td><td>moyenne</td><td>bonus si (b) marche</td></tr>
+        <tr><td>(e) Radar passif TNT, DAB, 4G</td><td>en théorie</td><td>inconnue sur drone</td><td>forte</td><td>hors 48 h, sauf démo avions</td></tr>
+        <tr><td>(f) Barrière, diffusion vers l'avant</td><td>oui, sur une ligne</td><td>lignes de 20 à 100 m</td><td>faible</td><td><strong>à tenter en parallèle</strong></td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>(b) Le problème d'horloge et ses contournements</h3>
+    <p>Le HackRF et le RSA306B dérivent l'un par rapport à l'autre de quelques ppm : à 2,44 GHz, quelques kHz d'écart, plus un bruit de phase. Trois parades :</p>
+    <ol>
+      <li><strong>Enveloppe</strong> (par défaut dans le POC) : on prend |x|. Le trajet direct fait office d'oscillateur local ; l'écho le module en amplitude à la fréquence Doppler. Aucune synchronisation nécessaire. Perte : le signe du Doppler (on ne sait pas si le drone approche ou s'éloigne) et quelques dB.</li>
+      <li><strong>Horloge 10 MHz commune</strong> : la sortie CLKOUT du HackRF One donne un carré 10 MHz 3,3 V, activé par <code>hackrf_clock -o 1</code> (source 1). Le relier par câble SMA à l'entrée de référence externe du RSA306B (option <code>--ref-externe</code> du POC). Vérifier sur place que le RSA306B accepte ce signal et se verrouille.</li>
+      <li><strong>Voie de référence</strong> : une antenne pointée vers l'émetteur et l'ECA. Le RSA306B n'a qu'une voie ; il faudrait un récepteur à deux voies cohérentes (KrakenSDR). Hors de portée demain.</li>
+    </ol>
+
+    <h3>(f) La barrière, évaluée sérieusement</h3>
+    <p>Quand le drone passe entre l'émetteur et le récepteur, il ne renvoie pas l'onde : il fait de l'ombre. La surface équivalente vers l'avant vaut 4π·A²/λ², avec A la silhouette. Pour A = 0,02 m² à 2,44 GHz, environ 0,33 m², 15 dB de plus qu'en rétrodiffusion. Surtout, le rapport à l'onde directe ne dépend plus de R⁴ : au milieu d'une ligne de 50 m, l'ombre est à environ −38 dB du direct à 2,44 GHz et −47 dB à 868 MHz. Un récepteur 8 bits le voit sans peine.</p>
+    <p>Limites : la barrière ne détecte qu'un passage près de la ligne (rayon de la première zone de Fresnel au milieu : 1,2 m à 2,44 GHz, 2 m à 868 MHz pour 50 m), et en altitude seulement si le faisceau la couvre. Oiseaux, personnes et branches déclenchent aussi. C'est un fil de détection invisible, pas un radar de surveillance. Une équipe malaisienne a détecté un quadricoptère en diffusion vers l'avant, avec un satellite de télévision comme émetteur, jusqu'à environ 100 m (source 5) : l'ordre de grandeur est cohérent. Pour « un drone entre-t-il dans la zone ? » sur un périmètre connu, c'est le meilleur rapport efficacité sur effort : HackRF en émission à 869,85 MHz, un ou plusieurs RTL-SDR en face.</p>
+
+    <h3>Verdicts nets</h3>
+    <ul>
+      <li><strong>HackRF seul</strong> : non. Ni CW (pas d'émission et réception simultanées), ni impulsions (commutation trop lente). Deux HackRF, oui, mais on revient au cas (b) avec un moins bon récepteur.</li>
+      <li><strong>HackRF + RSA306B</strong> : oui, en CW bistatique avec détection d'enveloppe, 30 à 80 m sur petit drone, plus loin sur un marcheur. Le RSA306B apporte 15 dB de dynamique, c'est-à-dire un facteur 2,4 en portée par rapport au HackRF en réception. Attention : l'API du RSA306B tourne sous Windows (et Linux x86_64), pas sous macOS ; prévoir un PC Windows avec SignalVu-PC ou l'API.</li>
+    </ul>
+
+    <h2>Cadre légal d'émission</h2>
+    <div class="table"><table>
+      <thead><tr><th>Bande</th><th class="num">Limite</th><th>Catégorie</th><th>Pour notre essai</th></tr></thead>
+      <tbody>
+        <tr><td>2400 à 2483,5 MHz</td><td class="num">25 mW PIRE</td><td>radiodétermination, détection de mouvement (ERC 70-03, entrée 6c, source 3)</td><td>c'est la bonne case pour un radar. Les 100 mW cités par le porteur sont l'entrée 3b, données large bande avec partage du spectre obligatoire (écoute avant émission) : un radar CW n'y entre pas. Usage générique : 10 mW.</td></tr>
+        <tr><td>5725 à 5875 MHz</td><td class="num">25 mW PIRE</td><td>appareils de faible portée non spécifiques</td><td>entrée 1j (source 3). Autorisé, mais le HackRF y sort au plus 0 dBm.</td></tr>
+        <tr><td>868,0 à 868,6 MHz</td><td class="num">25 mW PAR, 1 %</td><td>non spécifiques</td><td>1 % de rapport cyclique : inutilisable en continu. Chiffre non revérifié cette nuit (site CEPT injoignable).</td></tr>
+        <tr><td>869,7 à 870,0 MHz</td><td class="num">5 mW PAR, sans limite</td><td>non spécifiques</td><td><strong>CW continu possible à 869,85 MHz</strong>, choisi pour la barrière. À confirmer dans l'ERC 70-03 avant l'essai : ni le site de la CEPT ni celui de l'ARCEP n'ont répondu cette nuit.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Défendable demain : HackRF sans ampli (<code>-a 0</code>), gain d'émission bas, PIRE mesurée avec le RSA306B au test 1 et maintenue sous 25 mW à 2,4 GHz et 5 mW PAR à 869,85 MHz. Émissions brèves, sur un terrain dont l'équipe a l'usage. Une porteuse pure de 25 mW reste un brouilleur local pour le Wi-Fi voisin : se placer en haut de bande (2,480 GHz), loin des habitations.</p>
+
+    <h2>Recommandation</h2>
+    <ol>
+      <li><strong>D'abord</strong> : CW bistatique à 2,480 GHz, HackRF en émission, RSA306B en réception, antennes écartées de 10 m avec un obstacle entre elles, détection d'enveloppe et filtrage Doppler (POC prêt). Démo visée : alarme quand un drone s'approche à moins de 50 m.</li>
+      <li><strong>En parallèle</strong> : barrière à 869,85 MHz, HackRF face à un RTL-SDR à 30 à 50 m. Détection d'un passage, robuste, très peu de réglage.</li>
+      <li><strong>Si tout marche</strong> : horloge commune et chirp périodique pour ajouter la distance.</li>
+      <li><strong>Écarté</strong> : HackRF seul ; radar passif sur drone pendant le hackathon (on peut l'essayer sur un avion de ligne si un créneau se libère).</li>
+    </ol>
+
+    <h2>À mesurer demain</h2>
+    <p>Chaque commande exacte est dans le <code>README.md</code> du POC (<code>prototypes/radar-hackrf/</code>) et s'affiche par <code>uv run radar commandes</code>. Tous les essais à 2,480 GHz sauf mention.</p>
+    <figure>
+      <svg viewBox="0 0 800 260" role="img" aria-label="Trois montages : couplage et Doppler bistatique avec obstacle, drone au sol devant les antennes, barrière avec émetteur et récepteur face à face">
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">
+          <text x="20" y="22" font-weight="700">A. tests 1 à 4</text>
+          <line x1="20" y1="200" x2="250" y2="200" stroke="var(--encre-2)"/>
+          <rect x="30" y="150" width="14" height="50" fill="var(--magenta)"/><text x="22" y="220">TX</text>
+          <rect x="70" y="170" width="8" height="30" fill="var(--encre-2)"/><text x="54" y="240">obstacle</text>
+          <rect x="104" y="150" width="14" height="50" fill="var(--hydro)"/><text x="98" y="220">RX</text>
+          <path d="M44 160 L200 70 M118 160 L200 70" stroke="var(--encre-2)" stroke-dasharray="4 3"/>
+          <text x="186" y="60">cible</text>
+          <circle cx="205" cy="75" r="6" fill="none" stroke="var(--encre)" stroke-width="2"/>
+          <text x="40" y="140">2 à 20 m</text>
+
+          <text x="290" y="22" font-weight="700">B. test 3, hélices au sol</text>
+          <line x1="290" y1="200" x2="520" y2="200" stroke="var(--encre-2)"/>
+          <rect x="300" y="150" width="14" height="50" fill="var(--magenta)"/>
+          <rect x="340" y="150" width="14" height="50" fill="var(--hydro)"/>
+          <g transform="translate(470 190)"><line x1="-18" y1="0" x2="18" y2="0" stroke="var(--encre)" stroke-width="3"/><ellipse cx="-18" cy="-5" rx="11" ry="2" fill="none" stroke="var(--magenta)"/><ellipse cx="18" cy="-5" rx="11" ry="2" fill="none" stroke="var(--magenta)"/></g>
+          <line x1="354" y1="215" x2="470" y2="215" stroke="var(--encre)"/><text x="372" y="235">2, 5, 10 m</text>
+
+          <text x="560" y="22" font-weight="700">C. test 5, barrière</text>
+          <line x1="560" y1="200" x2="790" y2="200" stroke="var(--encre-2)"/>
+          <rect x="570" y="140" width="14" height="60" fill="var(--magenta)"/>
+          <rect x="766" y="140" width="14" height="60" fill="var(--hydro)"/>
+          <line x1="584" y1="160" x2="766" y2="160" stroke="var(--alerte)" stroke-width="2"/>
+          <ellipse cx="675" cy="160" rx="91" ry="14" fill="none" stroke="var(--courbe)" stroke-dasharray="4 3"/>
+          <path d="M675 70 L675 150" stroke="var(--encre)" stroke-width="1.5" marker-end="url(#fl)"/>
+          <text x="600" y="60">le drone traverse</text>
+          <text x="610" y="230">20 à 50 m, Fresnel</text>
+        </g>
+        <defs><marker id="fl" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="var(--encre)"/></marker></defs>
+      </svg>
+      <figcaption>Fig. 3. Montages. A : émetteur et récepteur côte à côte, séparés par un obstacle, antennes vers la zone. B : drone posé, moteurs tournants. C : émetteur et récepteur face à face, le drone coupe la ligne.</figcaption>
+    </figure>
+
+    <div class="mesure"><p><strong>Test 0, préparation (15 min).</strong> Générer les fichiers d'émission (<code>uv run radar forme cw ...</code>), vérifier <code>hackrf_info</code>, installer l'API RSA ou SignalVu-PC sur le PC Windows. Go si les trois appareils sont reconnus.</p></div>
+    <div class="mesure"><p><strong>Test 1, couplage direct et puissance (30 min).</strong> Matériel : HackRF + antenne, RSA306B + antenne, mètre ruban. Montage A sans cible, écart 1, 2, 5, 10, 20 m, avec et sans obstacle. Réglage : HackRF <code>-a 0 -x 0</code> puis monter par pas de 10. Mesure : niveau de la porteuse en dBm et rapport porteuse sur plancher (<code>--mode couplage</code>). Attendu : environ −6 dB par doublement d'écart, 10 à 30 dB de mieux avec obstacle. Go si le récepteur n'écrête pas (<code>ecretage_pourcent</code> = 0) et si la porteuse dépasse le plancher de plus de 90 dB/Hz. Note la PIRE pour rester sous 25 mW.</p></div>
+    <div class="mesure"><p><strong>Test 2, Doppler CW sur cible facile (30 min).</strong> Montage A, écart 10 m. Enregistrer 30 s de scène vide pour le fond, puis une plaque métallique agitée à 5 m, un ventilateur, un marcheur qui va et vient de 5 à 50 m. Attendu : raie Doppler à 2v/λ, soit 24 Hz par m/s à 2,48 GHz ; score proche de 0,1 à vide, supérieur à 0,5 avec le marcheur. Go si le marcheur est vu au-delà de 30 m. No-go si rien sous 10 m : revoir isolation et gain.</p></div>
+    <div class="mesure"><p><strong>Test 3, hélices d'un drone posé à 2, 5, 10 m (30 min).</strong> Montage B, drone ELRS ou Crossfire (pas de radio dans la bande du radar), moteurs au ralenti puis plus fort, sans décoller. Attendu : énergie au-delà de 300 Hz (micro-Doppler), part de tranches « hélices » supérieure à 20 %. Go si vu à 5 m. Témoin : même mesure avec un ventilateur, pour vérifier que le score distingue les deux.</p></div>
+    <div class="mesure"><p><strong>Test 4, drone en stationnaire puis en approche (45 min).</strong> Montage A. Stationnaire à 10, 20, 40 m, 10 m de hauteur, puis approche de 100 m à 10 m à 3 à 5 m/s, enregistrements de 60 s. Attendu : détection franche sous 30 m, intermittente vers 50 m. Critère de démo : distance à laquelle le score dépasse 0,5 de façon stable pendant 2 s. Refaire avec un DJI pour mesurer l'effet de sa propre radio.</p></div>
+    <div class="mesure"><p><strong>Test 5, barrière (45 min, en parallèle du test 4 si deux équipes).</strong> Montage C, 30 m de ligne, antennes à 2 m de haut. D'abord à 2,480 GHz avec le RSA306B, puis à 869,85 MHz avec un RTL-SDR. Faire passer une personne, puis le drone à 3, 10 et 20 m de hauteur, au milieu et près d'une extrémité. Attendu : creux ou fluctuation de 3 à 20 dB pendant le passage, alarme dans <code>alarmes_s</code>. Go si 9 passages sur 10 détectés à hauteur d'antenne et aucune alarme en 5 min de vide.</p></div>
+    <div class="mesure"><p><strong>Test 6, chirp pour la distance (45 min, si le test 4 marche).</strong> Chirp de 10 MHz répété, HackRF à 14 Méch/s, RSA306B en bande 10 MHz. Résolution attendue c/2B, soit 15 m. Attendu : trajet direct en case 0, marcheur ou drone dans une case qui suit sa distance. Limite vue en simulation : le bruit de phase étale les lobes du trajet direct sur les 3 premières cases (environ 60 m d'excès de trajet, soit un drone à moins de 30 m), masquées par défaut ; le Doppler CW couvre cette zone. Go si la case varie dans le bon sens pendant une approche au-delà de 30 m.</p></div>
+    <div class="mesure"><p><strong>Test 7, radar passif TNT (30 min, si le temps le permet).</strong> Un RTL-SDR sur un multiplex TNT local, 30 s. Attendu sur un drone : probablement rien. Sur un avion de ligne qui passe : peut-être une trace distance-Doppler. Sert à savoir si la piste mérite un KrakenSDR plus tard.</p></div>
+
+    <h2>Faisable en 48 h ?</h2>
+    <div class="table"><table>
+      <thead><tr><th>Élément</th><th>Faisable ?</th><th>Condition</th></tr></thead>
+      <tbody>
+        <tr><td>Doppler CW HackRF + RSA306B, alarme sous 30 à 50 m</td><td>oui</td><td>PC Windows pour le RSA, obstacle entre antennes</td></tr>
+        <tr><td>Barrière 869,85 MHz avec RTL-SDR</td><td>oui</td><td>ligne dégagée, mâts de 2 m</td></tr>
+        <tr><td>Distinguer drone et marcheur</td><td>partiellement</td><td>micro-Doppler visible seulement de près (moins de 10 à 20 m)</td></tr>
+        <tr><td>Distance par chirp</td><td>peut-être</td><td>horloge commune conseillée, 1 jour de réglage</td></tr>
+        <tr><td>Portée au-delà de 100 m sur drone</td><td>non</td><td>il faudrait un vrai radar (puissance, isolation, cohérence)</td></tr>
+        <tr><td>Radar passif sur drone</td><td>non</td><td>récepteur cohérent multivoie et semaines de travail</td></tr>
+      </tbody>
+    </table></div>
+    <p>À ne pas perdre de vue : un drone qui émet se détecte à plusieurs centaines de mètres ou au kilomètre par sa propre radio (feuille 05). Le radar ne devient utile que contre un drone muet, en vol autonome. Il mérite une démo secondaire, pas le cœur du produit.</p>
+
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://hackrf.readthedocs.io/en/latest/hackrf_one.html">Great Scott Gadgets, HackRF One, documentation</a> : semi-duplex, 8 bits, 2 à 20 Méch/s, puissance d'émission par bande. Voir aussi <a href="https://hackrf.readthedocs.io/en/latest/external_clock_interface.html">l'interface d'horloge externe</a> (CLKIN, CLKOUT 10 MHz, <code>hackrf_clock -o 1</code>) et <a href="https://hackrf.readthedocs.io/en/latest/setting_gain.html">les réglages de gain</a> (ampli TX ≈ 11 dB, IF 0 à 47 dB).</li>
+      <li>POC de l'équipe, <code>prototypes/radar-hackrf/</code> : simulation, bilan, courbes d'effondrement (<code>sorties/resultats.json</code>), traitement CW, barrière, chirp, radar passif à une voie.</li>
+      <li><a href="https://www.ti.com/document-viewer/lit/html/SWRA670A/GUID-8D4277FB-CDFD-47F2-9EFB-FD6185061046">Texas Instruments, SWRA670A, tableau des bandes ERC 70-03 (édition 2019)</a> : 2,4 GHz à 10 mW (générique), 25 mW (radiodétermination 6c), 100 mW (données large bande 3b) ; 5,8 GHz à 25 mW. Source secondaire, la recommandation elle-même n'a pas pu être ouverte.</li>
+      <li><a href="https://www.scielo.br/j/jmoea/a/bKyX54S8ZjFSX3vYVkgDqdf/?lang=en">Soares et al., micro-Doppler de drones, JMOEA vol. 24 n° 2, 2025</a> : Phantom 4, éclairs de pales à 140 Hz ; largeur micro-Doppler jusqu'à 25 kHz (Matrice 300) contre environ 300 Hz pour un oiseau.</li>
+      <li><a href="https://www.mdpi.com/2072-4292/12/18/3075">Raja Abdullah et al., Remote Sensing 12(18):3075, 2020</a> : radar passif en diffusion vers l'avant sur satellite DVB-S, quadricoptère détecté jusqu'à environ 100 m, micro-Doppler extrait.</li>
+      <li>Non ouvert, à vérifier : <a href="https://arxiv.org/abs/2102.11954">arXiv 2102.11954</a> (Phantom 4 Pro, ≈ −15 dBsm à 15 GHz) et <a href="https://arxiv.org/abs/1911.05926">arXiv 1911.05926</a> (Phantom 3, ≈ −13 dBsm vers 24 GHz).</li>
+      <li><a href="https://www.rtl-sdr.com/tag/passive-radar/">rtl-sdr.com, articles « passive radar »</a> : radars passifs FM à deux RTL-SDR, KerberosSDR et KrakenSDR, code de J.-M. Friedt. Les pages de blah2 et de KrakenSDR n'ont pas chargé cette nuit.</li>
+    </ol>
+    <p>Restent à vérifier quand le réseau reviendra : la fiche du RSA306B (entrée de référence 10 MHz, systèmes pris en charge par l'API, plancher de bruit), les sous-bandes 868 à 870 MHz dans l'ERC 70-03, les mesures de SER à 2,4 GHz.</p>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 07</span></div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synchronisation et transport</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>03</b>
+    <span>Feuille 03 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>À la milliseconde, pas à la nanoseconde : un ping/pong sur WebSocket suffit</h1>
+    <p class="chapo">Avec des amplitudes et des relèvements, il suffit d'aligner les nœuds à 10 ou 50 ms près. Un échange à quatre horodatages sur le WebSocket donne cette précision en 4G. Le TDOA, lui, demande 1000 fois mieux et reste hors de portée en 48 h. Côté transport, il n'y a pas de mesh : c'est une étoile vers le serveur, et la 4G montante ne laisse passer ni un flux I/Q complet ni un flux décimé en continu.</p>
+
+    <div class="verdict"><p>Cible : erreur d'horloge sous 20 ms entre nœuds. Le POC <code>sync-horloge</code> obtient 0,01 ms en local, 3,4 ms (5,2 ms au pire) en 4G simulée avec une borne garantie de ±20 ms, et 9 à 13 ms en 4G dégradée. L'erreur qui reste vient de l'asymétrie montante/descendante, et on ne peut pas la mesurer sans référence externe. Le « nœud le plus fort envoie son I/Q complet » coûte 38 Mbit/s, alors qu'il faut compter sur 1 à 3 Mbit/s en montée : on le remplace par des extraits I/Q de 50 à 100 ms à la demande.</p></div>
+
+    <h2>1. La question qui tranche : quelle précision de temps ?</h2>
+    <p>Le besoin dépend de la méthode de localisation. Trois cas.</p>
+    <h3>RSS (amplitudes croisées)</h3>
+    <p>Le serveur compare les puissances reçues par plusieurs nœuds <em>au même moment</em>. Deux choses bougent pendant une erreur d'horloge :</p>
+    <ul>
+      <li><strong>Le drone.</strong> À 20 m/s, une erreur de 10 ms le déplace de 0,2 m et une erreur de 100 ms de 2 m. Comparé aux 50 à 200 m d'incertitude d'une fusion RSS, c'est négligeable.</li>
+      <li><strong>Le saut de fréquence.</strong> ELRS émet à 25 à 250 trames/s sur 900 MHz (4 à 40 ms par trame), sur 13 canaux entre 863,275 et 869,575 MHz en EU868. Crossfire est à 150 Hz (6,7 ms) ou 50 Hz (20 ms). Une fenêtre de 2,4 MHz ne couvre qu'une partie des 6,3 MHz de la bande. Si l'on compare trame par trame, il faut une erreur bien plus petite que la trame, soit environ 2 ms. Si l'on moyenne sur 100 ms, ce qui fait 5 à 25 trames, une erreur de 10 à 20 ms ne compte plus.</li>
+    </ul>
+    <p>Conclusion : pour le RSS, quelques dizaines de millisecondes suffisent, à condition de moyenner sur des fenêtres de 100 ms et que tous les nœuds écoutent la même fenêtre de fréquence.</p>
+    <h3>Relèvement (opérateur qui tourne avec une antenne directive)</h3>
+    <p>Ici, le couple critique est interne au nœud : il faut associer le cap du téléphone (<code>pose</code>) à l'amplitude du SDR (<code>amplitude</code>). Un opérateur qui pivote à 90°/s fait 0,9° d'erreur pour 10 ms de décalage et 9° pour 100 ms. À 500 m, 9° représentent 79 m de côté. C'est l'exigence la plus forte de la démo : moins de 20 ms entre la pose et l'amplitude, et une rotation lente, environ 30°/s.</p>
+    <h3>TDOA</h3>
+    <p>La lumière parcourt 30 cm par nanoseconde, donc 1 µs d'erreur donne 300 m. Il faudrait 10 à 30 ns, soit 3 à 10 m. Ce niveau demande un temps GPS discipliné sur chaque récepteur, horodatant les échantillons eux-mêmes (GPSDO), ou une synchronisation sur un signal de référence capté par tous. Le RTL-SDR n'a ni l'un ni l'autre, et la 4G ne transporte pas ce temps.</p>
+
+    <div class="table"><table>
+      <thead><tr><th>Erreur de temps</th><th class="num">RSS : déplacement drone (20 m/s)</th><th class="num">Relèvement : erreur à 90°/s</th><th class="num">Idem, écart à 500 m</th><th class="num">TDOA : erreur de distance</th></tr></thead>
+      <tbody>
+        <tr><td>10 ns</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">3 m</td></tr>
+        <tr><td>100 ns</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">30 m</td></tr>
+        <tr><td>1 µs</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">300 m</td></tr>
+        <tr><td>1 ms</td><td class="num">2 cm</td><td class="num">0,09°</td><td class="num">0,8 m</td><td class="num">300 km</td></tr>
+        <tr><td>10 ms</td><td class="num">0,2 m</td><td class="num">0,9°</td><td class="num">8 m</td><td class="num">inutilisable</td></tr>
+        <tr><td>50 ms</td><td class="num">1 m</td><td class="num">4,5°</td><td class="num">39 m</td><td class="num">inutilisable</td></tr>
+        <tr><td>100 ms</td><td class="num">2 m</td><td class="num">9°</td><td class="num">79 m</td><td class="num">inutilisable</td></tr>
+        <tr><td>1 s</td><td class="num">20 m</td><td class="num">90°</td><td class="num">aucun sens</td><td class="num">inutilisable</td></tr>
+      </tbody>
+    </table></div>
+    <div class="objection"><p><strong>Objection au TDOA en 48 h.</strong> Même le TDoA de Panoradio, qui réussit avec des RTL-SDR, ne synchronise pas les récepteurs. Il synchronise les <em>signaux</em> sur un émetteur DAB+ de 2 kW, avec des enregistrements I/Q 8 bits à 2 MHz (32 Mbit/s par récepteur) traités après coup. À 2 MHz, un échantillon vaut 150 m. Pour une zone de 100 m à 1 km, c'est à la limite, et il faut remonter tous les enregistrements. Faisable un jour, pas pour cette démo.</p></div>
+
+    <h2>2. Les moyens de mettre les nœuds à l'heure</h2>
+    <div class="table"><table>
+      <thead><tr><th>Moyen</th><th class="num">Précision</th><th>Dans un navigateur ?</th><th>Verdict pour la démo</th></tr></thead>
+      <tbody>
+        <tr><td>Horloge système du téléphone (NTP ou NITZ opérateur)</td><td class="num">10 ms à 800 ms</td><td>oui (<code>Date.now()</code>)</td><td>Ne pas s'y fier. Sur téléphone, l'étude MNTP mesure un offset SNTP moyen de 192 ms, avec des pointes à 840 ms. Android précise que cette horloge « peut sauter ».</td></tr>
+        <tr><td>Temps GNSS natif Android (<code>GnssClock</code>, <code>SystemClock.currentGnssTimeClock()</code>)</td><td class="num">µs ou mieux en théorie</td><td>non, appli native seulement</td><td>Hors de portée d'une web app. Intéressant seulement si l'équipe écrit une appli Android.</td></tr>
+        <tr><td>Horodatage du fix Geolocation (<code>position.timestamp</code>)</td><td class="num">ms, horloge locale</td><td>oui</td><td>La spec le définit comme « l'heure d'acquisition » en ms Unix. Rien ne dit que c'est l'heure GNSS. À tester demain (voir plus bas). Ce n'est pas une source de temps.</td></tr>
+        <tr><td><strong>Ping/pong à 4 horodatages sur le WebSocket, filtre délai minimal</strong></td><td class="num">0,01 ms en local, 3,4 ms en 4G simulée</td><td>oui</td><td><strong>Retenu.</strong> C'est déjà dans le protocole, et le POC le fournit.</td></tr>
+        <tr><td>Module GPS à 10 € avec sortie PPS sur le PC du nœud, et chrony ou gpsd</td><td class="num">1 µs (PPS noyau), 100 µs (USB 2), 1 ms (USB 1.1)</td><td>non</td><td>Bonus si un nœud est un Raspberry Pi sous Linux. Sans PPS, le NMEA seul ne vaut guère mieux que 1 s.</td></tr>
+        <tr><td>chrony client du serveur via la 4G</td><td class="num">ms</td><td>non</td><td>Même limite d'asymétrie que le ping/pong. Aucun gain pour une page web.</td></tr>
+        <tr><td>PTP (IEEE 1588)</td><td class="num">sans objet</td><td>non</td><td>Inutilisable. Il faut un horodatage matériel et des commutateurs compatibles, et la 4G n'offre rien de tout ça.</td></tr>
+        <tr><td>Signal d'opportunité commun (DAB+, DVB-T, GSM, balise HackRF)</td><td class="num">1 échantillon, soit 150 à 400 m</td><td>non (I/Q brut)</td><td>Seule voie vers le TDOA avec des RTL-SDR. Cela suppose de remonter l'I/Q et de faire un post-traitement. Après la démo.</td></tr>
+        <tr><td>Corrélation des rafales de saut entre nœuds</td><td class="num">résolution de l'enveloppe, environ 1 ms</td><td>oui, si le nœud calcule l'enveloppe</td><td>Bon contrôle croisé de la synchro réseau, gratuit (section 4).</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Comment marche le ping/pong et ce qui limite sa précision</h3>
+    <p>Le client note <code>t0</code> à l'envoi. Le serveur note <code>t1</code> à la réception et <code>t2</code> au renvoi. Le client note <code>t3</code> au retour. Offset = ((t1 − t0) + (t2 − t3)) / 2 et délai = (t3 − t0) − (t2 − t1) : ce sont les formules de NTP (RFC 5905). Le calcul suppose que l'aller et le retour durent autant. Si l'aller dure <var>u</var> et le retour <var>d</var>, l'erreur vaut (<var>u</var> − <var>d</var>) / 2. Elle ne dépasse jamais délai / 2 : c'est la borne qu'affiche le POC.</p>
+    <p>NTP garde, parmi les 8 derniers échanges, celui au délai le plus faible. C'est le moins touché par les files d'attente. Le POC fait pareil sur une fenêtre de 30 échanges. Il prend la médiane des échanges proches du minimum, puis corrige la dérive par une droite si la fenêtre est assez longue. La gigue disparaît ainsi presque entièrement. L'asymétrie fixe, elle, reste. En LTE, l'envoi montant attend une autorisation de la station de base, ce qui rend l'aller plus long que le retour. SynchroNB l'écrit noir sur blanc : « NTP ne peut ni mesurer ni corriger cette asymétrie ».</p>
+
+    <figure>
+      <svg viewBox="0 0 800 330" role="img" aria-label="Chronogramme d'un échange ping pong entre nœud et serveur avec aller plus long que le retour">
+        <text x="20" y="40" style="fill:var(--encre);font:700 15px 'B612 Mono',monospace">nœud</text>
+        <text x="20" y="250" style="fill:var(--encre);font:700 15px 'B612 Mono',monospace">serveur</text>
+        <line x1="100" y1="60" x2="780" y2="60" style="stroke:var(--encre);stroke-width:2"/>
+        <line x1="100" y1="230" x2="780" y2="230" style="stroke:var(--encre);stroke-width:2"/>
+        <line x1="160" y1="60" x2="430" y2="230" style="stroke:var(--magenta);stroke-width:3"/>
+        <line x1="460" y1="230" x2="620" y2="60" style="stroke:var(--hydro);stroke-width:3"/>
+        <circle cx="160" cy="60" r="6" style="fill:var(--encre)"/>
+        <circle cx="430" cy="230" r="6" style="fill:var(--encre)"/>
+        <circle cx="460" cy="230" r="6" style="fill:var(--encre)"/>
+        <circle cx="620" cy="60" r="6" style="fill:var(--encre)"/>
+        <text x="150" y="45" style="fill:var(--encre);font:400 14px 'B612 Mono',monospace">t0</text>
+        <text x="610" y="45" style="fill:var(--encre);font:400 14px 'B612 Mono',monospace">t3</text>
+        <text x="415" y="262" style="fill:var(--encre);font:400 14px 'B612 Mono',monospace">t1</text>
+        <text x="455" y="262" style="fill:var(--encre);font:400 14px 'B612 Mono',monospace">t2</text>
+        <text x="200" y="160" style="fill:var(--magenta);font:400 14px 'B612',sans-serif">aller u : 22 ms + attente</text>
+        <text x="200" y="178" style="fill:var(--magenta);font:400 14px 'B612',sans-serif">d'autorisation montante</text>
+        <text x="555" y="160" style="fill:var(--hydro);font:400 14px 'B612',sans-serif">retour d : 14 ms</text>
+        <line x1="160" y1="290" x2="620" y2="290" style="stroke:var(--encre-2);stroke-width:1"/>
+        <line x1="160" y1="284" x2="160" y2="296" style="stroke:var(--encre-2)"/>
+        <line x1="620" y1="284" x2="620" y2="296" style="stroke:var(--encre-2)"/>
+        <text x="250" y="315" style="fill:var(--encre-2);font:400 13px 'B612 Mono',monospace">délai = (t3 − t0) − (t2 − t1) = u + d</text>
+        <rect x="560" y="85" width="220" height="44" style="fill:var(--feuille);stroke:var(--alerte);stroke-width:2"/>
+        <text x="572" y="104" style="fill:var(--alerte);font:700 13px 'B612 Mono',monospace">erreur = (u − d) / 2</text>
+        <text x="572" y="121" style="fill:var(--alerte);font:400 13px 'B612 Mono',monospace">ici 4 ms, borne ≤ délai/2</text>
+      </svg>
+      <figcaption>Fig. 1. L'échange à quatre horodatages. Le filtre « délai minimal » enlève l'attente variable. L'écart fixe entre aller et retour reste, et c'est lui qui fixe l'erreur résiduelle.</figcaption>
+    </figure>
+
+    <h3>Résultats du POC (lancé cette nuit, profils de réseau simulés)</h3>
+    <p>Horloge du nœud faussée de −1234,5 ms et dérive de 40 ppm. 300 échanges toutes les 100 ms par profil, fenêtre de 30, puis 120 échanges à 1 par seconde (le rythme réel). Erreurs en valeur absolue par rapport à la vérité connue.</p>
+    <div class="table"><table>
+      <thead><tr><th>Profil</th><th class="num">RTT médian</th><th class="num">RTT p95</th><th class="num">Erreur ping seul p95</th><th class="num">Erreur filtrée p50</th><th class="num">Erreur filtrée max</th><th class="num">Borne affichée</th><th class="num">Asymétrie simulée /2</th></tr></thead>
+      <tbody id="resultats">
+        <tr><td>local (vrai)</td><td class="num">0,10 ms</td><td class="num">0,26 ms</td><td class="num">0,04 ms</td><td class="num">0,01 ms</td><td class="num">0,07 ms</td><td class="num">±0,14 ms</td><td class="num">0</td></tr>
+        <tr><td>Wi-Fi</td><td class="num">7,3 ms</td><td class="num">13 ms</td><td class="num">2,8 ms</td><td class="num">0,19 ms</td><td class="num">0,8 ms</td><td class="num">±3,3 ms</td><td class="num">0</td></tr>
+        <tr><td>5G</td><td class="num">21 ms</td><td class="num">30 ms</td><td class="num">6,3 ms</td><td class="num">1,3 ms</td><td class="num">2,1 ms</td><td class="num">±9 ms</td><td class="num">1,5 ms</td></tr>
+        <tr><td>4G</td><td class="num">47 ms</td><td class="num">68 ms</td><td class="num">16 ms</td><td class="num">3,4 ms</td><td class="num">5,2 ms</td><td class="num">±20 ms</td><td class="num">4 ms</td></tr>
+        <tr><td>4G dégradée</td><td class="num">102 ms</td><td class="num">492 ms</td><td class="num">189 ms</td><td class="num">9,4 ms</td><td class="num">11,6 ms</td><td class="num">±39 ms</td><td class="num">10 ms</td></tr>
+        <tr><td>4G, 1 ping/s (rythme réel)</td><td class="num">48 ms</td><td class="num">163 ms</td><td class="num">58 ms</td><td class="num">3,6 ms</td><td class="num">5,2 ms</td><td class="num">±21 ms</td><td class="num">4 ms</td></tr>
+        <tr><td>4G dégradée, 1 ping/s</td><td class="num">101 ms</td><td class="num">514 ms</td><td class="num">219 ms</td><td class="num">9,9 ms</td><td class="num">13,2 ms</td><td class="num">±39 ms</td><td class="num">10 ms</td></tr>
+      </tbody>
+    </table></div>
+    <p>Ce qu'on lit : le filtre ramène l'erreur au niveau de l'asymétrie, quelle que soit la gigue. En 4G dégradée, un ping seul peut se tromper de 189 ms, alors que le filtre reste à 13 ms au pire. La borne a été respectée dans 100 % des cas en 4G, et dans 99 % en local à 1 ping/s. Dans le navigateur, sur une minute en 4G simulée, on obtient 5,3 ms d'erreur et une borne de ±22 ms. Entre le navigateur et Bun sur la même machine, sans simulation, on obtient 0,46 ms. Les profils de réseau sont des hypothèses construites à partir des ordres de grandeur ARCEP (82 % des tests sous 50 ms de latence). Il faut les recaler avec la mesure de demain.</p>
+    <div class="objection"><p><strong>Limite honnête.</strong> L'asymétrie réelle d'une 4G française n'est publiée nulle part de façon exploitable. L'étude MNTP mesure des délais aller simple de 1 à 997 ms vers des téléphones. La borne délai/2, de ±20 à 40 ms, est la seule garantie. Si l'asymétrie réelle dépasse 20 ms, on reste quand même sous les 50 ms utiles au RSS.</p></div>
+
+    <h3>Horodater les échantillons du SDR, le vrai point faible</h3>
+    <p>Une horloge juste ne suffit pas : il faut savoir <em>quand</em> l'échantillon a été reçu. <code>librtlsdr</code> remet des tampons sans aucun horodatage. Le rappel <code>rtlsdr_read_async_cb_t</code> ne reçoit qu'un pointeur et une longueur. Par défaut, il y a 15 tampons de 262 144 octets. À 2,4 Msps, un tampon dure 55 ms et la file entière jusqu'à 820 ms. Si l'on horodate « à l'arrivée du tampon », on se trompe donc de 55 ms à plusieurs centaines de ms, bien plus que l'erreur réseau.</p>
+    <p>La parade : compter les échantillons. On note t₀ au premier tampon, puis l'échantillon n a lieu à t₀ + n / f<sub>e</sub>. On réduit la taille des tampons (<code>rtl_sdr -b</code>, par exemple 16 384 octets, soit 3,4 ms) et on recale t₀ si l'écart dépasse 5 ms, ce qui signale des échantillons perdus. L'oscillateur d'un RTL-SDR Blog est à moins de 2 ppm, soit 2 µs par seconde : sans effet à l'échelle de la milliseconde. Le KrakenSDR partage une horloge et une source de bruit entre 5 RTL-SDR pour les rendre cohérents, mais dans une seule boîte. Cela ne règle pas le cas de nœuds éloignés.</p>
+    <div class="objection"><p><strong>Objection au protocole actuel.</strong> <code>rtl_tcp</code> ajoute encore un tampon TCP. Un nœud qui passe par <code>rtl_tcp</code> doit horodater côté <code>rtl_tcp</code> en comptant les échantillons, pas à la réception dans le navigateur.</p></div>
+
+    <h2>3. Synchroniser en fréquence</h2>
+    <p>Pour que tous les nœuds regardent « la même fréquence », trois règles suffisent :</p>
+    <ul>
+      <li><strong>Même fenêtre.</strong> Le serveur impose le même <code>centerHz</code> et le même <code>spanHz</code> à tous. Il décale le centre d'environ 300 kHz par rapport au canal visé, pour éviter la raie parasite au centre du RTL-SDR.</li>
+      <li><strong>Erreur d'oscillateur.</strong> Un TCXO à 2 ppm donne 1,7 kHz à 868 MHz, et 50 ppm (clé sans TCXO, ordre de grandeur à vérifier) donnent 43 kHz. C'est petit devant un canal LoRa de 500 kHz ou une fenêtre de 2,4 MHz. Pour l'amplitude, on n'a pas besoin de corriger.</li>
+      <li><strong>Calibrage au démarrage.</strong> Le HackRF émet une porteuse à fréquence connue. Chaque nœud mesure son écart, en kHz puis en ppm, et l'applique avec <code>rtl_sdr -p</code>. Cela fait 2 minutes par nœud, et cela sert à reconnaître les canaux ELRS sans ambiguïté.</li>
+    </ul>
+
+    <h2>4. Aligner les courbes d'amplitude et les motifs de saut</h2>
+    <p>Un émetteur à saut de fréquence n'apparaît dans une fenêtre de 2,4 MHz que lorsque le saut tombe dedans. Chaque nœud voit donc un train de rafales. Ce train est pseudo-aléatoire et <strong>identique pour tous les nœuds</strong> qui regardent la même fenêtre. La corrélation croisée des instants de rafale entre deux nœuds donne leur décalage d'horloge, avec la résolution de l'enveloppe : environ 1 ms si le nœud calcule la puissance à 1 kHz. Le pic de corrélation est net, puisque la séquence ne se répète pas avant longtemps.</p>
+    <ul>
+      <li><strong>Ça sert à</strong> vérifier la synchro réseau sans matériel en plus, et à associer les détections au même émetteur s'il y a deux drones (mêmes rafales, même source).</li>
+      <li><strong>Ça ne sert pas à</strong> faire du TDOA. La résolution reste à la milliseconde, soit 300 km.</li>
+      <li><strong>Condition :</strong> le nœud doit envoyer les instants de rafale, pas une courbe à 20 ms. À 50 Hz, <code>amplitude</code> moyenne plusieurs trames et efface le motif.</li>
+    </ul>
+    <p>La séquence ELRS dérive de la phrase de liaison. Sans elle, on ne peut pas prévoir le prochain canal, seulement constater les sauts.</p>
+
+    <h2>5. Transport : une étoile, pas un mesh</h2>
+    <p>En 4G, chaque nœud parle au serveur via l'opérateur. Aucun nœud ne relaie un autre. Il ne faut pas parler de « réseau mesh » au jury : c'est une topologie en étoile. Un vrai mesh n'a de sens qu'en repli radio, sans réseau mobile.</p>
+
+    <figure>
+      <svg viewBox="0 0 800 380" role="img" aria-label="Débits par type de message comparés à la capacité montante réaliste de la 4G sur une échelle logarithmique">
+        <text x="20" y="24" style="fill:var(--encre);font:700 14px 'B612 Mono',monospace">débit montant par nœud, échelle log (kbit/s)</text>
+        <line x1="250" y1="40" x2="250" y2="340" style="stroke:var(--encre)"/>
+        <g style="font:400 12px 'B612 Mono',monospace;fill:var(--encre-2)">
+          <text x="244" y="358">1</text><text x="341" y="358">10</text><text x="433" y="358">100</text><text x="520" y="358">1 000</text><text x="605" y="358">10 k</text><text x="690" y="358">100 k</text>
+        </g>
+        <g style="stroke:var(--trait)">
+          <line x1="345" y1="40" x2="345" y2="340"/><line x1="440" y1="40" x2="440" y2="340"/><line x1="535" y1="40" x2="535" y2="340"/><line x1="630" y1="40" x2="630" y2="340"/><line x1="725" y1="40" x2="725" y2="340"/>
+        </g>
+        <rect x="535" y="40" width="45" height="300" style="fill:var(--foret);opacity:.8"/>
+        <text x="540" y="56" style="fill:var(--ok);font:700 12px 'B612 Mono',monospace">4G montante</text>
+        <text x="540" y="73" style="fill:var(--ok);font:400 12px 'B612 Mono',monospace">1 à 3 Mbit/s</text>
+        <g style="font:400 13px 'B612',sans-serif;fill:var(--encre)">
+          <text x="10" y="100">pose 10 Hz</text>
+          <text x="10" y="135">amplitude 50 Hz (JSON)</text>
+          <text x="10" y="170">rafales (instants + dB)</text>
+          <text x="10" y="205">spectre 1024 points 10 Hz</text>
+          <text x="10" y="240">Meshtastic LongFast</text>
+          <text x="10" y="275">I/Q 1 Msps cu8 en base64</text>
+          <text x="10" y="310">I/Q 2,4 Msps cu8 brut</text>
+        </g>
+        <rect x="250" y="88" width="114" height="16" style="fill:var(--hydro)"/>
+        <rect x="250" y="123" width="36" height="16" style="fill:var(--hydro)"/>
+        <rect x="250" y="158" width="95" height="16" style="fill:var(--hydro)"/>
+        <rect x="250" y="193" width="168" height="16" style="fill:var(--hydro)"/>
+        <rect x="250" y="228" width="3" height="16" style="fill:var(--courbe)"/>
+        <rect x="250" y="263" width="410" height="16" style="fill:var(--alerte)"/>
+        <rect x="250" y="298" width="436" height="16" style="fill:var(--alerte)"/>
+        <g style="font:400 12px 'B612 Mono',monospace;fill:var(--encre-2)">
+          <text x="370" y="101">16 kbit/s</text><text x="292" y="136">2,4 kbit/s</text><text x="351" y="171">~10 kbit/s</text><text x="424" y="206">~60 kbit/s (octets)</text><text x="260" y="241">1 kbit/s, avant le rapport cyclique</text><text x="666" y="276">21 Mbit/s</text><text x="692" y="311">38 Mbit/s</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 2. Tout ce qui est « résumé » tient en dessous de 100 kbit/s. Le flux I/Q continu dépasse la 4G montante d'un facteur 10 à 40.</figcaption>
+    </figure>
+
+    <div class="table"><table>
+      <thead><tr><th>Flux</th><th class="num">Calcul</th><th class="num">Débit</th><th>Passe en 4G montante ?</th></tr></thead>
+      <tbody>
+        <tr><td>I/Q RTL-SDR 2,4 Msps, cu8</td><td class="num">2,4 M × 2 octets</td><td class="num">4,8 Mo/s = 38 Mbit/s</td><td>Non (×13 à ×38)</td></tr>
+        <tr><td>Même chose en JSON base64</td><td class="num">× 4/3</td><td class="num">51 Mbit/s</td><td>Non</td></tr>
+        <tr><td>I/Q 1 Msps cu8 (exemple du protocole), base64</td><td class="num">2 Mo/s × 4/3</td><td class="num">21 Mbit/s</td><td>Non</td></tr>
+        <tr><td>I/Q décimé à 250 ksps cs8, binaire</td><td class="num">250 k × 2</td><td class="num">4 Mbit/s</td><td>Limite, pas en continu</td></tr>
+        <tr><td>HackRF 20 Msps cs8</td><td class="num">20 M × 2</td><td class="num">320 Mbit/s</td><td>Non, même en local USB c'est tendu</td></tr>
+        <tr><td>Extrait I/Q de 100 ms à 2,4 Msps</td><td class="num">480 ko</td><td class="num">1,3 à 4 s d'envoi à 1 à 3 Mbit/s</td><td>Oui, à la demande</td></tr>
+        <tr><td>Spectre 1024 points à 10 Hz, JSON flottants</td><td class="num">~7 ko × 10</td><td class="num">560 kbit/s</td><td>Oui, mais coûteux : passer en octets (60 kbit/s)</td></tr>
+        <tr><td>Amplitude 50 Hz (<code>dtMs</code> 20)</td><td class="num">~6 octets × 50</td><td class="num">2,4 kbit/s</td><td>Oui</td></tr>
+        <tr><td>Instants de rafale (250 rafales/s)</td><td class="num">~5 octets × 250</td><td class="num">~10 kbit/s</td><td>Oui</td></tr>
+        <tr><td>Pose à 10 Hz</td><td class="num">~200 octets × 10</td><td class="num">16 kbit/s</td><td>Oui</td></tr>
+        <tr><td>Ping 1 Hz + pong</td><td class="num">~60 octets</td><td class="num">&lt; 1 kbit/s</td><td>Oui</td></tr>
+      </tbody>
+    </table></div>
+    <p>Pour la capacité réelle, l'ARCEP mesure qu'en France 99 % des tests en zone dense dépassent 1 Mbit/s en montée. Au-dessus de 3 Mbit/s, on trouve 78 à 87 % des tests selon l'opérateur, et seulement 69 à 77 % en zone rurale. Il faut donc prévoir <strong>1 Mbit/s garanti par nœud</strong>, avec la cellule partagée par toute l'équipe et le public de l'événement.</p>
+
+    <div class="objection"><p><strong>Objection à « le plus fort envoie son I/Q complet ».</strong> Débit : 38 Mbit/s contre 1 à 3 disponibles, donc impossible en continu. Latence : même tamponné, le retard s'accumule d'environ 10 s par seconde de flux. Utilité : un seul flux I/Q n'aide en rien à localiser. La position vient des amplitudes de <em>tous</em> les nœuds. Un I/Q utile au TDOA devrait venir de tous les nœuds et être synchronisé à la nanoseconde. L'I/Q ne sert qu'à identifier le signal (ELRS, Crossfire, DJI), et un extrait de 50 à 100 ms suffit pour ça. <strong>Mieux :</strong> la tâche <code>iq</code> devient un extrait borné (<code>durationMs</code> ≤ 100), envoyé en trame binaire. Le nœud le plus fort classe le signal localement et envoie seulement l'étiquette.</p></div>
+
+    <h3>Options de transport</h3>
+    <div class="table"><table>
+      <thead><tr><th>Option</th><th>Pour</th><th>Contre</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td><strong>WebSocket (wss) vers un VPS ou via un tunnel TLS</strong></td><td>Déjà dans le protocole. Le client ouvre la connexion, donc il passe le NAT opérateur. Le https est obligatoire pour Geolocation et l'orientation sur téléphone.</td><td>TCP : un paquet perdu bloque ceux qui suivent. Le filtre délai minimal écarte ces pongs retardés.</td><td>Retenu</td></tr>
+        <tr><td>WebRTC data channels</td><td>Mode non ordonné et sans retransmission (<code>ordered:false</code>, <code>maxRetransmits:0</code>), sans blocage en tête de file.</td><td>Il faut une signalisation et STUN/TURN, et derrière le NAT opérateur il faut souvent TURN, donc encore un serveur.</td><td>Non pour 48 h</td></tr>
+        <tr><td>MQTT</td><td>Modèle publication/abonnement, connu en IoT.</td><td>Dans un navigateur, MQTT passe quand même par WebSocket, avec un broker en plus.</td><td>Aucun gain</td></tr>
+        <tr><td>Meshtastic / LoRa 868 MHz</td><td>Vrai mesh, aucune infrastructure.</td><td>1,07 kbit/s en LongFast, rapport cyclique de 10 % sur 869,4 à 869,65 MHz (plus bas ailleurs). Ironie : il émet dans la bande surveillée, au milieu des canaux ELRS EU868, et va déclencher nos propres détections.</td><td>Alerte texte seulement, en dernier recours</td></tr>
+        <tr><td>Wi-Fi local (point d'accès sur un PC ou un téléphone)</td><td>Débit élevé, latence faible, synchro meilleure qu'en 4G.</td><td>Portée d'environ 100 m sans antenne. En 2,4 GHz, il pollue la bande des drones : utiliser le 5 GHz.</td><td>Repli si la 4G sature</td></tr>
+        <tr><td>ATAK (Cursor on Target)</td><td>Standard des opérateurs de terrain.</td><td>Ce n'est pas un transport pour nos données, c'est une sortie possible pour les pistes.</td><td>Après la démo</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>6. Recommandation pour la démo</h2>
+    <ol>
+      <li><strong>Un seul WebSocket wss par client</strong> vers un VPS proche ou un tunnel TLS. On teste la latence des deux et on garde le meilleur.</li>
+      <li><strong>Synchro ping/pong</strong> avec <code>clockSync.ts</code> tel quel : 8 pings rapides à la connexion, puis 1 par seconde, fenêtre de 30, rapport <code>clock</code> toutes les 5 s. Le serveur ignore pour la fusion un nœud dont la borne dépasse 50 ms.</li>
+      <li><strong>Horodatage par comptage d'échantillons</strong> côté SDR, avec de petits tampons. La pose et l'amplitude d'un même nœud sont horodatées sur la même horloge corrigée.</li>
+      <li><strong>Fusion par tranches de 100 ms</strong>, avec une tolérance d'association de 50 ms.</li>
+      <li><strong>Pas d'I/Q continu.</strong> Des extraits de 100 ms au plus, en binaire, à la demande. Spectre en octets (dB entiers).</li>
+      <li><strong>Même fenêtre de fréquence pour tous</strong>, centre décalé, ppm calibré sur une porteuse HackRF au démarrage.</li>
+    </ol>
+    <h3>Plan de repli</h3>
+    <ul>
+      <li>La 4G sature (public, stade) : point d'accès Wi-Fi 5 GHz sur le PC serveur, nœuds à moins de 100 m. Le protocole ne change pas.</li>
+      <li>Aucun réseau : chaque nœud enregistre localement (amplitude, pose, horloge corrigée lors de la dernière connexion) et on fusionne après coup. Avec une dérive de 40 ppm, l'erreur grimpe à 2,4 ms par minute de coupure. C'est acceptable pendant 10 minutes.</li>
+      <li>Synchro aberrante (borne au-delà de 50 ms) : le serveur bascule ce nœud en « relèvement seul ». Le relèvement se calcule dans le nœud et ne dépend pas de l'horloge du serveur.</li>
+    </ul>
+
+    <h3>Ajouts au protocole (aucun renommage)</h3>
+<pre>{"type":"clock","nodeId":"n-3f2a","offsetMs":38.2,"delayMs":44.1,"errorBoundMs":22.0,
+ "driftPpm":12.5,"delayJitterMs":9.3}
+
+hello.caps.timeSource : "ws-ping" | "gps-pps" | "chrony"
+state.nodes[].clockErrMs : borne d'erreur de ce nœud (ms)
+
+{"type":"bursts","nodeId":"n-3f2a","t0":1765500000000,"centerHz":868400000,"spanHz":2400000,
+ "onsetsUs":[0,4012,8030],"widthsUs":[1800,1790,1810],"peaksDb":[-41.0,-40.6,-43.1]}
+
+iq : champs optionnels "durationMs" (≤ 100) et "encoding":"binary"
+     (le message JSON est suivi d'une trame WebSocket binaire de "bytes" octets)
+task.mode : nouvelle valeur "calibrate" avec "refHz" (porteuse HackRF connue)
+amplitude, spectrum : champ optionnel "sampleIndex" (compteur d'échantillons du SDR)</pre>
+
+    <h2>À mesurer demain</h2>
+    <div class="mesure"><p><strong>1. Latence et borne réelles en 4G.</strong> POC <code>sync-horloge</code> sur le serveur public, page ouverte sur chaque téléphone de l'équipe en 4G (opérateurs différents), 10 min, profil <code>local</code>. Attendu : RTT minimal de 30 à 60 ms, borne de ±15 à 30 ms. Critère : borne sous 50 ms pour tous, sinon fenêtre plus longue ou repli Wi-Fi.</p></div>
+    <div class="mesure"><p><strong>2. Asymétrie réelle.</strong> Un même PC joint le même serveur une fois en Wi-Fi filaire, une fois via le partage de connexion 4G d'un téléphone. L'horloge du PC ne change pas, donc la différence des deux offsets estimés donne l'asymétrie de la 4G. 5 min chacun. Attendu : 2 à 15 ms. Critère : moins de 20 ms, sinon soustraire une asymétrie moyenne par opérateur.</p></div>
+    <div class="mesure"><p><strong>3. Horodatage Geolocation.</strong> Dans la web app, consigner <code>position.timestamp − Date.now()</code> à chaque fix pendant 2 min, sur Android et iPhone. Attendu : un écart à peu près constant de 0 à 1000 ms, donc l'horloge système et pas l'heure GNSS. Critère : on ne s'en sert pas comme référence de temps.</p></div>
+    <div class="mesure"><p><strong>4. Horodatage SDR.</strong> Deux RTL-SDR sur le même PC, le HackRF émet des rafales de 1 ms toutes les 100 ms à 868,5 MHz, en puissance minimale. Comparer les instants de début de rafale des deux clés, avec <code>rtl_sdr -b 16384</code> puis la taille par défaut, 2 min chacun. Attendu : moins de 5 ms d'écart avec les petits tampons, et des dizaines de ms avec ceux par défaut. Critère : moins de 10 ms.</p></div>
+    <div class="mesure"><p><strong>5. Corrélation des rafales entre deux nœuds.</strong> Deux nœuds à 200 m l'un de l'autre, une radiocommande ELRS en marche, même fenêtre. On corrèle les instants de rafale et on compare le décalage obtenu à celui que donne le ping/pong. 5 min. Critère : accord à 5 ms près. Sinon, l'un des deux horodatages est faux.</p></div>
+    <div class="mesure"><p><strong>6. Débit montant sur le site.</strong> Envoyer un fichier de 5 Mo vers le serveur depuis chaque téléphone, 3 fois, dont une fois avec 4 téléphones en même temps. Attendu : 2 à 20 Mbit/s seul, moins quand ils envoient ensemble. Critère : au moins 1 Mbit/s par nœud pour garder les extraits I/Q.</p></div>
+    <div class="mesure"><p><strong>7. Écart en fréquence.</strong> Porteuse HackRF à 868,000 MHz, chaque RTL-SDR mesure le pic, 1 min par clé. Attendu : moins de 2 kHz pour une clé avec TCXO. Critère : corriger avec <code>-p</code> au-delà de 5 kHz.</p></div>
+
+    <h2>Faisable en 48 h ?</h2>
+    <div class="table"><table>
+      <thead><tr><th>Élément</th><th>48 h ?</th><th class="num">Effort</th></tr></thead>
+      <tbody>
+        <tr><td>Synchro ping/pong (POC prêt, module réutilisable)</td><td>Oui</td><td class="num">1 h d'intégration</td></tr>
+        <tr><td>Horodatage SDR par comptage d'échantillons</td><td>Oui</td><td class="num">2 h</td></tr>
+        <tr><td>Calibrage ppm sur porteuse HackRF</td><td>Oui</td><td class="num">2 h</td></tr>
+        <tr><td>Message <code>bursts</code> et corrélation entre nœuds</td><td>Oui, en bonus</td><td class="num">4 h</td></tr>
+        <tr><td>Extraits I/Q binaires à la demande</td><td>Oui</td><td class="num">3 h</td></tr>
+        <tr><td>Nœud Raspberry Pi avec GPS PPS et chrony</td><td>Possible, si le matériel est là</td><td class="num">4 h</td></tr>
+        <tr><td>TDOA par signal de référence (DAB+ ou balise HackRF)</td><td>Non</td><td class="num">plusieurs jours</td></tr>
+        <tr><td>WebRTC, MQTT, vrai mesh radio</td><td>Non, sans intérêt pour la démo</td><td class="num">sans objet</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://www.rfc-editor.org/rfc/rfc5905">IETF, RFC 5905, NTPv4, 2010</a> : formules offset et délai à 4 horodatages, filtre des 8 derniers échanges trié par délai.</li>
+      <li><a href="https://cs.colgate.edu/~jsommers/pubs/imc16.pdf">Mani, Durairajan, Barford, Sommers, MNTP, IMC 2016</a> : offset SNTP sur téléphone en moyenne 192 ms, jusqu'à 840 ms ; délais aller simple de 1 à 997 ms ; MNTP à 25 ms près.</li>
+      <li><a href="https://yasrachandio.github.io/assets/pdfs/Soomro-SynchroNB-Sensys26.pdf">Soomro et al., SynchroNB, SenSys 2026</a> : erreur = (UL − DL)/2, NTP ne peut pas corriger l'asymétrie cellulaire.</li>
+      <li><a href="https://docs.rs/crate/timesimp/latest/source/src/lib.rs">timesimp (Rust)</a> : mise en œuvre de la méthode de Simpson (2002), tri par latence et rejet des valeurs aberrantes.</li>
+      <li><a href="https://www.panoradio-sdr.de/tdoa-transmitter-localization-with-rtl-sdrs/">Panoradio, TDOA avec des RTL-SDR</a> : synchronisation sur un émetteur DAB+ de 2 kW, I/Q 8 bits à 2 MHz, on synchronise les signaux et pas les récepteurs.</li>
+      <li><a href="https://gpsd.gitlab.io/gpsd/gpsd-time-service-howto.html">gpsd, Time Service HOWTO</a> : NMEA seul vers 1 s, PPS en USB 1.1 à ±1 ms, en USB 2 à ±100 µs, PPS noyau à ±1 µs.</li>
+      <li><a href="https://developer.android.com/reference/android/location/GnssClock">Android, GnssClock</a> : horloge matérielle GNSS et biais, réservés aux applis natives.</li>
+      <li><a href="https://developer.android.com/reference/android/os/SystemClock">Android, SystemClock</a> : <code>currentGnssTimeClock()</code>, et l'horloge système qui « peut sauter ».</li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GeolocationPosition/timestamp">MDN, GeolocationPosition.timestamp</a> et <a href="https://www.w3.org/TR/geolocation/">W3C Geolocation</a> : heure d'acquisition en ms Unix, rien sur l'heure GNSS.</li>
+      <li><a href="https://github.com/osmocom/rtl-sdr/blob/master/src/librtlsdr.c">osmocom, librtlsdr.c</a> et <a href="https://raw.githubusercontent.com/osmocom/rtl-sdr/master/include/rtl-sdr.h">rtl-sdr.h</a> : 15 tampons de 262 144 octets, rappel sans horodatage.</li>
+      <li><a href="https://www.rtl-sdr.com/buy-rtl-sdr-dvb-t-dongles/">RTL-SDR Blog, V3/V4</a> : TCXO à moins de 1 ppm, 2 ppm d'écart initial maximum ; <a href="https://www.rtl-sdr.com/about-rtl-sdr/">About RTL-SDR</a> : 24 à 1766 MHz, 2,56 Msps sans perte.</li>
+      <li><a href="https://github.com/krakenrf/krakensdr_docs/wiki">KrakenSDR, documentation</a> : 5 R820T2, horloge unique, source de bruit pour la cohérence de phase.</li>
+      <li><a href="https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/FHSS/FHSS.cpp">ExpressLRS, FHSS.cpp</a> : EU868, 13 canaux de 863,275 à 869,575 MHz ; FCC915, 40 canaux. <a href="https://www.expresslrs.org/info/signal-health/">ExpressLRS, Signal Health</a> : débits de 25 à 250 Hz sur 900 MHz.</li>
+      <li><a href="https://oscarliang.com/r9m-lite-crossfire-latency-testing/">Oscar Liang, latence Crossfire</a> : 150 Hz en CRSF, 50 Hz en SBUS.</li>
+      <li><a href="https://developer.dji.com/api-reference/android-api/Components/OcuSyncLink/DJIOcuSyncLink.html">DJI, OcuSyncLink</a> : canaux de 10, 20 ou 40 MHz sur 2400,5 à 2482,5 MHz. <a href="https://www.dji.com/support/product/o3-air-unit">DJI O3 Air Unit</a> : émet en 5,8 GHz, réception seule en 2,4 GHz. <a href="https://github.com/RUB-SysSec/DroneSecurity">RUB, DroneSecurity</a> : récepteur DroneID OcuSync 2.0 à 50 Msps.</li>
+      <li><a href="https://www.arcep.fr/actualites/actualites-et-communiques/detail/n/qualite-des-services-mobiles-en-france-hexagonale-171126.html">ARCEP, qualité des services mobiles en France</a> : part des tests au-dessus de 1 et 3 Mbit/s en montée, 82 % sous 50 ms de latence (70 % en rural).</li>
+      <li><a href="https://meshtastic.org/docs/overview/radio-settings/">Meshtastic, Radio Settings</a> : LongFast à 1,07 kbit/s, ShortFast à 10,94 kbit/s, 10 % de rapport cyclique sur 869,4 à 869,65 MHz.</li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel">MDN, RTCDataChannel</a> : options <code>ordered</code> et <code>maxRetransmits</code>.</li>
+      <li>POC local : <code>prototypes/sync-horloge/resultats/</code>, mesures de cette nuit.</li>
+    </ol>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 03</span></div>
+  </main>
+</div>
+</body>
+</html>

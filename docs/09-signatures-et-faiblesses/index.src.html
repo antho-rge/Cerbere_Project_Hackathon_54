@@ -1,0 +1,240 @@
+Signatures, décodage et faiblesses des protocoles de drones
+svg text{font-family:"B612 Mono",monospace;fill:var(--encre)}
+svg .t{font-family:"B612",sans-serif;font-weight:700}
+.tag{font:700 12px/1 "B612 Mono",monospace;padding:3px 6px;border:1px solid currentColor;white-space:nowrap;display:inline-block;margin:1px 0}
+.tag.oui{color:var(--ok)} .tag.peut{color:var(--courbe)} .tag.non{color:var(--alerte)}
+td small{color:var(--encre-2);font-size:13px}
+.cadre{border:2px solid var(--alerte);padding:14px 18px;margin:24px 0}
+.cadre p{margin:0}
+===CORPS===
+<div class="carte">
+  <aside class="marge">
+    <b>09</b>
+    <span>Feuille 09</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Le spectre donne une famille ; le Wi-Fi, le Remote ID et le DroneID donnent un nom</h1>
+    <p class="chapo">Ce qu'un récepteur large bande, une carte Wi-Fi et un téléphone voient de chaque protocole de drone à 2,4 et 5,8 GHz, ce qui se décode avec un outil libre, et les faiblesses déjà publiées. Le tout est dans un catalogue machine (<code>catalogue-drones/catalogue.json</code>, 26 fiches) que la carte lit par <code>protocolId</code>.</p>
+
+    <div class="verdict"><p>Au spectre seul, on ne nomme pas un drone : un bloc OFDM de 20 MHz peut être OcuSync 2, O3, Autel ou Lightbridge (confiance plafonnée à 0,6). On le nomme par un indice Wi-Fi (OUI, SSID, élément vendeur), par le Remote ID, ou par le DroneID DJI. Le DroneID se décode avec le HackRF : en simulation à 20 Méch/s et 8 bits, 9 trames sur 10 de l'exemple Mini 2 passent le CRC. À tenter sur place, 3 h maximum, sur un DJI OcuSync 2 de l'équipe.</p></div>
+
+    <div class="cadre"><p><strong>Cadre.</strong> Tout ce document est passif et documentaire. Les faiblesses sont décrites au niveau « quoi, quelles versions, quelle conséquence, corrigé ou non », avec leur source. En France, le brouillage est interdit (sauf dérogations d'ordre public, de défense et de justice). Accéder à un drone qui n'est pas le sien relève de l'accès frauduleux à un système informatique (Code pénal, art. 323-1 et suivants). Émettre volontairement un faux signalement électronique est une contravention (CPCE, art. R. 20-29-8). Les essais actifs (s'associer, commander, émettre) se font uniquement sur les drones de l'équipe.</p></div>
+
+    <h2>L'échelle d'identification</h2>
+    <figure>
+      <svg viewBox="0 0 820 300" role="img" aria-label="Quatre niveaux : le spectre donne une famille, le Wi-Fi un constructeur ou un modèle, le Remote ID et le DroneID une identité et une position.">
+        <line x1="40" y1="270" x2="790" y2="270" stroke="var(--encre)" stroke-width="1.5"/>
+        <text x="40" y="292" font-size="12" fill="var(--encre-2)">ce que l'agent capte</text>
+        <text x="790" y="292" font-size="12" fill="var(--encre-2)" text-anchor="end">ce qu'on peut affirmer</text>
+        <rect x="40" y="200" width="170" height="70" fill="var(--foret)" stroke="var(--encre)"/>
+        <text x="52" y="222" class="t" font-size="14">Spectre seul</text>
+        <text x="52" y="242" font-size="12">largeur, forme, cadence</text>
+        <text x="52" y="260" font-size="12">HackRF, RSA306B</text>
+        <rect x="230" y="150" width="170" height="120" fill="var(--foret)" stroke="var(--encre)"/>
+        <text x="242" y="172" class="t" font-size="14">+ Wi-Fi</text>
+        <text x="242" y="192" font-size="12">OUI du BSSID, SSID,</text>
+        <text x="242" y="210" font-size="12">élément vendeur</text>
+        <text x="242" y="228" font-size="12">carte Wi-Fi, téléphone</text>
+        <rect x="420" y="90" width="170" height="180" fill="var(--foret)" stroke="var(--encre)"/>
+        <text x="432" y="112" class="t" font-size="14">+ Remote ID</text>
+        <text x="432" y="132" font-size="12">BLE 4, BLE 5 LR,</text>
+        <text x="432" y="150" font-size="12">balise Wi-Fi, NAN,</text>
+        <text x="432" y="168" font-size="12">signalement FR</text>
+        <text x="432" y="186" font-size="12">téléphone, PC</text>
+        <rect x="610" y="30" width="180" height="240" fill="var(--foret)" stroke="var(--magenta)" stroke-width="2"/>
+        <text x="622" y="52" class="t" font-size="14" fill="var(--magenta)">+ DroneID DJI</text>
+        <text x="622" y="72" font-size="12">trame OcuSync en clair</text>
+        <text x="622" y="90" font-size="12">HackRF à 20 Méch/s</text>
+        <text x="622" y="108" font-size="12">+ décodeur RUB-SysSec</text>
+        <text x="52" y="190" font-size="12" class="t">famille, ≤ 0,6</text>
+        <text x="242" y="140" font-size="12" class="t">constructeur, modèle</text>
+        <text x="432" y="80" font-size="12" class="t">identité + positions</text>
+        <text x="622" y="20" font-size="12" class="t">série + drone + pilote</text>
+        <text x="432" y="236" font-size="12" fill="var(--alerte)">non signé :</text>
+        <text x="432" y="254" font-size="12" fill="var(--alerte)">recouper à la radio</text>
+        <text x="622" y="236" font-size="12" fill="var(--alerte)">position du pilote</text>
+        <text x="622" y="254" font-size="12" fill="var(--alerte)">falsifiable</text>
+      </svg>
+      <figcaption>Fig. 1. Chaque marche ajoute un indice plus fort. La bibliothèque <code>identifier</code> combine les indices et plafonne à 0,6 une conclusion tirée du seul spectre.</figcaption>
+    </figure>
+
+    <h2>Par protocole : reconnaissable, décodable, faiblesses connues</h2>
+    <p>Statut entre parenthèses. « Vérifié » : source ouverte le 12 décembre. Le détail, les versions et les liens sont dans le catalogue (<code>python3 -m identifier fiche &lt;id&gt;</code>).</p>
+    <div class="table"><table>
+      <thead><tr><th>Protocole</th><th>Reconnaissable par</th><th>Décodable</th><th>Faiblesses publiques</th></tr></thead>
+      <tbody>
+        <tr><td><b>DJI OcuSync 2</b><br><small>Mini 2, Mavic Air 2, Mavic 2 (actuel, 2018)</small></td><td>Bloc OFDM de 10 ou 20 MHz quasi continu (drone) ; rafales étroites à saut (radiocommande) ; DroneID toutes les 640 ms</td><td><span class="tag oui">oui</span> DroneID : série, positions drone, départ, pilote. Vidéo et commande : non (AES selon DJI)</td><td>DroneID en clair ; position du pilote falsifiable ; série modifiable ; contournement de signature du SoC S1 ; plantages en vol ; DUML sans authentification en Bluetooth (CVE-2026-78306). Corrigés sauf ce qui est « par conception »</td></tr>
+        <tr><td><b>DJI O3 / O3+</b><br><small>Air 2S, Mavic 3, Mini 3 Pro (actuel, 2021)</small></td><td>Comme OcuSync 2, jusqu'à 40 MHz ; point d'accès Wi-Fi QuickTransfer au sol</td><td><span class="tag peut">peut-être</span> DroneID : rapporté sur Mini 3 Pro (AntSDR), non vérifié</td><td>QuickTransfer : WPA2 faible (CVE-2023-6951), vtwo_sdk (CVE-2023-51452 à 51456, 6948), API HTTP sans authentification et FTP (CVE-2023-6949, 6950, contestés, non corrigés)</td></tr>
+        <tr><td><b>DJI O4</b><br><small>Mini 4 Pro, Air 3, Avata 2 (actuel, 2023)</small></td><td>OFDM de 10 à 60 MHz, 2,4 / 5,1 / 5,8 GHz ; moins de 14 dBm PIRE à 5,8 GHz (CE)</td><td><span class="tag peut">peut-être</span> DroneID : un seul indice (vidéo, Mini 4 Pro)</td><td>DUML sans authentification en Bluetooth (CVE-2026-78306, corrigé en 2026)</td></tr>
+        <tr><td><b>DJI Lightbridge, OcuSync 1</b><br><small>Phantom 3/4, Inspire, Mavic Pro (ancien)</small></td><td>Bloc large et continu à 2,4 GHz</td><td><span class="tag non">non</span></td><td>Aucune trouvée</td></tr>
+        <tr><td><b>DJI Wi-Fi</b><br><small>Spark, Mavic Air, Mavic Mini, Mini SE (ancien)</small></td><td>Point d'accès, OUI DJI ; DroneID dans un élément vendeur 26:37:12</td><td><span class="tag oui">oui</span> DroneID Wi-Fi en clair (Kismet, <code>noeud-wifi-ble</code>)</td><td>Clé fixe de la télémétrie (CVE-2025-10250) ; appairage rejouable (CVE-2026-1743) ; déni de service (CVE-2026-26673). Non corrigés, produits plus suivis</td></tr>
+        <tr><td><b>Ryze Tello</b><br><small>(ancien, 2018)</small></td><td>SSID <code>TELLO-xxxxxx</code>, réseau ouvert</td><td><span class="tag oui">oui</span> présence ; SDK texte une fois associé</td><td>Wi-Fi sans mot de passe ni chiffrement (Which?, 2021)</td></tr>
+        <tr><td><b>Parrot AR.Drone, Bebop</b><br><small>(abandonné)</small></td><td>OUI Parrot, réseau ouvert</td><td><span class="tag oui">oui</span> présence</td><td>SkyJack (2013), telnet root, FTP ouvert, prise de main après déconnexion (DEF CON 23)</td></tr>
+        <tr><td><b>Parrot Anafi</b><br><small>(actuel, 2018)</small></td><td>OUI Parrot (90:03:B7, A0:14:3D...), SSID <code>ANAFI-</code> ; Remote ID après FreeFlight 6.7.4</td><td><span class="tag oui">oui</span> présence, Remote ID</td><td>Désauthentification qui coupe le pilote (CVE-2019-3944) ; plantage du serveur web (CVE-2019-3945). Corrigés en 1.5.0</td></tr>
+        <tr><td><b>Autel SkyLink</b><br><small>EVO II, Lite, Nano (actuel)</small></td><td>Bloc large et continu : se confond avec OcuSync</td><td><span class="tag non">non</span></td><td>EVO Nano : géorepérage contournable (CVE-2023-47335), déni de service (CVE-2023-50121)</td></tr>
+        <tr><td><b>Drones jouets Wi-Fi</b></td><td>Réseau ouvert, SSID type <code>WIFI_UFO</code>, OUI du fabricant de puce</td><td><span class="tag oui">oui</span> présence</td><td>Réseau ouvert, commandes sans authentification (constat général, non sourcé)</td></tr>
+        <tr><td><b>Vidéo analogique 5,8 GHz</b><br><small>(actuel)</small></td><td>FM d'environ 6 MHz, continue, sur un canal Raceband</td><td><span class="tag oui">oui</span> image en clair (PySDR, GNU Radio)</td><td>Vidéo lisible par tous, par construction</td></tr>
+        <tr><td><b>DJI FPV / O3 Air Unit, Walksnail</b></td><td>OFDM de 20 ou 40 MHz à 5,8 GHz</td><td><span class="tag non">non</span></td><td>Aucune trouvée ; chiffrement non documenté</td></tr>
+        <tr><td><b>HDZero</b></td><td>Bloc de 27 MHz sur un canal Raceband</td><td><span class="tag non">non</span> (pas d'outil libre trouvé)</td><td>Aucune trouvée</td></tr>
+        <tr><td><b>Remote ID</b> (BLE 4, BLE 5 LR, balise Wi-Fi, NAN)</td><td>UUID 0xFFFA ; élément vendeur FA:0B:BC ; SSID <code>RID-</code> chez DJI</td><td><span class="tag oui">oui</span> tout, en clair (<code>noeud-wifi-ble</code>)</td><td>Aucune signature, usurpation et rejeu (RFC 9575) ; récepteurs trompés (CVE-2024-22519, 22520 ; DroneScout CVE-2023-31191)</td></tr>
+        <tr><td><b>Signalement électronique FR</b><br><small>(depuis 2020, plus de 800 g)</small></td><td>Balise Wi-Fi 2,4 GHz, identifiant de 30 caractères</td><td><span class="tag oui">oui</span> en clair (format du projet d'arrêté)</td><td>Non chiffré, non signé</td></tr>
+        <tr><td><b>MAVLink</b> sur Wi-Fi</td><td>Pont Wi-Fi, UDP 14550 sur réseau ouvert</td><td><span class="tag oui">oui</span> si non chiffré (Wireshark)</td><td>MAVLink 1 sans authentification (CVE-2020-10282) ; PX4 sans signature (CVE-2026-1579)</td></tr>
+        <tr><td><b>ExpressLRS 2,4 GHz</b><br><small>(actuel, 2018)</small></td><td>Rafales de 0,6 à 0,8 MHz qui sautent sur 80 canaux</td><td><span class="tag peut">partiel</span> démodulation LoRa d'un canal</td><td>Identifiant d'appairage dérivable, saut prévisible (NCC Group, 2022, lu de seconde main)</td></tr>
+        <tr><td><b>ELRS 868, Crossfire</b></td><td colspan="3">Hors périmètre depuis le 12 décembre. Fiches courtes dans le catalogue ; détails sur la feuille 05.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Ce qu'un récepteur large bande voit (compléments à la feuille 05)</h2>
+    <div class="table"><table>
+      <thead><tr><th>Signal</th><th class="num">Largeur</th><th>Forme</th><th>Cadence, durée</th><th>Émetteur</th></tr></thead>
+      <tbody>
+        <tr><td>OcuSync 2 / O3, vidéo</td><td class="num">10, 20 (40) MHz</td><td>OFDM quasi continu</td><td>continu</td><td>drone</td></tr>
+        <tr><td>DJI DroneID</td><td class="num">9 MHz (15,36 avec gardes)</td><td>8 ou 9 symboles OFDM, 15 kHz</td><td>toutes les 600 à 640 ms, 0,58 à 0,64 ms</td><td>drone</td></tr>
+        <tr><td>DJI O4</td><td class="num">10 à 60 MHz</td><td>OFDM</td><td>continu</td><td>drone</td></tr>
+        <tr><td>Wi-Fi (Parrot, Tello, Spark)</td><td class="num">20 MHz</td><td>trames 802.11</td><td>balise toutes les 102 ms environ</td><td>les deux</td></tr>
+        <tr><td>Analogique 5,8 GHz</td><td class="num">6 MHz occupés, canal de 30</td><td>FM continue</td><td>continu</td><td>drone</td></tr>
+        <tr><td>DJI FPV, Walksnail</td><td class="num">20 ou 40 MHz</td><td>numérique continu</td><td>continu</td><td>drone</td></tr>
+        <tr><td>HDZero</td><td class="num">27 MHz</td><td>numérique continu</td><td>continu</td><td>drone</td></tr>
+        <tr><td>ExpressLRS 2,4 GHz</td><td class="num">0,6 à 0,8 MHz</td><td>rafales à saut</td><td>1 à 20 ms</td><td>pilote</td></tr>
+        <tr><td>Remote ID BLE</td><td class="num">1 à 2 MHz</td><td>paquets BLE</td><td>au moins 1 Hz, sur 2402 / 2426 / 2480 MHz</td><td>drone</td></tr>
+      </tbody>
+    </table></div>
+    <div class="objection"><p><strong>Correction à la feuille 05.</strong> Elle classait le décodage du DroneID en « Non » pour 48 h et notait qu'aucun auteur ne cite le HackRF. Les auteurs n'en parlent pas, mais l'essai hors ligne ci-dessous montre que 20 Méch/s et 8 bits suffisent. La limite de 10 m vient de leur chaîne de détection, pas du débit. Autres précisions : canal analogique de 30 MHz (pour 6 MHz occupés), HDZero à 27 MHz, DJI FPV et Walksnail à 20 ou 40 MHz, Mini 4 Pro à moins de 20 dBm PIRE à 2,4 GHz en CE.</p></div>
+
+    <h2>Ce qu'une carte Wi-Fi voit</h2>
+    <div class="table"><table>
+      <thead><tr><th>Indice</th><th>Valeur</th><th>Sûreté</th></tr></thead>
+      <tbody>
+        <tr><td>OUI DJI (SZ DJI Technology)</td><td><code>60:60:1F, 34:D2:62, 48:1C:B9, E4:7A:2C, 58:B8:58, 04:A8:5A, 8C:58:23, 0C:9A:E6, 88:29:85, 4C:43:F6</code> ; aussi DJI Baiwang, Osmo, Ronin</td><td>vérifié (Wireshark manuf)</td></tr>
+        <tr><td>OUI Parrot</td><td><code>00:12:1C, 00:26:7E, 90:03:B7, 90:3A:E6, A0:14:3D</code></td><td>vérifié</td></tr>
+        <tr><td>Autres constructeurs</td><td>Autel <code>18:D7:93:6</code> et <code>EC:5B:CD:E</code> (blocs de 28 bits), Skydio <code>38:1D:14</code>, Holy Stone <code>00:0C:BF</code>, Hubsan <code>98:AA:FC:7</code>, Yuneec <code>E0:B6:F5:8</code>, Fimi <code>6C:DF:FB:E</code></td><td>vérifié</td></tr>
+        <tr><td>Remote ID en balise</td><td>élément 221, OUI <code>FA:0B:BC</code>, type 0x0D ; SSID <code>RID-</code> + numéro de série chez DJI</td><td>repris (feuille 06)</td></tr>
+        <tr><td>Remote ID en NAN</td><td>OUI Wi-Fi Alliance <code>50:6F:9A</code>, type 0x13</td><td>repris</td></tr>
+        <tr><td>DroneID Wi-Fi DJI</td><td>élément 221, OUI <code>26:37:12</code> (constante de Kismet)</td><td>jamais vu sur une vraie trame</td></tr>
+        <tr><td>Signalement FR</td><td><code>6A:5C:35</code> est enregistré au nom du SGDSN ; son usage dans la balise n'est pas confirmé</td><td>non vérifié</td></tr>
+        <tr><td>Motifs de SSID</td><td><code>TELLO-xxxxxx</code>, <code>Spark-</code>, <code>ANAFI-</code>, <code>WIFI_UFO</code>...</td><td>à relever sur place</td></tr>
+      </tbody>
+    </table></div>
+    <p>Un drone Remote ID utilise souvent une adresse MAC aléatoire (bit « administrée localement ») : l'OUI ne dit alors rien, et la bibliothèque l'ignore.</p>
+
+    <h2>DroneID DJI : état de l'art vérifié</h2>
+    <p>Le DroneID est une trame de télémétrie propriétaire que les drones DJI glissent dans la bande OcuSync, à part de la vidéo. Ce n'est pas le Remote ID normalisé. L'équipe de Bochum et du CISPA (NDSS 2023) en a retrouvé la structure dans le firmware et l'a décodée :</p>
+    <ul>
+      <li>9 symboles OFDM (8 sur Mavic 2 et les OcuSync plus anciens), 601 sous-porteuses QPSK à 15 kHz, FFT de 1024 points à 15,36 Méch/s, symboles 4 et 6 en Zadoff-Chu (racines 600 et 147), embrouillage par séquence de Gold, code turbo du LTE, CRC.</li>
+      <li>Toutes les 640 ms ; fréquences relevées par proto17 : 2399,5 / 2414,5 / 2429,5 / 2444,5 / 2459,5 et 5756,5 / 5776,5 / 5796,5 MHz.</li>
+      <li>Contenu en clair : numéro de série, modèle, positions du drone, du point de départ et du pilote, altitude, hauteur, vitesses, heure GPS.</li>
+      <li>Modèles décodés : Mini 2, Mavic Air 2, Mavic 2 Pro et Zoom (OcuSync 2). Récepteur des auteurs : USRP B205-mini à 50 Méch/s, environ 10 m de portée, 37 % des trames attendues décodées.</li>
+      <li>DJI avait affirmé que le DroneID était chiffré, puis a corrigé. DJI a arrêté Aeroscope en mars 2023.</li>
+    </ul>
+    <p><b>Ce qui a changé sur les drones récents.</b> Rien de solide dans les sources ouvertes. Le firmware AntSDR E200 recommande les Mini 2 et Mini 3 Pro, et prévient que « d'autres modèles peuvent être chiffrés ou avoir un protocole légèrement différent ». Une vidéo citée par rtl-sdr.com montre un Mini 4 Pro (O4) décodé en direct. Le livre blanc sécurité DJI de 2025 parle de l'AES-256 d'OcuSync, mais ne dit rien du DroneID. Conclusion : sûr sur OcuSync 2, probable sur O3, à vérifier sur O4.</p>
+
+    <h3>Essai hors ligne du 12 décembre</h3>
+    <p>Le dépôt RUB-SysSec/DroneSecurity et ses deux enregistrements d'exemple ont été récupérés par le miroir jsDelivr, GitHub étant injoignable. Le décodeur a tourné sous Python 3.12 avec de petites cales de compatibilité, sans toucher à son code. Il redonne exactement les résultats publiés. Ensuite, <code>droneid-outils degrader</code> a simulé nos récepteurs : décalage sur la trame, rééchantillonnage, bruit, quantification.</p>
+    <figure>
+      <svg viewBox="0 0 820 330" role="img" aria-label="Trames décodées avec CRC correct selon le récepteur simulé : bon à 20 et 28 Méch/s, perdu sous 15 dB de rapport signal sur bruit, sous -40 dBFS et au-delà de 4 MHz de désaccord.">
+        <text x="20" y="22" class="t" font-size="14">Trames Mini 2 au CRC correct, sur 10 candidates</text>
+        <g font-size="12">
+          <text x="250" y="56" text-anchor="end">B205-mini, 50 Méch/s (origine)</text>
+          <rect x="260" y="44" width="280" height="16" fill="var(--hydro)"/><text x="548" y="56">7</text>
+          <text x="250" y="84" text-anchor="end">HackRF simulé, 20 Méch/s, 8 bits</text>
+          <rect x="260" y="72" width="360" height="16" fill="var(--magenta)"/><text x="628" y="84">9</text>
+          <text x="250" y="112" text-anchor="end">RSA306B simulé, 28 Méch/s, 14 bits</text>
+          <rect x="260" y="100" width="360" height="16" fill="var(--hydro)"/><text x="628" y="112">9</text>
+          <text x="250" y="140" text-anchor="end">HackRF, rafale à −30 dBFS</text>
+          <rect x="260" y="128" width="280" height="16" fill="var(--magenta)"/><text x="548" y="140">7</text>
+          <text x="250" y="168" text-anchor="end">HackRF, SNR 20 dB</text>
+          <rect x="260" y="156" width="240" height="16" fill="var(--magenta)"/><text x="508" y="168">6</text>
+          <text x="250" y="196" text-anchor="end">HackRF, désaccord de 4 MHz</text>
+          <rect x="260" y="184" width="240" height="16" fill="var(--magenta)"/><text x="508" y="196">6</text>
+          <text x="250" y="224" text-anchor="end">HackRF, SNR 15 dB</text>
+          <rect x="260" y="212" width="40" height="16" fill="var(--alerte)"/><text x="308" y="224">1</text>
+          <text x="250" y="252" text-anchor="end">HackRF, rafale à −40 dBFS</text>
+          <text x="264" y="252" fill="var(--alerte)">0</text>
+          <text x="250" y="280" text-anchor="end">HackRF, désaccord de 5 MHz</text>
+          <text x="264" y="280" fill="var(--alerte)">0</text>
+        </g>
+        <line x1="260" y1="36" x2="260" y2="290" stroke="var(--encre)"/>
+        <line x1="660" y1="36" x2="660" y2="290" stroke="var(--trait)" stroke-dasharray="3 3"/>
+        <text x="660" y="304" font-size="11" text-anchor="middle" fill="var(--encre-2)">10</text>
+        <text x="260" y="304" font-size="11" text-anchor="middle" fill="var(--encre-2)">0</text>
+        <text x="680" y="60" font-size="12" fill="var(--encre-2)">Mavic Air 2 :</text>
+        <text x="680" y="78" font-size="12" fill="var(--encre-2)">1 trame sur 1</text>
+        <text x="680" y="96" font-size="12" fill="var(--encre-2)">aussi au HackRF</text>
+        <text x="680" y="140" font-size="12" fill="var(--encre-2)">Rapport rafale /</text>
+        <text x="680" y="158" font-size="12" fill="var(--encre-2)">bruit d'origine :</text>
+        <text x="680" y="176" font-size="12" fill="var(--encre-2)">environ 33 dB</text>
+      </svg>
+      <figcaption>Fig. 2. Le débit et les 8 bits du HackRF ne sont pas le problème. Ce qui fait tomber le décodage : un rapport signal sur bruit sous 15 à 20 dB, une rafale 40 dB sous un voisin plus fort qui fixe le gain, ou un accord à plus de 4 MHz de la trame.</figcaption>
+    </figure>
+    <div class="table"><table>
+      <thead><tr><th>Récepteur</th><th class="num">Débit</th><th>Tient ?</th><th>Condition</th></tr></thead>
+      <tbody>
+        <tr><td>HackRF One</td><td class="num">20 Méch/s, 8 bits</td><td><span class="tag oui">oui</span></td><td>accordé à ±4 MHz du DroneID ; un seul canal DroneID à la fois</td></tr>
+        <tr><td>RSA306B, flux I/Q</td><td class="num">28 Méch/s, 14 bits</td><td><span class="tag oui">oui</span></td><td>conversion int16 vers cf32 (<code>--format cs16</code>)</td></tr>
+        <tr><td>RSA306B, bloc 40 MHz</td><td class="num">56 Méch/s</td><td><span class="tag oui">oui</span></td><td>voit deux canaux DroneID d'un coup (2429,5 et 2444,5 MHz), 2,2 Go pour 10 s</td></tr>
+        <tr><td>RSA306B, 14 Méch/s</td><td class="num">14 Méch/s</td><td><span class="tag non">non</span></td><td>le décodeur refuse sous 15,26 Méch/s (9 MHz utiles : faisable en modifiant le code)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="objection"><p><strong>Objection : la portée.</strong> Les auteurs plafonnent à environ 10 m. Notre essai ne dit rien de la portée : il dit seulement que, à rapport signal sur bruit égal, le HackRF fait aussi bien que leur USRP. Le premier essai doit se faire avec le drone posé à 2 m, puis à 20 m. Ne promettre aucune portée avant ces mesures.</p></div>
+
+    <h2>À mesurer sur place</h2>
+    <div class="mesure"><p><strong>M1, relevé Wi-Fi des drones présents (20 min).</strong> Carte en mode moniteur ou <code>netsh wlan show networks mode=bssid</code>, chaque drone allumé à tour de rôle. Attendu : BSSID, SSID, canal, éléments vendeur. Décision : corriger <code>ouis</code> et <code>ssidMotifs</code> dans le catalogue, relancer les tests.</p></div>
+    <div class="mesure"><p><strong>M2, empreinte large bande (30 min).</strong> RSA306B sur 40 MHz à 2,44 GHz puis 5,8 GHz, chaque drone en vol stationnaire à 50 m. Attendu : largeur du bloc vidéo, rafale DroneID séparée, largeur de la montante. Décision : recaler <code>empreintes.sdr</code> et les poids du classement.</p></div>
+    <div class="mesure"><p><strong>M3, DroneID au HackRF (1 h, plafond 3 h).</strong> DJI OcuSync 2 de l'équipe posé à 2 m puis à 20 m ; <code>hackrf_transfer -r droneid.cs8 -f 2429500000 -s 20000000 -n 200000000</code> sur la fréquence trouvée en M2 ; conversion puis décodeur (marche à suivre dans le README du catalogue). Attendu : au moins une trame au CRC correct à 20 m. Décision : sinon, abandon, on s'appuie sur le Remote ID.</p></div>
+    <div class="mesure"><p><strong>M4, Remote ID contre DroneID (15 min).</strong> Même drone : comparer la position annoncée en Remote ID (téléphone) et en DroneID. Attendu : écart de quelques mètres. Décision : le DroneID peut alimenter <code>state.announced</code> avec un transport <code>dji-droneid</code>.</p></div>
+    <div class="mesure"><p><strong>M5, classement en aveugle (20 min).</strong> Un membre allume un drone sans dire lequel ; le serveur appelle <code>identifier</code> sur chaque détection. Attendu : bonne fiche en tête dès qu'un indice Wi-Fi ou Remote ID existe, famille correcte au spectre seul. Décision : garder ou ajuster les poids.</p></div>
+
+    <h2>Faisable en 20 h ?</h2>
+    <ul>
+      <li><span class="tag oui">oui</span> Catalogue servi par <code>GET /api/catalogue</code> et lu par <code>protocolId</code> : fait, 26 fiches validées par leur schéma.</li>
+      <li><span class="tag oui">oui</span> Nommer un drone par Wi-Fi ou Remote ID et afficher ses faiblesses connues : <code>identifier</code> est prêt, 1 h d'intégration côté serveur.</li>
+      <li><span class="tag peut">à tenter</span> DroneID au HackRF sur un DJI OcuSync 2 de l'équipe : décodeur et conversion prêts, 3 h maximum, portée inconnue.</li>
+      <li><span class="tag peut">peut-être</span> Démodulation de la vidéo analogique pour preuve visuelle : 3 à 8 h, utile seulement si un drone analogique est présent.</li>
+      <li><span class="tag non">non</span> Reconnaître un modèle DJI ou Autel au seul spectre ; décoder OcuSync, O4, Walksnail ou HDZero ; DroneID en continu sur plusieurs canaux avec le seul HackRF.</li>
+    </ul>
+
+    <h2>Ce qui n'a pas pu être vérifié</h2>
+    <ul>
+      <li>Format et chiffrement du DroneID sur O3+ et O4 ; un seul indice secondaire.</li>
+      <li>Motifs de SSID des drones Wi-Fi, OUI du Tello, usage réel des OUI 26:37:12 (DroneID Wi-Fi) et 6A:5C:35 (signalement français).</li>
+      <li>Largeurs de la montante DJI, d'Autel SkyLink et de Lightbridge ; chiffrement de Walksnail, HDZero, O3 et O4.</li>
+      <li>Avis NCC Group sur ExpressLRS lu de seconde main ; correctif non documenté.</li>
+      <li>Texte final de l'arrêté du 27 décembre 2019 (Légifrance inaccessible) ; le format vient du projet notifié à l'OMC.</li>
+      <li>Faiblesses des drones jouets : constat général, sans source primaire.</li>
+    </ul>
+
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf">Schiller et al., Drone Security and the Mysterious Case of DJI's DroneID, NDSS 2023</a> : structure du DroneID, modèles, portée, 16 failles, tableaux I et II.</li>
+      <li><a href="https://github.com/RUB-SysSec/DroneSecurity">RUB-SysSec, DroneSecurity</a> (lu par le miroir jsDelivr) : décodeur, fichiers d'exemple, résultats attendus.</li>
+      <li><a href="https://github.com/proto17/dji_droneid">proto17, dji_droneid</a> (README lu par jsDelivr) : fréquences relevées, 30,72 Méch/s, racines Zadoff-Chu.</li>
+      <li><a href="https://www.rtl-sdr.com/tag/droneid/">rtl-sdr.com, étiquette DroneID</a> : AntSDR E200, Mini 3 Pro, vidéo sur Mini 4 Pro.</li>
+      <li><a href="https://dronedj.com/2023/03/05/dji-halts-production-of-its-aeroscope-drone-detection-product/">DroneDJ, arrêt d'Aeroscope, mars 2023</a>.</li>
+      <li><a href="https://dronedj.com/2025/06/24/dji-drone-security-paper-2025/">DroneDJ, livre blanc sécurité DJI 2025</a>.</li>
+      <li><a href="https://dronedj.com/2018/07/27/dji-ocusync-vs-lightbridge/">DroneDJ, OcuSync vs Lightbridge</a> : générations et dates.</li>
+      <li><a href="https://www.dji.com/mini-4-pro/specs">DJI, Mini 4 Pro, caractéristiques</a> : O4, bandes, PIRE.</li>
+      <li><a href="https://www.dji.com/o4-air-unit/specs">DJI, O4 Air Unit</a> : 60 MHz maximum.</li>
+      <li><a href="https://www.nozominetworks.com/blog/dji-mavic-3-drone-research-part-2-vulnerability-analysis">Nozomi Networks, Mavic 3, avril 2024</a> : CVE QuickTransfer et firmwares correctifs.</li>
+      <li><a href="https://www.tenable.com/cve/CVE-2026-78306">Tenable, CVE-2026-78306</a>, <a href="https://www.tenable.com/cve/CVE-2025-10250">CVE-2025-10250</a>, <a href="https://www.tenable.com/cve/CVE-2026-1743">CVE-2026-1743</a>, <a href="https://www.tenable.com/cve/CVE-2026-26673">CVE-2026-26673</a> : DJI.</li>
+      <li><a href="https://petapixel.com/assets/uploads/2022/08/Anatomy-of-DJI-Drone-ID-Implementation1.pdf">Department 13, Anatomy of DJI's Drone ID Implementation, 2017</a> : DroneID dans les balises Wi-Fi.</li>
+      <li><a href="https://www.which.co.uk/news/article/which-lab-tests-uncover-security-issues-with-toy-drones-ajI4x9h1IL4L">Which?, drones jouets, 2021</a> : Tello sans mot de passe ni chiffrement.</li>
+      <li><a href="https://en.wikipedia.org/wiki/SkyJack">Wikipédia, SkyJack</a> et <a href="https://securityaffairs.com/39363/hacking/hacking-parrot-drones.html">Security Affairs, DEF CON 23</a> : AR.Drone et Bebop.</li>
+      <li><a href="https://tenable.com/security/research/tra-2019-22">Tenable, TRA-2019-22</a> : Anafi, CVE-2019-3944 et 3945.</li>
+      <li><a href="https://www.tenable.com/cve/CVE-2023-47335">Tenable, CVE-2023-47335</a> et <a href="https://www.tenable.com/cve/CVE-2023-50121">CVE-2023-50121</a> : Autel EVO Nano.</li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc9575.html">RFC 9575, 2024</a> : Remote ID sans authentification, usurpation, rejeu.</li>
+      <li><a href="https://www.tenable.com/cve/CVE-2024-22519">Tenable, CVE-2024-22519</a> et <a href="https://nozominetworks.com/blog/nozomi-networks-discovers-three-vulnerabilities-affecting-bluemark-dronescout-ds230-remote-id-receiver">Nozomi, DroneScout ds230</a> : récepteurs Remote ID.</li>
+      <li><a href="https://members.wto.org/crnattachments/2018/TBT/FRA/18_2739_00_f.pdf">Projet d'arrêté sur le signalement électronique, notifié à l'OMC, 2018</a> et <a href="https://technical-regulation-information-system.ec.europa.eu/en/notification/18057/text/F/FR">décret 2019-1114 (TRIS)</a>.</li>
+      <li><a href="https://www.tenable.com/cve/CVE-2020-10282">Tenable, CVE-2020-10282</a> et <a href="https://www.tenable.com/cve/CVE-2026-1579">CVE-2026-1579</a> : MAVLink et PX4.</li>
+      <li><a href="https://securityaffairs.com/133146/hacking/expresslrs-protocol-flaws-drones-takeover.html">Security Affairs, avis NCC Group sur ExpressLRS, 2022</a>.</li>
+      <li><a href="https://oscarliang.com/fpv-channels/">O. Liang, FPV channels</a> : largeurs analogique, DJI, Walksnail, HDZero.</li>
+      <li><a href="https://www.wireshark.org/download/automated/data/manuf">Wireshark, fichier manuf</a> : OUI des constructeurs ; recoupé par <a href="https://maclookup.app/vendors/sz-dji-technology-co-ltd">maclookup (DJI)</a>, <a href="https://maclookup.app/vendors/parrot-sa">(Parrot)</a> et <a href="https://maclookup.app/macaddress/6a5c35">(6A:5C:35)</a>.</li>
+      <li><a href="https://fr.wikipedia.org/wiki/Brouilleur">Wikipédia, Brouilleur</a> (cadre légal en France) et <a href="https://fr.wikipedia.org/wiki/Fraude_informatique">Fraude informatique</a> (art. 323-1 du Code pénal).</li>
+      <li>Feuilles <a href="../05-signatures-drones/index.html">05</a> et <a href="../06-noeud-sans-sdr/index.html">06</a> : sources reprises pour ELRS, Crossfire, vidéo analogique et Remote ID.</li>
+    </ol>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 09</span></div>
+  </main>
+</div>

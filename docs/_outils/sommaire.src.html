@@ -1,0 +1,60 @@
+Sommaire des études
+.feuilles{list-style:none;padding:0;margin:8px 0 0;counter-reset:f}
+.feuilles li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 16px;padding:18px 0;border-bottom:1px solid var(--trait);max-width:none}
+.feuilles .n{font:700 34px/1 "B612",sans-serif;color:var(--courbe)}
+.feuilles a{font:700 20px/1.3 "B612",sans-serif;color:var(--encre);text-decoration-color:var(--courbe)}
+.feuilles p{margin:6px 0 0;max-width:62ch}
+.feuilles small{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);display:block;margin-top:6px}
+.feuilles .attente a{color:var(--encre-2);text-decoration:none;pointer-events:none}
+.feuilles .attente .n{color:var(--trait)}
+===CORPS===
+<div class="carte">
+  <aside class="marge">
+    <b>00</b>
+    <span>Sommaire</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="gestion-projet/index.html">Gestion de projet</a></span>
+  </aside>
+  <main>
+    <h1>Localiser un drone par ses émissions radio : ce qui tient, ce qui ne tient pas</h1>
+    <p class="chapo">Huit études courtes, chacune avec un verdict, des chiffres, des tests à faire sur le terrain et ses sources. Commencez par la gestion de projet, puis les feuilles 01 et 05.</p>
+
+    <div class="verdict"><p>Le croisement d'amplitudes ne suffit pas. Un relèvement par nœud, pris avec une antenne directive et la boussole du téléphone, ramène l'erreur de 75 m à 25 m sur une zone de 300 m. Et à 868 MHz, c'est le pilote qu'on trouve.</p></div>
+
+    <h2>Pilotage</h2>
+    <ul class="feuilles">
+      <li><span class="n">GP</span><div><a href="gestion-projet/index.html">Gestion de projet</a><p>État des livrables, décisions à prendre, déroulé du samedi, répartition à quatre, mesures et achats.</p></div></li>
+    </ul>
+
+    <h2>Études</h2>
+    <ul class="feuilles">
+      <li><span class="n">01</span><div><a href="01-localisation/index.html">Les amplitudes seules ne localisent pas : il faut des relèvements</a><p>Amplitude, différence de temps d'arrivée, goniométrie, fusion. Simulation Monte-Carlo avec 3, 4, 5 nœuds sur 100 m, 300 m et 1 km.</p><small>POC : prototypes/sim-localisation</small></div></li>
+      <li><span class="n">02</span><div><a href="02-restitution/index.html">Montrer une zone honnête, pas un point faux</a><p>Zone de probabilité, ellipse, point : lequel afficher, et la règle de passage de l'un à l'autre selon l'incertitude.</p></div></li>
+      <li><span class="n">03</span><div><a href="03-synchronisation/index.html">Synchronisation et transport</a><p>20 ms suffisent pour l'amplitude et les relèvements. En 4G, pas de mesh mais une étoile. L'I/Q complet ne passe pas.</p><small>POC : prototypes/sync-horloge</small></div></li>
+      <li><span class="n">04</span><div><a href="04-materiel-sdr/index.html">Le RTL-SDR fait le 868 MHz, le RSA306B et le HackRF font le 2,4 GHz, le téléphone ne fait que la pose</a><p>Quel récepteur, branché sur quoi, avec quel risque. Android, iPhone, Raspberry Pi. Le RSA306B demande un PC Linux ou Windows.</p><small>POC : prototypes/noeud-rtlsdr</small></div></li>
+      <li><span class="n">05</span><div><a href="05-signatures-drones/index.html">À 868 MHz on entend d'abord la radiocommande du pilote ; à 2,4 GHz, la vidéo du drone</a><p>ELRS, Crossfire, DJI, Parrot : ce qu'en voit chaque récepteur, comment les reconnaître vite, faux positifs, faux drone HackRF et cadre légal.</p></div></li>
+      <li><span class="n">06</span><div><a href="06-noeud-sans-sdr/index.html">Sans SDR, on lit le Remote ID des drones conformes, et rien des autres</a><p>Ce qu'un téléphone, un navigateur, un PC et un ESP32 captent réellement en Wi-Fi et Bluetooth. Rôle : identification, vérité terrain, détection d'usurpation.</p><small>POC : prototypes/noeud-wifi-ble</small></div></li>
+      <li><span class="n">07</span><div><a href="07-radar-hackrf/index.html">Radar à drone : pas avec le HackRF seul, oui en barrière ou en Doppler avec le RSA306B</a><p>Bilan de liaison, trajet direct 70 à 100 dB plus fort que l'écho, six architectures comparées, cadre légal, huit tests avec critère de décision.</p><small>POC : prototypes/radar-hackrf</small></div></li>
+      <li><span class="n">08</span><div><a href="08-analyse-globale/index.html">Le projet tient en 48 heures, à condition de changer la donnée qui localise</a><p>Chaque composant de l'idée de départ, son verdict, son risque. L'architecture corrigée, les trois risques de la démo, le discours pour le jury.</p></div></li>
+      <li><span class="n">09</span><div><a href="09-signatures-et-faiblesses/index.html">On ne nomme pas un drone à son spectre seul ; le DroneID DJI se décode avec le HackRF</a><p>26 fiches de protocoles : ce qui se reconnaît, ce qui se décode, les faiblesses publiées. Corrige la feuille 05 sur le DroneID. Cadre légal et plan d'essai sur place.</p><small>POC : catalogue-drones</small></div></li>
+    </ul>
+
+    <h2>Ce qu'on peut lancer</h2>
+    <div class="table"><table>
+      <thead><tr><th>POC</th><th>Ce que c'est</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">prototypes/sim-localisation</td><td>Simulateur de localisation et module de fusion, en Python</td><td>Tourne, 6 tests passent</td></tr>
+        <tr><td class="mono">prototypes/sync-horloge</td><td>Synchronisation d'horloge par ping/pong, avec réseau 4G simulé</td><td>Tourne, 6 tests passent</td></tr>
+        <tr><td class="mono">app-tactique</td><td>Serveur, simulateur et web app de carte tactique, trois versions</td><td>Tourne avec le simulateur, 44 tests passent. Jamais ouverte sur un vrai téléphone</td></tr>
+        <tr><td class="mono">prototypes/noeud-rtlsdr</td><td>Nœud RTL-SDR réel en Python, avec source simulée</td><td>Tourne en simulé, 27 tests passent. Jamais essayé sur une vraie clé</td></tr>
+        <tr><td class="mono">prototypes/noeud-webusb</td><td>Nœud dans le navigateur d'un téléphone Android</td><td>Tourne en simulé. Pilote USB réel jamais essayé</td></tr>
+        <tr><td class="mono">prototypes/faux-drone-hackrf</td><td>Fichiers d'émission pour le HackRF : balise et signature à saut de fréquence</td><td>Fichier relu comme « elrs » par le nœud. Rien n'a été émis</td></tr>
+        <tr><td class="mono">prototypes/radar-hackrf</td><td>Simulation et traitement radar</td><td>Tourne en simulation, 23 tests passent</td></tr>
+        <tr><td class="mono">prototypes/noeud-wifi-ble</td><td>Récepteur Remote ID pour PC et ESP32, balise de test</td><td>Tourne en simulé, 34 tests passent. Bluetooth et Wi-Fi réels jamais lancés</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin du sommaire</span></div>
+  </main>
+</div>

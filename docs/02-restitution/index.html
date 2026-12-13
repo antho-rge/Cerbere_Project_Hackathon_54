@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · Restitution : montrer une zone honnête, pas un point faux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>02</b>
+    <span>Feuille 02 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Montrer une zone honnête, pas un point faux</h1>
+    <p class="chapo">Question : que montrer à l'opérateur sur la carte ? Réponse : la zone de probabilité par défaut, avec ses contours à 50 % et 90 %, et les faisceaux de relèvement en fin trait. Le point unique n'apparaît que quand la zone est devenue petite. La règle de passage est simple et le serveur la calcule.</p>
+
+    <div class="verdict"><p>Rendu par défaut : zone (heatmap avec contours 50 % et 90 %) + faisceaux. Ellipse à 90 % + croix quand la zone est d'un seul tenant et que le CEP90 est sous 150 m. Point avec cercle seulement sous 30 m et avec au moins 3 relèvements. Simulé avec 4 nœuds : à 100 m, mode point 3 fois sur 4 ; à 300 m, ellipse 8 fois sur 10 (CEP90 médian 50 m) ; à 1 km, zone 6 fois sur 10.</p></div>
+
+    <h2>Le problème</h2>
+    <p>Avec nos mesures, l'erreur médiane attendue est de 20 à 30 m sur 300 m (feuille 01), mais la distribution est large : une fois sur dix l'erreur dépasse 60 m, et quand un relèvement est faux, la carte de probabilité a deux bosses. La moyenne tombe alors entre les deux, dans un endroit où l'émetteur n'est pas (fig. 3 de la feuille 01 : 78 m d'erreur).</p>
+    <div class="objection"><p><strong>Objection au « point pré-drone ».</strong> Un point net sur une carte se lit comme une certitude. Si l'équipe court vers un point faux de 80 m, elle perd plus de temps qu'avec une zone de 150 m qu'elle balaie. La littérature est claire sur deux points. Les gens suivent la machine même quand elle a tort (biais d'automatisation : la revue de Goddard et al. retient 74 études sur 13 821) ; la parade qui marche est d'afficher le niveau de confiance avec la sortie. Et la forme du rendu change la décision : avec le cône de l'ouragan, 70 % des gens croient que l'ouragan grossit, contre 39 % avec un faisceau de trajectoires (Padilla et al., 2017).</p></div>
+    <div class="objection"><p><strong>Objection inverse : trop d'incertitude paralyse.</strong> Une heatmap qui couvre toute la zone n'aide personne. D'où la règle : on resserre le rendu dès que les données le permettent, et on dit en clair la taille de la zone (« dans un cercle de 60 m, 9 chances sur 10 »).</p></div>
+
+    <h2>Ce que font les produits existants</h2>
+    <div class="table"><table>
+      <thead><tr><th>Produit</th><th>Ce qu'il affiche</th><th>À retenir</th></tr></thead>
+      <tbody>
+        <tr><td>DJI AeroScope</td><td>Position exacte du drone et du pilote sur carte, altitude, vitesse, numéro de série</td><td>Ce sont des positions décodées du signal DroneID, pas estimées. Le point net est légitime chez eux, pas chez nous.</td></tr>
+        <tr><td>Remote ID (règle FAA 89.305, Open Drone ID)</td><td>Le drone diffuse sa position et celle du poste de pilotage</td><td>Même logique : un point quand la source donne sa position.</td></tr>
+        <tr><td>KrakenSDR (application et Pro Cloud Mapper)</td><td>Lignes de relèvement, lobe de direction, puis heatmap des croisements. Chaque relèvement s'efface après 60 s par défaut (10 à 120 s)</td><td>Le modèle le plus proche du nôtre : faisceaux d'abord, carte ensuite, effacement avec l'âge. Pas de chiffre d'incertitude affiché.</td></tr>
+        <tr><td>DroneShield RfPatrol et DroneSentry-C2</td><td>Alerte (son, vibration), conscience de direction avec kit d'antenne optionnel, carte via un greffon ATAK</td><td>Le porté à pied donne d'abord une direction, pas un point.</td></tr>
+        <tr><td>Dedrone (Axon) RF-360</td><td>Drone et pilote sur la carte</td><td>Aucune incertitude publiée ni décrite.</td></tr>
+        <tr><td>R&amp;S ARDRONIS</td><td>Direction du pilote (liaison montante) et du drone (télémétrie, vidéo)</td><td>Sépare explicitement pilote et drone, comme nous en 868 MHz.</td></tr>
+        <tr><td>CRFS RFeye</td><td>Géolocalisation hybride TDOA, AoA et puissance</td><td>Je n'ai pas pu vérifier la forme d'affichage (documents fermés).</td></tr>
+        <tr><td>ATAK, format Cursor on Target</td><td>Un point avec <code>ce</code>, l'erreur circulaire à 1σ en mètres, et une forme ellipse native (grand axe, petit axe, angle depuis le nord)</td><td>Notre sortie doit pouvoir s'exporter en CoT : <code>how="m-f"</code> (machine, fusion de sources).</td></tr>
+        <tr><td>Android, point bleu</td><td>Cercle de précision à 68 %</td><td>Les opérateurs ont l'habitude d'un cercle. Il faut écrire à quel pourcentage il correspond.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Les quatre rendus et la règle de passage</h2>
+    <figure>
+      <svg viewBox="0 0 800 330" role="img" aria-label="Quatre rendus du plus incertain au plus précis : faisceaux, zone, ellipse, point, avec les seuils de passage">
+        <g font-family="B612 Mono, monospace" font-size="12">
+          <rect x="0.5" y="0.5" width="185" height="185" fill="var(--papier)" stroke="var(--encre)"/>
+          <path d="M20 170L170 40" stroke="var(--hydro)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <path d="M20 170L120 20" stroke="var(--hydro)" stroke-width="1" stroke-opacity=".5" stroke-dasharray="5 4"/>
+          <path d="M20 170L176 80" stroke="var(--hydro)" stroke-width="1" stroke-opacity=".5" stroke-dasharray="5 4"/>
+          <path d="M20 163l7 13h-14z" fill="var(--hydro)"/>
+          <rect x="205.5" y="0.5" width="185" height="185" fill="var(--papier)" stroke="var(--encre)"/>
+          <ellipse cx="300" cy="90" rx="78" ry="56" fill="var(--magenta)" fill-opacity=".12"/>
+          <ellipse cx="300" cy="90" rx="78" ry="56" fill="none" stroke="var(--magenta)" stroke-dasharray="4 3"/>
+          <ellipse cx="262" cy="104" rx="26" ry="20" fill="var(--magenta)" fill-opacity=".35" stroke="var(--magenta)"/>
+          <ellipse cx="334" cy="72" rx="30" ry="18" fill="var(--magenta)" fill-opacity=".35" stroke="var(--magenta)"/>
+          <path d="M215 170L345 60M370 175L250 90" stroke="var(--hydro)" stroke-dasharray="5 4"/>
+          <rect x="410.5" y="0.5" width="185" height="185" fill="var(--papier)" stroke="var(--encre)"/>
+          <ellipse cx="503" cy="93" rx="64" ry="30" transform="rotate(-25 503 93)" fill="var(--magenta)" fill-opacity=".15" stroke="var(--magenta)" stroke-width="2"/>
+          <path d="M495 93h16M503 85v16" stroke="var(--encre)" stroke-width="2"/>
+          <path d="M420 172L560 50M585 170L460 70" stroke="var(--hydro)" stroke-opacity=".5" stroke-dasharray="5 4"/>
+          <rect x="615.5" y="0.5" width="184" height="185" fill="var(--papier)" stroke="var(--encre)"/>
+          <circle cx="707" cy="93" r="26" fill="var(--magenta)" fill-opacity=".15" stroke="var(--magenta)" stroke-width="2"/>
+          <circle cx="707" cy="93" r="5" fill="var(--magenta)"/>
+          <path d="M630 172L760 40M790 160L650 60M640 30L780 150" stroke="var(--hydro)" stroke-opacity=".4" stroke-dasharray="5 4"/>
+          <text x="8" y="208" font-weight="700" fill="var(--encre)" font-size="14">1. Faisceaux</text>
+          <text x="8" y="226" fill="var(--encre-2)">&lt; 3 RSSI et &lt; 2</text>
+          <text x="8" y="242" fill="var(--encre-2)">relèvements</text>
+          <text x="213" y="208" font-weight="700" fill="var(--encre)" font-size="14">2. Zone</text>
+          <text x="213" y="226" fill="var(--encre-2)">CEP90 &gt; 150 m</text>
+          <text x="213" y="242" fill="var(--encre-2)">ou deux bosses</text>
+          <text x="418" y="208" font-weight="700" fill="var(--encre)" font-size="14">3. Ellipse 90 %</text>
+          <text x="418" y="226" fill="var(--encre-2)">une bosse,</text>
+          <text x="418" y="242" fill="var(--encre-2)">CEP90 30 à 150 m</text>
+          <text x="623" y="208" font-weight="700" fill="var(--encre)" font-size="14">4. Point + cercle</text>
+          <text x="623" y="226" fill="var(--encre-2)">CEP90 ≤ 30 m</text>
+          <text x="623" y="242" fill="var(--encre-2)">et ≥ 3 relèvements</text>
+          <path d="M8 280H790" stroke="var(--courbe)" stroke-width="3"/>
+          <path d="M790 280l-12-7v14z" fill="var(--courbe)"/>
+          <text x="8" y="304" fill="var(--encre)">plus de nœuds, plus de relèvements, moins d'incertitude</text>
+          <text x="8" y="322" fill="var(--encre-2)">monter d'un cran : 2 mises à jour de suite. redescendre : tout de suite.</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 1. Les quatre rendus, du plus incertain au plus précis. Bleu : relèvements (pointillés). Magenta : probabilité. Les faisceaux restent visibles en fond dans tous les modes, pour que l'opérateur comprenne d'où vient la zone.</figcaption>
+    </figure>
+    <div class="table"><table>
+      <thead><tr><th>Mode (<code>renderHint</code>)</th><th>Condition</th><th>Ce qu'on dessine</th><th>Ce qu'on écrit</th></tr></thead>
+      <tbody>
+        <tr><td><code>faisceaux</code></td><td>Moins de 3 RSSI et moins de 2 relèvements</td><td>Une demi-droite par relèvement, largeur ±σ, qui s'efface en 30 s. Sans relèvement : liste des nœuds qui entendent, triés par RSSI</td><td>« Signal ELRS 868, direction nord-ouest depuis Alpha »</td></tr>
+        <tr><td><code>zone</code></td><td>Carte à deux bosses (distance moyenne-pic &gt; CEP50) ou CEP90 &gt; 150 m</td><td>Heatmap, contours à 50 % et 90 % de la masse (régions de plus forte densité, pas des cercles)</td><td>« Zone de 300 × 180 m. Deux hypothèses. »</td></tr>
+        <tr><td><code>ellipse</code></td><td>Une bosse, CEP90 entre 30 et 150 m</td><td>Ellipse à 90 %, croix au centre, heatmap atténuée en fond</td><td>« Dans 90 m autour de la croix, 9 chances sur 10 »</td></tr>
+        <tr><td><code>point</code></td><td>CEP90 ≤ 30 m et au moins 3 relèvements</td><td>Point plein, cercle CEP90</td><td>« ±25 m »</td></tr>
+      </tbody>
+    </table></div>
+    <p>Répartition des modes dans la simulation (fusion RSS + relèvements, 4 nœuds, 150 tirages par case) :</p>
+    <div class="table"><table>
+      <thead><tr><th>Zone</th><th class="num">CEP90 médian annoncé</th><th class="num">point</th><th class="num">ellipse</th><th class="num">zone</th></tr></thead>
+      <tbody>
+        <tr><td>100 m, en vol / au sol</td><td class="num">19 / 17 m</td><td class="num">72 / 79 %</td><td class="num">11 / 7 %</td><td class="num">17 / 13 %</td></tr>
+        <tr><td>300 m, en vol / au sol</td><td class="num">54 / 48 m</td><td class="num">4 / 8 %</td><td class="num">80 / 81 %</td><td class="num">16 / 11 %</td></tr>
+        <tr><td>1 km, en vol / au sol</td><td class="num">168 / 211 m</td><td class="num">0 / 0 %</td><td class="num">37 / 27 %</td><td class="num">63 / 73 %</td></tr>
+      </tbody>
+    </table></div>
+    <p>Le mode « zone » apparaît une fois sur six même sur 300 m : ce sont les tirages où un relèvement est faux et où la carte a deux bosses. Le montrer comme une zone, c'est exactement ce qu'il faut.</p>
+    <h3>Règles transverses</h3>
+    <ul>
+      <li><strong>Hystérésis.</strong> On passe à un rendu plus précis après 2 mises à jour consécutives qui le permettent ; on redescend immédiatement. La carte ne clignote pas et ne promet jamais trop.</li>
+      <li><strong>Âge.</strong> Au-delà de 10 s sans nouvelle mesure, la zone pâlit et affiche « il y a 14 s ». Au-delà de 60 s, elle passe en gris. Un drone à 15 m/s fait 150 m en 10 s.</li>
+      <li><strong>Pilote et drone séparés.</strong> En 868 MHz, la source forte est la radiocommande, au sol. On l'étiquette « pilote probable », pas « drone ».</li>
+      <li><strong>Dire le pourcentage.</strong> Toujours « 9 chances sur 10 », jamais un cercle sans légende. Le point bleu d'Android est à 68 % : sans légende, l'opérateur le lira comme ça.</li>
+      <li><strong>Pas de point au centre d'une zone à deux bosses.</strong> C'est l'erreur type : la moyenne tombe dans le vide.</li>
+      <li><strong>Couleurs.</strong> Magenta pour la probabilité, bleu pour les relèvements, comme sur une carte d'état-major. Pas de dégradé arc-en-ciel : il crée des frontières qui n'existent pas.</li>
+    </ul>
+
+    <h2>Format de sortie du serveur</h2>
+    <p>Le serveur garde tout ce que <code>state.tracks</code> contient déjà (<code>estimate.lat</code>, <code>lon</code>, <code>cep50M</code>, <code>cep90M</code>, <code>heatmap</code>). Ajouts proposés, sans rien renommer. Le module <code>prototypes/sim-localisation/fusion.py</code> les produit déjà et ses tests le vérifient.</p>
+    <pre>"tracks":[{"trackId":"k-1","freqHz":868400000,"signature":"elrs","confirmedBy":[...],
+  "estimate":{"lat":48.6930,"lon":6.1861,"cep50M":31,"cep90M":74,
+              "ellipse90":{"majorM":80,"minorM":35,"azimuthDeg":120},
+              "peakLat":48.6931,"peakLon":6.1859,"multimodal":false,
+              "inputs":{"rss":4,"bearings":3},"emitter":"pilote","ageMs":800},
+  "heatmap":{"originLat":48.689,"originLon":6.180,"cellM":10,"cols":101,"rows":101,
+             "valuesB64":"...","level50":142,"level90":38},
+  "renderHint":"ellipse",
+  "bearings":[{"nodeId":"n-3f2a","lat":48.6921,"lon":6.1844,"bearingDeg":312,"sigmaDeg":11,"t":1765500000500}]}]</pre>
+    <div class="table"><table>
+      <thead><tr><th>Champ ajouté</th><th>Rôle</th></tr></thead>
+      <tbody>
+        <tr><td><code>ellipse90</code></td><td>Demi-axes et azimut du grand axe de l'ellipse à 90 % (covariance de la carte × 2,146). Se mappe directement sur la forme ellipse de CoT.</td></tr>
+        <tr><td><code>peakLat</code>, <code>peakLon</code>, <code>multimodal</code></td><td>Le pic de la carte, et le drapeau « deux bosses » (pic loin de la moyenne). Interdit le mode point.</td></tr>
+        <tr><td><code>heatmap.level50</code>, <code>level90</code></td><td>Valeurs d'octet au-dessus desquelles se trouvent 50 % et 90 % de la probabilité. Le client trace les contours sans recalculer.</td></tr>
+        <tr><td><code>renderHint</code></td><td><code>faisceaux</code>, <code>zone</code>, <code>ellipse</code> ou <code>point</code>. Le client applique l'hystérésis.</td></tr>
+        <tr><td><code>bearings</code></td><td>Les relèvements utilisés, pour les dessiner en fond.</td></tr>
+        <tr><td><code>inputs</code>, <code>emitter</code>, <code>ageMs</code></td><td>Combien de mesures de chaque type, « pilote » ou « drone », âge de la dernière mesure.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Export ATAK si besoin : un événement CoT par piste, <code>how="m-f"</code>, <code>ce = CEP50 / 1,1774</code> (le CoT attend un écart-type, pas un CEP), et la forme ellipse pour <code>ellipse90</code>.</p>
+
+    <h2>Faisable en 48 h ?</h2>
+    <div class="table"><table>
+      <thead><tr><th>Brique</th><th>Verdict</th><th>Effort</th></tr></thead>
+      <tbody>
+        <tr><td>Heatmap sur Leaflet ou MapLibre à partir de <code>valuesB64</code> (un canvas en image superposée)</td><td style="color:var(--ok)">Oui</td><td>2 h</td></tr>
+        <tr><td>Contours 50 % / 90 % (marching squares sur 101 × 101)</td><td style="color:var(--ok)">Oui, ou simple seuillage de couleur en version rapide</td><td>2 h</td></tr>
+        <tr><td>Ellipse, croix, point, faisceaux</td><td style="color:var(--ok)">Oui</td><td>2 h</td></tr>
+        <tr><td>Hystérésis et effacement avec l'âge</td><td style="color:var(--ok)">Oui</td><td>1 h</td></tr>
+        <tr><td>Export CoT vers ATAK</td><td>Optionnel, seulement si quelqu'un a ATAK sur place</td><td>2 h</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>À mesurer demain</h2>
+    <div class="mesure"><p><strong>Test 1, couverture du CEP90.</strong> Pendant la démo à blanc (feuille 01, test 5), noter pour chaque position cachée si elle tombe dans le contour 90 % affiché. Attendu : 8 sur 10 ou plus. Décision : en dessous, augmenter <code>sigmaDb</code> et <code>headingSigmaDeg</code> jusqu'à retrouver 9 sur 10.</p></div>
+    <div class="mesure"><p><strong>Test 2, lecture par un équipier.</strong> Montrer 5 captures (zone, ellipse, point) à un équipier qui n'a pas codé l'interface. Lui demander : « où vas-tu, et à quelle distance du centre tu cherches ? ». Durée 10 min. Attendu : il cherche dans le contour, pas seulement au centre. Décision : sinon, renforcer le texte (« 9 chances sur 10 dans ce cercle »).</p></div>
+    <div class="mesure"><p><strong>Test 3, lisibilité au soleil.</strong> Téléphone en plein jour, luminosité max. Les contours magenta doivent rester visibles sur fond de carte. Sinon, épaissir à 3 px et passer la carte de fond en gris clair.</p></div>
+
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://enterprise.dji.com/news/detail/aeroscope-enables-remote-id-in-utm-system">DJI, AeroScope enables Remote ID in UTM system</a> : position, altitude, vitesse, cap du drone et position du pilote affichées sur carte.</li>
+      <li><a href="https://www.law.cornell.edu/cfr/text/14/89.305">14 CFR 89.305, Remote ID standard</a> : le drone diffuse sa position et celle du poste de pilotage.</li>
+      <li><a href="https://github.com/opendroneid/opendroneid-core-c">Open Drone ID, opendroneid-core-c</a> : types de messages, dont la position de l'opérateur.</li>
+      <li><a href="https://github.com/krakenrf/krakensdr_docs/wiki/11.-Kraken-Pro-Cloud-Mapper">KrakenRF, Kraken Pro Cloud Mapper</a> : heatmap des relèvements de 2 stations ou plus, effacement après 60 s par défaut.</li>
+      <li><a href="https://github.com/krakenrf/krakensdr_docs/wiki/02.-Direction-Finding-Quickstart-Guide">KrakenRF, Direction Finding Quickstart</a> : lignes de relèvement et heatmap dans l'application mobile.</li>
+      <li><a href="https://www.droneshield.com/products-dismounted">DroneShield, produits portés</a> : RfPatrol, alertes, kit directionnel optionnel, carte via ATAK.</li>
+      <li><a href="https://www.droneshield.com/products-fixed-site">DroneShield, produits fixes</a> : DroneSentry-C2, triangulation avec plusieurs capteurs.</li>
+      <li><a href="https://www.axon.com/resources/dedrone-rf-360-sensor">Axon, Dedrone RF-360</a> : drone et pilote sur la carte, sans incertitude décrite.</li>
+      <li><a href="https://dedrone.com/press/dedrone-introduces-localization-technology-to-stop-unauthorized-drones">Dedrone, 2018</a> : localisation du pilote par le RF-300.</li>
+      <li><a href="https://rohde-schwarz.com/products/aerospace-defense-security/radio-frequency-solutions/ardronis-locate-advanced_63493-617805.html">Rohde &amp; Schwarz, ARDRONIS Locate</a> : direction du pilote par la liaison montante, du drone par la descendante.</li>
+      <li><a href="https://www.crfs.com/resources">CRFS, ressources</a> : géolocalisation hybride TDOA, AoA, puissance.</li>
+      <li><a href="https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV/tree/main/takcot/mitre">ATAK-CIV, schémas CoT de MITRE</a> : <code>ce</code> = erreur circulaire à 1σ en mètres ; <code>how="m-f"</code> pour une fusion ; forme ellipse native.</li>
+      <li><a href="https://github.com/ghostop14/sparrow-wifi/blob/master/sparrow-droneid/TAK_INTEGRATION.md">sparrow-wifi, TAK integration</a> : exemple d'envoi drone et opérateur vers TAK, <code>9999999</code> pour « inconnu ».</li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5626802">Padilla, Ruginski, Creem-Regehr, Cognitive Research, 2017</a> : 70 % lisent le cône comme un ouragan qui grossit, contre 39 % avec un faisceau de trajectoires.</li>
+      <li><a href="https://repos.hcu-hamburg.de/handle/hcu/758">Kinkeldey, MacEachren, Schiewe, The Cartographic Journal, 2014</a> : peu de rendus d'incertitude sont évalués avec des utilisateurs.</li>
+      <li><a href="https://academic.oup.com/jamia/article/19/1/121/732254">Goddard, Roudsari, Wyatt, JAMIA, 2012</a> : biais d'automatisation, 74 études ; afficher la confiance réduit le biais.</li>
+      <li><a href="https://developer.android.com/reference/android/location/Location">Android, Location.getAccuracy</a> : rayon à 68 % de confiance.</li>
+      <li><a href="https://en.wikipedia.org/wiki/Circular_error_probable">Circular error probable, Wikipédia</a> : CEP = rayon médian ; CEP = 1,18 σ en circulaire.</li>
+    </ol>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 02</span></div>
+  </main>
+</div>
+</body>
+</html>

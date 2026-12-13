@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion de projet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.bloc{margin:0 0 8px}
+.etat{font:700 12px/1 "B612 Mono",monospace;padding:4px 7px;border:1px solid currentColor;white-space:nowrap;display:inline-block}
+.etat.pret{color:var(--ok)} .etat.encours{color:var(--hydro)} .etat.manque{color:var(--alerte)}
+.taches{list-style:none;padding:0;margin:12px 0 0}
+.taches li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 10px;padding:11px 0;border-bottom:1px solid var(--trait);max-width:none}
+.taches input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--magenta)}
+.taches label{cursor:pointer}
+.taches small{display:block;color:var(--encre-2);font:400 13px/1.5 "B612 Mono",monospace;margin-top:2px}
+.taches input:checked + label{text-decoration:line-through;color:var(--encre-2)}
+.roles{display:grid;grid-template-columns:1fr;gap:28px}
+@media(min-width:820px){.roles{grid-template-columns:1fr 1fr;gap:28px 40px}}
+.roles h3{margin-top:0;border-bottom:2px solid var(--encre);padding-bottom:6px}
+.roles h3 span{font:400 13px/1.4 "B612 Mono",monospace;color:var(--encre-2);display:block}
+.piste{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:0;overflow-x:auto;border:1px solid var(--encre);margin:20px 0}
+.piste div{padding:12px 14px;border-right:1px solid var(--trait);min-width:150px}
+.piste div:last-child{border-right:0}
+.piste b{display:block;font:700 13px/1.4 "B612 Mono",monospace;color:var(--courbe)}
+.piste p{margin:4px 0 0;font-size:15px}
+.compteur{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2)}
+td .etat{font-size:11px}</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>GP</b>
+    <span>Gestion de projet</span>
+    <span>Hackathon drone 54</span>
+    <span>Mis à jour le 12 déc. 2026, 9 h 10</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Samedi : prouver sur le terrain que les relèvements localisent, puis répéter la démo</h1>
+    <p class="chapo">Les tâches, les mesures, les décisions à prendre et qui fait quoi. Les cases cochées restent enregistrées dans ce navigateur.</p>
+
+    <div class="verdict"><p>Trois décisions à prendre avant 10 h : passer du croisement d'amplitudes aux relèvements par antenne directive, trouver un PC Linux ou Windows pour le RSA306B, et dire si le radar reste dans le périmètre.</p></div>
+
+    <h2>Où on en est ce matin</h2>
+    <p>La machine s'est mise en veille pendant la nuit et a coupé plusieurs travaux. Voici l'état réel.</p>
+    <div class="table"><table>
+      <thead><tr><th>Livrable</th><th>État</th><th>Ce qui manque</th></tr></thead>
+      <tbody>
+        <tr><td>01 Localisation, avec simulateur Monte-Carlo</td><td><span class="etat pret">Terminé</span></td><td>Simulation lancée, 6 tests passent. Mode clair non vérifié à l'œil</td></tr>
+        <tr><td>02 Restitution (heatmap ou point)</td><td><span class="etat pret">Terminé</span></td><td>Rien</td></tr>
+        <tr><td>03 Synchronisation, avec POC d'horloge</td><td><span class="etat pret">Terminé</span></td><td>Rendu sombre non vérifié à l'œil</td></tr>
+        <tr><td>04 Matériel SDR</td><td><span class="etat pret">Lisible</span></td><td>Sources à revérifier</td></tr>
+        <tr><td>05 Signatures des drones</td><td><span class="etat pret">Lisible</span></td><td>Sources à revérifier</td></tr>
+        <tr><td>06 Nœud sans SDR (Wi-Fi, Bluetooth), avec récepteur Remote ID</td><td><span class="etat pret">Terminé</span></td><td>34 tests passent. Modes Bluetooth et Wi-Fi jamais lancés, sources non rouvertes (réseau coupé)</td></tr>
+        <tr><td>08 Analyse globale</td><td><span class="etat pret">Terminé</span></td><td>Rien</td></tr>
+        <tr><td>07 Radar HackRF, avec simulation et traitement</td><td><span class="etat pret">Terminé</span></td><td>23 tests passent. Aucune mesure réelle, rendu non vu dans un navigateur</td></tr>
+        <tr><td>Application (serveur, carte, capteurs, trois versions)</td><td><span class="etat pret">Tourne</span></td><td>44 tests passent, console sans erreur. Jamais ouverte sur un vrai téléphone : GPS, boussole et https restent à essayer</td></tr>
+        <tr><td>Nœud RTL-SDR en Python, page WebUSB, faux drone HackRF</td><td><span class="etat pret">Terminé</span></td><td>27 tests passent, cycle complet validé contre le serveur de l'application en signal simulé. Rien n'a tourné sur une vraie clé</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Ce que les études ont tranché</h2>
+    <div class="table"><table>
+      <thead><tr><th>Idée de départ</th><th>Résultat</th><th>Feuille</th></tr></thead>
+      <tbody>
+        <tr><td>Croiser les amplitudes localise le drone</td><td>Non. 70 à 80 m d'erreur médiane sur une zone de 300 m avec 4 nœuds, contre 114 m sans aucune mesure. Avec un relèvement par nœud : 25 m, et 60 m dans 9 cas sur 10.</td><td><a href="../01-localisation/index.html">01</a></td></tr>
+        <tr><td>Les autres nœuds n'envoient que l'amplitude</td><td>Chaque nœud doit envoyer un relèvement : azimut du maximum en balayant une antenne directive, lu sur la boussole du téléphone.</td><td><a href="../01-localisation/index.html">01</a></td></tr>
+        <tr><td>Le nœud le plus fort envoie son I/Q complet</td><td>38 Mbit/s nécessaires, 1 à 3 disponibles en 4G. Et l'I/Q n'aide pas à localiser. À remplacer par des extraits de 100 ms pour classifier.</td><td><a href="../03-synchronisation/index.html">03</a></td></tr>
+        <tr><td>La synchronisation est primordiale</td><td>Pas pour cette méthode : 20 ms suffisent, un ping/pong sur le WebSocket donne environ 3 ms en 4G simulée. Le TDOA, lui, est hors de portée.</td><td><a href="../03-synchronisation/index.html">03</a></td></tr>
+        <tr><td>Réseau mesh</td><td>En 4G c'est une étoile vers le serveur. Le dire tel quel.</td><td><a href="../03-synchronisation/index.html">03</a></td></tr>
+        <tr><td>RTL-SDR sur 900 MHz et 2,4 GHz</td><td>Le RTL-SDR s'arrête à 1,766 GHz. Le 2,4 GHz passe par le RSA306B et le HackRF seulement.</td><td><a href="../04-materiel-sdr/index.html">04</a></td></tr>
+        <tr><td>Le SDR sur le téléphone</td><td>Possible sur Android seulement, risqué. Recommandé : RTL-SDR sur un Pi ou un portable Linux dans le sac, téléphone pour le GPS, la boussole et l'écran.</td><td><a href="../04-materiel-sdr/index.html">04</a></td></tr>
+        <tr><td>Radar avec le HackRF seul</td><td>Non : il ne peut pas émettre et recevoir en même temps. Avec le RSA306B en réception, Doppler en onde continue, 30 à 80 m de portée. La piste la plus sûre est la barrière : émetteur et récepteur face à face, le drone qui passe fait de l'ombre.</td><td><a href="../07-radar-hackrf/index.html">07</a></td></tr>
+        <tr><td>Un nœud avec la seule puce Wi-Fi et Bluetooth</td><td>Oui pour les drones conformes : le Remote ID donne en clair la position du drone et du pilote. Non pour ELRS, Crossfire, OcuSync. Pas dans une web app : sur un PC ou un ESP32 à 5 à 10 €.</td><td><a href="../06-noeud-sans-sdr/index.html">06</a></td></tr>
+        <tr><td>On localise le drone</td><td>À 868 MHz, 97 % des paquets ELRS viennent de la radiocommande : on localise le pilote. Le drone se voit en 2,4 GHz par sa vidéo.</td><td><a href="../05-signatures-drones/index.html">05</a></td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Points à discuter à quatre, ce matin</h2>
+    <ul class="taches" data-groupe="decisions">
+      <li><input type="checkbox" id="d1"><label for="d1">Adopter « relèvements + amplitude » comme méthode de la démo.<small>Conséquence : une antenne directive 868 MHz par opérateur. Acheter des Yagi pour passerelle LoRa (20 à 45 € pièce) ou en fabriquer (2 h chacune, à régler au NanoVNA).</small></label></li>
+      <li><input type="checkbox" id="d2"><label for="d2">Assumer dans le discours : à 868 MHz on trouve le pilote, à 2,4 GHz le drone.<small>C'est un argument, pas une faiblesse : trouver le pilote est souvent ce qu'on veut.</small></label></li>
+      <li><input type="checkbox" id="d3"><label for="d3">Qui apporte un PC Linux x86 ou Windows avec USB 3 pour le RSA306B ?<small>Aucune API sur macOS. Sans ce PC, le RSA306B ne sert pas.</small></label></li>
+      <li><input type="checkbox" id="d4"><label for="d4">Qu'est-ce qui porte le RTL-SDR de chaque opérateur : Raspberry Pi, portable, ou téléphone en WebUSB ?<small>Compter le matériel réellement disponible : RTL-SDR (combien, V3 ou V4 ?), Pi, batteries USB, câbles OTG.</small></label></li>
+      <li><input type="checkbox" id="d5"><label for="d5">Cible de la démo : radiocommande ELRS 868 en 50 ou 100 Hz à 25 mW, zone de 300 m, 4 opérateurs.<small>Deuxième cible si le temps le permet : drone DJI vu en 2,4 GHz par le RSA306B.</small></label></li>
+      <li><input type="checkbox" id="d6"><label for="d6">Radar HackRF : on le garde comme essai d'une demi-journée par une personne, ou on l'abandonne ?<small>Recommandation de la feuille 07 : tenter la barrière (HackRF à 869,85 MHz face à un RTL-SDR, ligne de 30 m), puis le Doppler avec le RSA306B. Le radar ne sert que contre un drone muet.</small></label></li>
+      <li><input type="checkbox" id="d9"><label for="d9">Remote ID : l'ajouter comme vérité terrain et détecteur d'usurpation ?<small>Demande un drone conforme sur place, ou deux ESP32 (un récepteur, une balise de test). Le serveur doit accepter le message remoteid.</small></label></li>
+      <li><input type="checkbox" id="d7"><label for="d7">Où tourne le serveur pendant la démo, et comment les téléphones le joignent en https ?<small>Tunnel cloudflared depuis un portable, ou petit serveur public. Sans https, pas de GPS ni de boussole dans le navigateur.</small></label></li>
+      <li><input type="checkbox" id="d8"><label for="d8">Émissions : rester à 10 dBm, sans l'ampli du HackRF, dans les sous-bandes autorisées.<small>869,525 MHz à 10 % du temps pour la balise de calibration. Une radiocommande ELRS au-dessus de 25 mW n'est pas légale. Un radar à 2,4 GHz est plafonné à 25 mW PIRE, pas 100 mW. Le faux drone à saut de fréquence complet n'est pas conforme dans l'air : en rayonné, seule la balise à 869,9 MHz l'est ; le signal complet se teste en câble.</small></label></li>
+    </ul>
+
+    <h2>Déroulé de la journée</h2>
+    <div class="piste">
+      <div><b>8 h 30 à 10 h</b><p>Lecture des feuilles 01, 04, 05. Décisions. Inventaire du matériel. Commande ou fabrication des antennes.</p></div>
+      <div><b>10 h à 13 h</b><p>Chaîne minimale : un RTL-SDR voit la radiocommande, le serveur l'affiche, un téléphone envoie sa pose. Mesures L2, L3, M2, S1.</p></div>
+      <div><b>14 h à 18 h</b><p>Relèvements sur le terrain (L1), fusion réglée sur les valeurs mesurées, RSA306B en service, 2,4 GHz.</p></div>
+      <div><b>18 h à 21 h</b><p>Démo à blanc (L5) avec source cachée. Enregistrement d'une session de secours. Correction des trois plus gros défauts.</p></div>
+    </div>
+
+    <h2>Répartition à quatre</h2>
+    <p class="compteur">Les rôles sont des profils. Mettez vos prénoms dessus.</p>
+    <div class="roles">
+      <section>
+        <h3>A. Radio et SDR<span>détection, signatures, RSA306B</span></h3>
+        <ul class="taches">
+          <li><input type="checkbox" id="a1"><label for="a1">Faire tourner le nœud Python avec un vrai RTL-SDR<small>rtl_test, gain fixe, correction ppm. prototypes/noeud-rtlsdr</small></label></li>
+          <li><input type="checkbox" id="a2"><label for="a2">Régler le détecteur ELRS sur des captures réelles<small>Rafales de 500 kHz sur la grille 863,275 + k × 0,525 MHz, 8 dB au-dessus du plancher</small></label></li>
+          <li><input type="checkbox" id="a3"><label for="a3">Mesurer la puissance par paquet sur toute la bande de saut<small>Pas sur une seule fréquence : la liaison saute</small></label></li>
+          <li><input type="checkbox" id="a4"><label for="a4">Mettre le RSA306B en service sous Linux<small>API Tektronix + tekrsa-api-wrap. Si échec après 1 h : Windows</small></label></li>
+          <li><input type="checkbox" id="a5"><label for="a5">Préparer le faux drone HackRF et la balise de calibration<small>prototypes/faux-drone-hackrf, 10 dBm maximum</small></label></li>
+        </ul>
+      </section>
+      <section>
+        <h3>B. Serveur et fusion<span>protocole, orchestration, localisation</span></h3>
+        <ul class="taches">
+          <li><input type="checkbox" id="b1"><label for="b1">Lancer l'application et lire son README<small>app-tactique, bun run demo, port 8780</small></label></li>
+          <li><input type="checkbox" id="b7"><label for="b7">Zone à 90 % qui couvre toute la carte quand l'incertitude dépasse 500 m<small>Tracer seulement le contour, sans hachures. Retirer aussi les téléphones perdus depuis longtemps</small></label></li>
+          <li><input type="checkbox" id="b8"><label for="b8">Séparer le pilote et le drone quand ils émettent sur la même bande<small>Aujourd'hui ils forment une seule piste</small></label></li>
+          <li><input type="checkbox" id="b2"><label for="b2">Vérifier la fusion contre fusion.py sur les mêmes mesures<small>prototypes/sim-localisation/ALGORITHME.md</small></label></li>
+          <li><input type="checkbox" id="b6"><label for="b6">Corriger les écarts relevés par le nœud RTL-SDR<small>Balayer 7 MHz au lieu de 2,4 pour voir les 13 canaux ELRS ; la tâche amplitude doit couvrir toute la bande de saut ; hystérésis de 3 dB sur le choix du nœud I/Q ; retirer un nœud déconnecté. Détail dans prototypes/noeud-rtlsdr/README.md</small></label></li>
+          <li><input type="checkbox" id="b3"><label for="b3">Ajouter le message bearing et l'état de synchro par nœud<small>Ignorer un nœud dont l'erreur d'horloge dépasse 50 ms</small></label></li>
+          <li><input type="checkbox" id="b4"><label for="b4">Mettre le serveur en ligne en https<small>Tunnel ou hébergement, URL stable pour les quatre téléphones</small></label></li>
+          <li><input type="checkbox" id="b5"><label for="b5">Régler exposant de propagation et écart-type avec les mesures L2 et L3</label></li>
+        </ul>
+      </section>
+      <section>
+        <h3>C. Application et interface<span>carte, capteurs du téléphone, démo</span></h3>
+        <ul class="taches">
+          <li><input type="checkbox" id="c1"><label for="c1">Tester GPS et boussole sur les vrais téléphones, Android et iPhone<small>Permissions, calibration en huit, axe de visée</small></label></li>
+          <li><input type="checkbox" id="c2"><label for="c2">Mode relèvement : balayage, diagramme polaire, envoi de l'azimut du maximum</label></li>
+          <li><input type="checkbox" id="c3"><label for="c3">Choisir une des trois versions de l'interface pour la démo</label></li>
+          <li><input type="checkbox" id="c4"><label for="c4">Enregistrer une session réelle pour le rejeu de secours</label></li>
+          <li><input type="checkbox" id="c5"><label for="c5">Écrire le déroulé de la démo de 5 minutes et le répéter deux fois</label></li>
+        </ul>
+      </section>
+      <section>
+        <h3>D. Terrain et mesures<span>antennes, calibration, logistique</span></h3>
+        <ul class="taches">
+          <li><input type="checkbox" id="t1"><label for="t1">Inventaire : RTL-SDR, antennes, câbles, batteries, atténuateurs, PC</label></li>
+          <li><input type="checkbox" id="t2"><label for="t2">Obtenir quatre antennes directives 868 MHz<small>Achat ou fabrication. Fixer le téléphone à 50 cm de la clé et du câble</small></label></li>
+          <li><input type="checkbox" id="t3"><label for="t3">Baliser la zone de 300 m et relever au GPS les points de mesure</label></li>
+          <li><input type="checkbox" id="t4"><label for="t4">Conduire les mesures du tableau ci-dessous et noter les résultats</label></li>
+          <li><input type="checkbox" id="t5"><label for="t5">Mesurer le débit montant 4G sur site, quatre téléphones en même temps<small>Critère : 1 Mbit/s par nœud</small></label></li>
+        </ul>
+      </section>
+    </div>
+
+    <h2>Mesures et expériences</h2>
+    <p>Dans l'ordre de priorité. Le détail de chaque test est dans la feuille citée.</p>
+    <div class="table"><table>
+      <thead><tr><th>Réf.</th><th>Mesure</th><th>Durée</th><th>Résultat attendu</th><th>Décision qui en dépend</th><th>Feuille</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">L2</td><td>Tous les RTL-SDR côte à côte face à la même source, gain fixe</td><td class="num">15 min</td><td>2 à 4 dB d'écart entre clés</td><td>Correction de gain par nœud</td><td>01</td></tr>
+        <tr><td class="mono">S1</td><td>Spectrogramme de la radiocommande ELRS en 50, 100, 200 Hz</td><td class="num">30 min</td><td>13 canaux espacés de 525 kHz</td><td>Paramètres du détecteur</td><td>05</td></tr>
+        <tr><td class="mono">M2</td><td>Saturation du RTL-SDR à 2, 10, 50 m de la radiocommande</td><td class="num">20 min</td><td>Écrêtage visible à 2 m</td><td>Atténuateur, distance minimale</td><td>04</td></tr>
+        <tr><td class="mono">N1</td><td>Clé réelle : rtl_test, puis diagnostic à gain 20, 30, 40 avec la radiocommande à 2 m</td><td class="num">20 min</td><td>Aucun échantillon saturé</td><td>Gain commun à tous les nœuds</td><td>POC nœud</td></tr>
+        <tr><td class="mono">N2</td><td>Faux drone HackRF en câble, 40 dB d'atténuation, vers le RTL-SDR</td><td class="num">20 min</td><td>Le nœud étiquette « elrs »</td><td>Valider la chaîne avant le rayonné</td><td>POC faux drone</td></tr>
+        <tr><td class="mono">L3</td><td>Un nœud recule de 25 à 400 m, mesure tous les 25 m</td><td class="num">30 min</td><td>Exposant entre 2,5 et 3,5</td><td>Réglage du modèle de propagation</td><td>01</td></tr>
+        <tr><td class="mono">L1</td><td>Dix balayages à l'antenne directive depuis trois points connus, source à 150 m</td><td class="num">30 min</td><td>Écart-type de 8 à 15°</td><td>Au-delà de 20° : éloigner le téléphone de la clé, ou plus d'arrêts</td><td>01</td></tr>
+        <tr><td class="mono">M3</td><td>Pollution du 868 MHz par le téléphone en 4G collé à la clé</td><td class="num">15 min</td><td>Plancher qui monte de quelques dB</td><td>Filtre SAW ou longueur de câble</td><td>04</td></tr>
+        <tr><td class="mono">Y1</td><td>POC d'horloge sur chaque téléphone en 4G réelle</td><td class="num">10 min</td><td>Erreur bornée sous 50 ms</td><td>Valider la synchro par ping/pong</td><td>03</td></tr>
+        <tr><td class="mono">M1</td><td>RSA306B sous Linux : une trace en dBm et dix blocs I/Q</td><td class="num">1 h</td><td>Sans erreur</td><td>Sinon bascule sous Windows</td><td>04</td></tr>
+        <tr><td class="mono">S2</td><td>Radiocommande et drone à 100 m l'un de l'autre, trois nœuds</td><td class="num">45 min</td><td>Deux niveaux d'amplitude distincts</td><td>Piste « drone » séparée du pilote, ou non</td><td>05</td></tr>
+        <tr><td class="mono">S4</td><td>Écoute de la bande sans drone</td><td class="num">10 min</td><td>Aucune détection ELRS</td><td>Seuil final</td><td>05</td></tr>
+        <tr><td class="mono">S5</td><td>Drone DJI à 200 m vu par le RSA306B puis le HackRF</td><td class="num">30 min</td><td>Bloc de 20 MHz visible</td><td>DJI en deuxième cible, et avec quel récepteur</td><td>04, 05</td></tr>
+        <tr><td class="mono">M4</td><td>Page WebUSB sur deux téléphones Android, clé V3 puis V4</td><td class="num">30 min</td><td>V3 fonctionne, flux coupé écran verrouillé</td><td>Garder ou abandonner le téléphone seul</td><td>04</td></tr>
+        <tr><td class="mono">L5</td><td>Démo à blanc : 4 nœuds, 300 m, source cachée, 10 positions</td><td class="num">1 h</td><td>20 à 40 m d'erreur médiane, vraie position dans le cercle annoncé 8 fois sur 10</td><td>Sinon élargir les incertitudes affichées</td><td>01</td></tr>
+        <tr><td class="mono">W1</td><td>Remote ID : un drone DJI ou Parrot conforme reçu sur PC, comparé à l'app OpenDroneID</td><td class="num">30 min</td><td>Réception à 200 m</td><td>Remote ID dans la démo, ou non</td><td>06</td></tr>
+        <tr><td class="mono">R1</td><td>Radar : couplage direct entre antennes à 1, 2, 5, 10, 20 m</td><td class="num">30 min</td><td>Isolation mesurée, puissance émise connue</td><td>Écartement et blindage des antennes</td><td>07</td></tr>
+        <tr><td class="mono">R5</td><td>Radar : barrière sur 30 m, HackRF à 869,85 MHz face à un RTL-SDR</td><td class="num">45 min</td><td>Creux visible au passage du drone</td><td>Garder la barrière dans la démo, ou non</td><td>07</td></tr>
+        <tr><td class="mono">R2 à R4</td><td>Radar : Doppler sur plaque agitée, hélices d'un drone posé à 2, 5, 10 m, puis drone en vol</td><td class="num">2 h</td><td>Raie Doppler et signature des pales</td><td>Portée réelle, seuils drone contre marcheur</td><td>07</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Achats du jour</h2>
+    <div class="table"><table>
+      <thead><tr><th>Article</th><th>Pour quoi</th><th class="num">Prix indicatif</th></tr></thead>
+      <tbody>
+        <tr><td>4 antennes Yagi 868 MHz</td><td>Le relèvement, donc la localisation</td><td class="num">20 à 45 € pièce</td></tr>
+        <tr><td>Atténuateurs SMA 10 et 20 dB</td><td>Nœud proche de la source, protection du HackRF</td><td class="num">5 à 10 € pièce</td></tr>
+        <tr><td>Rallonges USB et câbles OTG de 50 cm à 1 m</td><td>Éloigner la clé de la boussole du téléphone</td><td class="num">15 €</td></tr>
+        <tr><td>Filtres SAW 868 MHz</td><td>Bloquer l'émission 4G du téléphone, si la mesure M3 le montre</td><td class="num">10 à 20 € pièce</td></tr>
+      </tbody>
+    </table></div>
+    <p>Les prix n'ont pas été vérifiés en boutique : à confirmer au moment de commander.</p>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille de gestion</span></div>
+  </main>
+</div>
+<script>
+(function(){
+  var cle="hackathon54-taches";
+  var etat={};
+  try{etat=JSON.parse(localStorage.getItem(cle)||"{}")}catch(e){}
+  document.querySelectorAll('.taches input[type=checkbox]').forEach(function(c){
+    if(etat[c.id])c.checked=true;
+    c.addEventListener('change',function(){
+      etat[c.id]=c.checked;
+      try{localStorage.setItem(cle,JSON.stringify(etat))}catch(e){}
+    });
+  });
+})();
+</script>
+
+</body>
+</html>

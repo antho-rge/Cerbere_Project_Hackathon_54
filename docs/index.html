@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sommaire des études</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.feuilles{list-style:none;padding:0;margin:8px 0 0;counter-reset:f}
+.feuilles li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 16px;padding:18px 0;border-bottom:1px solid var(--trait);max-width:none}
+.feuilles .n{font:700 34px/1 "B612",sans-serif;color:var(--courbe)}
+.feuilles a{font:700 20px/1.3 "B612",sans-serif;color:var(--encre);text-decoration-color:var(--courbe)}
+.feuilles p{margin:6px 0 0;max-width:62ch}
+.feuilles small{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);display:block;margin-top:6px}
+.feuilles .attente a{color:var(--encre-2);text-decoration:none;pointer-events:none}
+.feuilles .attente .n{color:var(--trait)}</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>00</b>
+    <span>Sommaire</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="gestion-projet/index.html">Gestion de projet</a></span>
+  </aside>
+  <main>
+    <h1>Localiser un drone par ses émissions radio : ce qui tient, ce qui ne tient pas</h1>
+    <p class="chapo">Huit études courtes, chacune avec un verdict, des chiffres, des tests à faire sur le terrain et ses sources. Commencez par la gestion de projet, puis les feuilles 01 et 05.</p>
+
+    <div class="verdict"><p>Le croisement d'amplitudes ne suffit pas. Un relèvement par nœud, pris avec une antenne directive et la boussole du téléphone, ramène l'erreur de 75 m à 25 m sur une zone de 300 m. Et à 868 MHz, c'est le pilote qu'on trouve.</p></div>
+
+    <h2>Pilotage</h2>
+    <ul class="feuilles">
+      <li><span class="n">GP</span><div><a href="gestion-projet/index.html">Gestion de projet</a><p>État des livrables, décisions à prendre, déroulé du samedi, répartition à quatre, mesures et achats.</p></div></li>
+    </ul>
+
+    <h2>Études</h2>
+    <ul class="feuilles">
+      <li><span class="n">01</span><div><a href="01-localisation/index.html">Les amplitudes seules ne localisent pas : il faut des relèvements</a><p>Amplitude, différence de temps d'arrivée, goniométrie, fusion. Simulation Monte-Carlo avec 3, 4, 5 nœuds sur 100 m, 300 m et 1 km.</p><small>POC : prototypes/sim-localisation</small></div></li>
+      <li><span class="n">02</span><div><a href="02-restitution/index.html">Montrer une zone honnête, pas un point faux</a><p>Zone de probabilité, ellipse, point : lequel afficher, et la règle de passage de l'un à l'autre selon l'incertitude.</p></div></li>
+      <li><span class="n">03</span><div><a href="03-synchronisation/index.html">Synchronisation et transport</a><p>20 ms suffisent pour l'amplitude et les relèvements. En 4G, pas de mesh mais une étoile. L'I/Q complet ne passe pas.</p><small>POC : prototypes/sync-horloge</small></div></li>
+      <li><span class="n">04</span><div><a href="04-materiel-sdr/index.html">Le RTL-SDR fait le 868 MHz, le RSA306B et le HackRF font le 2,4 GHz, le téléphone ne fait que la pose</a><p>Quel récepteur, branché sur quoi, avec quel risque. Android, iPhone, Raspberry Pi. Le RSA306B demande un PC Linux ou Windows.</p><small>POC : prototypes/noeud-rtlsdr</small></div></li>
+      <li><span class="n">05</span><div><a href="05-signatures-drones/index.html">À 868 MHz on entend d'abord la radiocommande du pilote ; à 2,4 GHz, la vidéo du drone</a><p>ELRS, Crossfire, DJI, Parrot : ce qu'en voit chaque récepteur, comment les reconnaître vite, faux positifs, faux drone HackRF et cadre légal.</p></div></li>
+      <li><span class="n">06</span><div><a href="06-noeud-sans-sdr/index.html">Sans SDR, on lit le Remote ID des drones conformes, et rien des autres</a><p>Ce qu'un téléphone, un navigateur, un PC et un ESP32 captent réellement en Wi-Fi et Bluetooth. Rôle : identification, vérité terrain, détection d'usurpation.</p><small>POC : prototypes/noeud-wifi-ble</small></div></li>
+      <li><span class="n">07</span><div><a href="07-radar-hackrf/index.html">Radar à drone : pas avec le HackRF seul, oui en barrière ou en Doppler avec le RSA306B</a><p>Bilan de liaison, trajet direct 70 à 100 dB plus fort que l'écho, six architectures comparées, cadre légal, huit tests avec critère de décision.</p><small>POC : prototypes/radar-hackrf</small></div></li>
+      <li><span class="n">08</span><div><a href="08-analyse-globale/index.html">Le projet tient en 48 heures, à condition de changer la donnée qui localise</a><p>Chaque composant de l'idée de départ, son verdict, son risque. L'architecture corrigée, les trois risques de la démo, le discours pour le jury.</p></div></li>
+      <li><span class="n">09</span><div><a href="09-signatures-et-faiblesses/index.html">On ne nomme pas un drone à son spectre seul ; le DroneID DJI se décode avec le HackRF</a><p>26 fiches de protocoles : ce qui se reconnaît, ce qui se décode, les faiblesses publiées. Corrige la feuille 05 sur le DroneID. Cadre légal et plan d'essai sur place.</p><small>POC : catalogue-drones</small></div></li>
+    </ul>
+
+    <h2>Ce qu'on peut lancer</h2>
+    <div class="table"><table>
+      <thead><tr><th>POC</th><th>Ce que c'est</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">prototypes/sim-localisation</td><td>Simulateur de localisation et module de fusion, en Python</td><td>Tourne, 6 tests passent</td></tr>
+        <tr><td class="mono">prototypes/sync-horloge</td><td>Synchronisation d'horloge par ping/pong, avec réseau 4G simulé</td><td>Tourne, 6 tests passent</td></tr>
+        <tr><td class="mono">app-tactique</td><td>Serveur, simulateur et web app de carte tactique, trois versions</td><td>Tourne avec le simulateur, 44 tests passent. Jamais ouverte sur un vrai téléphone</td></tr>
+        <tr><td class="mono">prototypes/noeud-rtlsdr</td><td>Nœud RTL-SDR réel en Python, avec source simulée</td><td>Tourne en simulé, 27 tests passent. Jamais essayé sur une vraie clé</td></tr>
+        <tr><td class="mono">prototypes/noeud-webusb</td><td>Nœud dans le navigateur d'un téléphone Android</td><td>Tourne en simulé. Pilote USB réel jamais essayé</td></tr>
+        <tr><td class="mono">prototypes/faux-drone-hackrf</td><td>Fichiers d'émission pour le HackRF : balise et signature à saut de fréquence</td><td>Fichier relu comme « elrs » par le nœud. Rien n'a été émis</td></tr>
+        <tr><td class="mono">prototypes/radar-hackrf</td><td>Simulation et traitement radar</td><td>Tourne en simulation, 23 tests passent</td></tr>
+        <tr><td class="mono">prototypes/noeud-wifi-ble</td><td>Récepteur Remote ID pour PC et ESP32, balise de test</td><td>Tourne en simulé, 34 tests passent. Bluetooth et Wi-Fi réels jamais lancés</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin du sommaire</span></div>
+  </main>
+</div>
+
+</body>
+</html>

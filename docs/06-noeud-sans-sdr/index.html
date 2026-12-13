@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nœud sans SDR : Wi-Fi et Bluetooth du téléphone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>06</b>
+    <span>Feuille 06 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Sans SDR, un téléphone lit la position des drones conformes, mais reste aveugle aux autres</h1>
+    <p class="chapo">Question du porteur : avec la seule puce Wi-Fi/Bluetooth du téléphone, peut-on récupérer des données de drone et ajouter un nœud sans rien de plus ? Oui pour les drones qui émettent l'identification directe à distance (Remote ID) : on obtient leur position GPS et celle du pilote, sans aucune localisation radio. Non pour les drones FPV maison, OcuSync, ELRS ou Crossfire : une puce grand public ne les voit pas. Ce nœud devient donc l'outil d'identification et la vérité terrain du projet, pas un capteur de localisation.</p>
+
+    <div class="verdict"><p>Pour un drone conforme (C1 à C3, catégorie spécifique, obligatoire dans l'UE depuis le 1<sup>er</sup> janvier 2024), une app Android native lit en clair le numéro de série, la position, l'altitude, la vitesse du drone et la position du pilote, à quelques centaines de mètres. Une web app ne le fait pas de façon fiable : Wi-Fi impossible, BLE derrière un drapeau expérimental. En 48 h : un PC portable (BLE avec <code>bleak</code>) ou un ESP32 à 5 à 10 € fait le travail, l'app Android existante (OpenDroneID) sert de témoin.</p></div>
+
+    <h2>Ce que diffuse un drone conforme</h2>
+    <p>L'identification directe à distance est imposée par le règlement délégué (UE) 2019/945 (exigences produit, classes C1 à C3 et module additionnel) et le règlement d'exécution (UE) 2019/947 (exploitation). Depuis le 1<sup>er</sup> janvier 2024, les drones de catégorie spécifique et les drones marqués d'une classe en catégorie ouverte doivent voler avec ce système actif. La norme harmonisée est l'EN 4709-002:2023 (ASD-STAN), qui reprend le format de l'ASTM F3411 américaine. Aux États-Unis, la Part 89 de la FAA s'applique, avec fin de tolérance le 16 mars 2024.</p>
+    <p>En France, un dispositif national plus ancien coexiste : le « signalement électronique » (décret 2019-1114 et arrêté du 27 décembre 2019), obligatoire depuis le 29 juin 2020 pour les drones de plus de 800 g, diffusé en trame Wi-Fi. Le ministère précise que le dispositif européen est « différent » du français : un drone peut émettre l'un, l'autre ou les deux.</p>
+
+    <div class="table"><table>
+      <thead><tr><th>Message (ASTM F3411 / EN 4709-002)</th><th>Contenu utile pour nous</th><th class="num">Cadence</th></tr></thead>
+      <tbody>
+        <tr><td>Basic ID</td><td>Numéro de série (ANSI/CTA-2063) ou identifiant de session, type d'aéronef</td><td class="num">≥ 1 Hz</td></tr>
+        <tr><td>Location/Vector</td><td>Latitude, longitude (1e-7°), altitude baro et géo, hauteur, cap, vitesse horizontale et verticale, horodatage</td><td class="num">≥ 1 Hz</td></tr>
+        <tr><td>System</td><td><strong>Position du pilote</strong> (GNSS en direct ou point de décollage), classe UE, catégorie</td><td class="num">≥ 1 Hz</td></tr>
+        <tr><td>Operator ID</td><td>Numéro d'exploitant (FRA...)</td><td class="num">≥ 1 Hz</td></tr>
+        <tr><td>Self ID, Auth</td><td>Texte libre, authentification (rarement utilisée)</td><td class="num">optionnel</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="table"><table>
+      <thead><tr><th>Transport</th><th>Format radio</th><th>Téléphone Android</th><th>iPhone</th><th>Navigateur</th></tr></thead>
+      <tbody>
+        <tr><td>Bluetooth 4 legacy</td><td>Advertising, service data UUID 0xFFFA, code 0x0D, 1 message de 25 octets</td><td>Oui</td><td>Oui</td><td>Drapeau expérimental</td></tr>
+        <tr><td>Bluetooth 5 Long Range</td><td>Advertising étendu, coded PHY, pack de messages</td><td>Selon la puce</td><td>Non</td><td>Non</td></tr>
+        <tr><td>Wi-Fi Beacon</td><td>Élément vendeur OUI FA:0B:BC type 0x0D dans une balise 802.11</td><td>Oui, scan bridé</td><td>Non</td><td>Non</td></tr>
+        <tr><td>Wi-Fi NAN</td><td>Trame d'action NAN, service « org.opendroneid.remoteid »</td><td>Si Wi-Fi Aware</td><td>Non</td><td>Non</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="objection"><p><strong>Conséquence majeure.</strong> Pour un drone conforme, la localisation radio est inutile : le drone donne lui-même sa position GPS et celle de son pilote, en clair, sans chiffrement ni signature. Toute l'architecture SDR ne se justifie que pour les drones qui n'émettent rien, ou qui mentent.</p></div>
+
+    <figure>
+      <svg viewBox="0 0 800 330" role="img" aria-label="Chaîne du nœud sans SDR : le drone émet sa position et celle du pilote, le nœud la décode et le serveur la compare à la position estimée par radio">
+        <rect x="0" y="0" width="800" height="330" fill="none"/>
+        <g font-family="B612 Mono, monospace" font-size="13" fill="var(--encre)">
+          <circle cx="90" cy="70" r="22" fill="var(--foret)" stroke="var(--encre)" stroke-width="2"/>
+          <text x="90" y="75" text-anchor="middle" font-weight="700">UA</text>
+          <text x="90" y="112" text-anchor="middle">drone conforme</text>
+          <path d="M120 60 q20 10 0 20 M132 52 q30 18 0 36 M144 44 q40 26 0 52" fill="none" stroke="var(--magenta)" stroke-width="2"/>
+          <text x="175" y="40" fill="var(--magenta)">BLE 0xFFFA · Wi-Fi FA:0B:BC</text>
+          <circle cx="90" cy="250" r="14" fill="var(--feuille)" stroke="var(--encre)" stroke-width="2"/>
+          <text x="90" y="255" text-anchor="middle">P</text>
+          <text x="90" y="290" text-anchor="middle">pilote</text>
+          <line x1="90" y1="95" x2="90" y2="234" stroke="var(--encre-2)" stroke-dasharray="4 4"/>
+          <text x="100" y="175" fill="var(--encre-2)">position annoncée</text>
+          <text x="100" y="192" fill="var(--encre-2)">dans « System »</text>
+          <rect x="300" y="55" width="170" height="70" fill="var(--feuille)" stroke="var(--encre)" stroke-width="2"/>
+          <text x="385" y="82" text-anchor="middle" font-weight="700">Nœud sans SDR</text>
+          <text x="385" y="102" text-anchor="middle">PC bleak · ESP32</text>
+          <text x="385" y="118" text-anchor="middle">app Android</text>
+          <line x1="250" y1="90" x2="296" y2="90" stroke="var(--magenta)" stroke-width="2" marker-end="url(#fl)"/>
+          <rect x="560" y="55" width="200" height="70" fill="var(--feuille)" stroke="var(--encre)" stroke-width="2"/>
+          <text x="660" y="82" text-anchor="middle" font-weight="700">Serveur</text>
+          <text x="660" y="102" text-anchor="middle">remoteid + detection</text>
+          <text x="660" y="118" text-anchor="middle">rssiDb pour la fusion</text>
+          <line x1="470" y1="90" x2="556" y2="90" stroke="var(--encre)" stroke-width="2" marker-end="url(#fl)"/>
+          <text x="513" y="80" text-anchor="middle">4G</text>
+          <rect x="300" y="190" width="170" height="70" fill="var(--feuille)" stroke="var(--hydro)" stroke-width="2"/>
+          <text x="385" y="217" text-anchor="middle" font-weight="700" fill="var(--hydro)">Nœuds SDR</text>
+          <text x="385" y="237" text-anchor="middle">amplitudes, I/Q</text>
+          <line x1="470" y1="225" x2="600" y2="140" stroke="var(--hydro)" stroke-width="2" marker-end="url(#fl)"/>
+          <rect x="560" y="200" width="200" height="90" fill="var(--papier)" stroke="var(--courbe)" stroke-width="2"/>
+          <text x="660" y="224" text-anchor="middle" font-weight="700" fill="var(--courbe)">Comparaison</text>
+          <text x="660" y="244" text-anchor="middle">écart annoncé / estimé</text>
+          <text x="660" y="262" text-anchor="middle">&lt; CEP90 : cohérent</text>
+          <text x="660" y="280" text-anchor="middle" fill="var(--alerte)">≫ CEP90 : usurpation</text>
+          <line x1="660" y1="125" x2="660" y2="196" stroke="var(--courbe)" stroke-width="2" marker-end="url(#fl)"/>
+        </g>
+        <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--encre)"/></marker></defs>
+      </svg>
+      <figcaption>Fig. 1. Le nœud sans SDR lit la position que le drone annonce. Le serveur la compare à la position estimée par les SDR : c'est la vérité terrain quand le drone est honnête, et une alarme quand il ne l'est pas.</figcaption>
+    </figure>
+
+    <h2>Portées réelles</h2>
+    <div class="table"><table>
+      <thead><tr><th>Mesure</th><th class="num">Portée</th><th>Fiabilité de la source</th></tr></thead>
+      <tbody>
+        <tr><td>Récepteur amateur, terrain ouvert, drone à 80 m de hauteur (forum DJI)</td><td class="num">~600 m</td><td>Un seul essai, non contrôlé</td></tr>
+        <tr><td>Même essai, zone chargée en Wi-Fi</td><td class="num">~200 m</td><td>Idem</td></tr>
+        <tr><td>Dronetag Drone Scanner (fiche App Store, boîtier RIDER)</td><td class="num">jusqu'à 5 km</td><td>Chiffre commercial, avec récepteur dédié</td></tr>
+        <tr><td>Hypothèse de travail pour la démo, téléphone en BLE legacy</td><td class="num">200 à 500 m</td><td>À mesurer demain</td></tr>
+      </tbody>
+    </table></div>
+    <p>Le rapport ASSURE A40 (Mississippi State, 2021) contient des essais de portée contrôlés en Bluetooth 4 et Wi-Fi beacon ; nous n'avons pu en lire que le sommaire cette nuit. Sur une zone de démo de 100 m à 1 km, compter couvrir la moitié proche avec un téléphone, plus avec un ESP32 et une antenne externe.</p>
+
+    <h2>Qui émet, qui n'émet pas</h2>
+    <div class="table"><table>
+      <thead><tr><th>Drone</th><th>Remote ID</th><th>Visible par la puce Wi-Fi/BT ?</th></tr></thead>
+      <tbody>
+        <tr><td>DJI récents marqués C1/C2 (Mini 4 Pro, Air 3, Mavic 3)</td><td>Oui, intégré. DJI conseille de chercher un réseau « RID-&lt;numéro de série&gt; »</td><td>Oui en Wi-Fi. Retours de terrain : visible en Wi-Fi, rarement en BLE. Liaison vidéo OcuSync invisible</td></tr>
+        <tr><td>DJI Mini 4 Pro aux États-Unis</td><td>Seulement avec la batterie Plus (forum DJI)</td><td>Dépend de la batterie : vérifier sur place</td></tr>
+        <tr><td>Parrot Anafi</td><td>Signalement français sur toute la gamme Anafi ; format UE ajouté par FreeFlight 6.7.4</td><td>Oui, et Anafi est aussi un point d'accès Wi-Fi</td></tr>
+        <tr><td>Module additionnel (Dronetag, ArduRemoteID sur ESP32-S3/C3)</td><td>Oui</td><td>Oui</td></tr>
+        <tr><td>Drone FPV maison (ELRS, Crossfire, vidéo analogique 5,8 GHz)</td><td>Non, sauf module ajouté</td><td><strong>Non</strong></td></tr>
+        <tr><td>Drone ancien, modifié ou de classe C0 &lt; 250 g</td><td>Non ou désactivé</td><td>Seulement s'il pilote en Wi-Fi</td></tr>
+      </tbody>
+    </table></div>
+    <div class="objection"><p><strong>La vraie menace n'émet pas.</strong> Un drone hostile (FPV maison, drone modifié) n'a pas de Remote ID. Le nœud sans SDR ne remplace donc pas les SDR : il identifie les gentils et démasque les menteurs.</p></div>
+    <div class="objection"><p><strong>Usurpation.</strong> Les messages ne sont pas authentifiés. Des outils publics (RemoteIDSpoofer sur ESP32) fabriquent de faux drones ; deux CVE de 2024 visent les apps Dronetag et OpenDroneID pour cette raison. Une position annoncée n'est donc jamais une preuve. Elle devient utile quand on la compare à la position estimée par radio.</p></div>
+
+    <h2>Ce qu'un téléphone peut réellement faire</h2>
+    <div class="table"><table>
+      <thead><tr><th>Plateforme</th><th>BLE</th><th>Wi-Fi</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>App Android native</td><td><code>BluetoothLeScanner</code>, service data 0xFFFA ; Long Range si <code>isLeCodedPhySupported()</code> (API 26) et si la puce le fait vraiment</td><td><code>WifiManager.startScan()</code> limité à 4 scans par 2 min au premier plan (option développeur pour lever la limite) ; éléments d'information lisibles via <code>ScanResult.getInformationElements()</code> (API 30) ; NAN via Wi-Fi Aware</td><td>Tout est possible. L'app OpenDroneID OSM (receiver-android) le fait déjà</td></tr>
+        <tr><td>iPhone</td><td>BLE legacy seulement</td><td>Aucun scan Wi-Fi pour une app tierce</td><td>Partiel : Drone Scanner de Dronetag le dit sur sa fiche</td></tr>
+        <tr><td>Web app (Chrome Android)</td><td><code>requestLEScan()</code> : spécification hors voie de normalisation, prototype derrière <code>chrome://flags/#enable-experimental-web-platform-features</code>, développement en pause depuis 2020, bugs signalés jusqu'en 2025</td><td>Aucune API</td><td>Démo possible, pas un produit</td></tr>
+        <tr><td>PC portable (macOS, Linux)</td><td><code>bleak</code>, BLE legacy (pas de coded PHY sur macOS)</td><td>macOS : CoreWLAN donne SSID, BSSID, RSSI et éléments d'information, si Python a la permission de localisation</td><td>Le plus rapide pour la démo</td></tr>
+      </tbody>
+    </table></div>
+    <div class="objection"><p><strong>« Web app » contre « app native ».</strong> Une web app ne voit jamais le Wi-Fi. Elle ne voit le BLE qu'avec un drapeau expérimental et une permission fragile. Si on veut un téléphone comme capteur, il faut une app native Android : installer l'app OpenDroneID existante comme témoin, ou faire écrire au front une app Kotlin minimale. En 48 h, mieux vaut un PC portable ou un ESP32 qui parle déjà notre protocole.</p></div>
+
+    <h2>Sans Remote ID, avec la seule puce Wi-Fi</h2>
+    <p>Les drones pilotés en Wi-Fi (Tello, Parrot Anafi et Bebop, anciens DJI Spark et Mavic Air, Mini SE, drones jouets) sont des points d'accès. Un scan Wi-Fi les voit : SSID typique (<code>TELLO-xxxxxx</code>, <code>ANAFI-...</code>), BSSID dont l'OUI désigne le constructeur, canal et RSSI. Ce RSSI est une amplitude utilisable par notre fusion, au même titre que celle d'un RTL-SDR, mais à 0,25 Hz sur Android (4 scans en 2 min) et environ 0,2 à 0,5 Hz sur macOS.</p>
+    <div class="table"><table>
+      <thead><tr><th>Liaison</th><th>Pourquoi une puce grand public ne la voit pas</th></tr></thead>
+      <tbody>
+        <tr><td>DJI OcuSync / O3 / O4</td><td>OFDM propriétaire à sauts de fréquence en 2,4 et 5,8 GHz, ce n'est pas du 802.11 : la puce Wi-Fi ne remonte que des trames 802.11 valides</td></tr>
+        <tr><td>ELRS, Crossfire</td><td>Modulation LoRa/FSK en 868/915 MHz ou 2,4 GHz : ni Wi-Fi ni Bluetooth, et la bande 868 MHz est hors de portée de la puce</td></tr>
+        <tr><td>Vidéo analogique 5,8 GHz</td><td>FM analogique, aucune trame numérique à décoder</td></tr>
+        <tr><td>Mode moniteur sur téléphone</td><td>Demande root et pilote patché (Nexmon sur quelques puces Broadcom). Hors sujet en 48 h</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Alternative à 5 à 10 € :</strong> un ESP32-C3 ou S3 passe en mode promiscuité Wi-Fi (toutes les balises et trames NAN, sans bridage) et scanne le BLE en même temps. Des projets existent : drone-mesh-mapper (colonelpanichacks, ESP32-C3/S3, Wi-Fi et BLE), DragonSync/WarDragon (alphafox02), RID de PeterJBurke. Le C3 et le S3 font aussi le Bluetooth 5 Long Range, que l'ESP32 classique ne fait pas. Notre POC fournit un tel micrologiciel.</p>
+
+    <h2>RSSI de plusieurs téléphones pour localiser</h2>
+    <p>Avec quatre récepteurs et un modèle de propagation, le RSSI donne une position grossière. En extérieur, l'écart type du RSSI BLE ou Wi-Fi est de 4 à 8 dB (corps de l'opérateur, orientation du téléphone, multitrajets, sauts entre canaux 37/38/39). À n = 2, une erreur de 6 dB vaut un facteur 2 sur la distance. Sur 300 m, compter une erreur de 50 à 150 m : assez pour dire « au nord-est, au-delà de la haie », pas pour viser.</p>
+    <div class="table"><table>
+      <thead><tr><th>Méthode</th><th class="num">Précision réaliste</th><th>Condition</th></tr></thead>
+      <tbody>
+        <tr><td>Position annoncée Remote ID</td><td class="num">3 à 10 m</td><td>Drone conforme et honnête</td></tr>
+        <tr><td>RSSI BLE/Wi-Fi de 4 téléphones</td><td class="num">50 à 150 m</td><td>Terrain ouvert, 300 m, sans calibration fine</td></tr>
+        <tr><td>Un seul nœud, RSSI</td><td class="num">distance ± facteur 2</td><td>Aucune direction</td></tr>
+      </tbody>
+    </table></div>
+    <div class="mesure"><p><strong>Usage recommandé du RSSI.</strong> Confirmation, pas localisation : le serveur traite chaque <code>detection</code> du nœud sans SDR comme une amplitude de plus. Il peut aussi vérifier qu'un drone annoncé à 50 m de ce nœud y est bien capté fort : un RSSI faible pour une position annoncée proche trahit une usurpation.</p></div>
+
+    <h2>Rôle dans le projet</h2>
+    <ol>
+      <li><strong>Identification.</strong> Pour un drone conforme : numéro de série, exploitant, position du pilote. Aucune autre brique du projet ne donne la position du pilote.</li>
+      <li><strong>Vérité terrain.</strong> Pendant la démo, un drone DJI ou Parrot conforme donne sa position à 1 Hz. On mesure ainsi l'erreur réelle de la localisation par SDR, en direct, sans GPS embarqué à bricoler.</li>
+      <li><strong>Détection d'usurpation.</strong> Écart entre position annoncée et position estimée supérieur au CEP90 : alerte. Démontrable avec un ESP32 émetteur.</li>
+      <li><strong>Drones Wi-Fi.</strong> Tello, Anafi : détection par SSID/OUI et RSSI comme amplitude.</li>
+    </ol>
+
+    <h2>À mesurer demain</h2>
+    <div class="mesure"><p><strong>Test 1, réception Remote ID (30 min).</strong> Drone DJI ou Parrot conforme en vol, PC portable avec <code>noeud-rid ble</code> et un téléphone Android avec l'app OpenDroneID. Attendu : position drone et pilote à 1 Hz. Critère : messages reçus à 200 m, sinon passer à l'ESP32.</p></div>
+    <div class="mesure"><p><strong>Test 2, quel transport émet le drone (10 min).</strong> Même drone, <code>noeud-rid wifi</code> et <code>noeud-rid ble</code> côte à côte, puis l'ESP32. Attendu : DJI en Wi-Fi beacon (SSID <code>RID-...</code>). Critère : on note le transport réel de chaque drone de la démo.</p></div>
+    <div class="mesure"><p><strong>Test 3, portée (45 min).</strong> Marcher en s'éloignant du drone posé, moteurs coupés mais Remote ID actif, puis en vol à 50 m. Relever la distance de dernière réception pour le téléphone, le PC et l'ESP32. Critère : si moins de 300 m au téléphone, placer un ESP32 par opérateur.</p></div>
+    <div class="mesure"><p><strong>Test 4, vérité terrain (pendant les essais SDR).</strong> Enregistrer les messages <code>remoteid</code> et <code>state</code>. Attendu : écart entre position annoncée et estimée. Critère : c'est le chiffre de précision à montrer au jury.</p></div>
+    <div class="mesure"><p><strong>Test 5, usurpation (20 min).</strong> ESP32 émetteur annonçant une position à 600 m de sa vraie place. Attendu : alerte côté serveur. Critère : alerte en moins de 10 s.</p></div>
+
+    <h2>Faisable en 48 h ?</h2>
+    <div class="table"><table>
+      <thead><tr><th>Brique</th><th>Faisable</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td>Décodeur Remote ID Python (BLE, beacon, NAN)</td><td>Oui</td><td>Fait, testé sur vecteurs</td></tr>
+        <tr><td>Récepteur BLE PC (bleak) vers le serveur</td><td>Oui</td><td>Écrit ; chaîne simulée essayée contre le serveur <code>app-tactique</code> (piste créée, réponse aux tâches <code>amplitude</code>) ; à essayer sur un vrai drone</td></tr>
+        <tr><td>Scan Wi-Fi macOS (CoreWLAN)</td><td>Oui, si la permission de localisation passe</td><td>Écrit, non testé</td></tr>
+        <tr><td>ESP32 promiscuité + BLE et pont série</td><td>Oui</td><td>Compilé pour C3 et S3, pont testé en rejeu</td></tr>
+        <tr><td>Balise de test ESP32 (vraie ou fausse position)</td><td>Oui</td><td>Compilée, pilotée par <code>noeud-rid balise</code></td></tr>
+        <tr><td>Message <code>remoteid</code> affiché sur la carte</td><td>Oui, une demi-journée côté serveur et front</td><td>À faire : le serveur actuel le refuse (« type inconnu »), une ligne à ajouter dans <code>codec.ts</code></td></tr>
+        <tr><td>App Android native maison</td><td>Risqué</td><td>Utiliser l'app OpenDroneID comme témoin</td></tr>
+        <tr><td>Web app qui scanne</td><td>Démo seulement</td><td>Page d'essai fournie</td></tr>
+        <tr><td>Mode moniteur sur téléphone</td><td>Non</td><td>Abandonné</td></tr>
+      </tbody>
+    </table></div>
+    <p>POC : <a href="../../prototypes/noeud-wifi-ble/README.md">prototypes/noeud-wifi-ble</a>.</p>
+
+    <h2>Sources</h2>
+    <p>Attention : cette nuit, le réseau de la machine ne permettait pas d'ouvrir les pages. Les liens ci-dessous sont ceux renvoyés par le moteur de recherche avec un extrait qui confirme l'affirmation. Aucun lien n'est inventé, mais il faut les rouvrir avant de les citer devant le jury.</p>
+    <ol class="sources">
+      <li><a href="https://www.easa.europa.eu/en/document-library/general-publications/remote-identification-will-become-mandatory-drones-across">EASA, Remote identification will become mandatory for drones across Europe</a> : obligation au 1<sup>er</sup> janvier 2024, contenu (numéro de série, exploitant, position du pilote ou du décollage, position du drone).</li>
+      <li><a href="https://regulatorylibrary.caa.co.uk/2019-945/Content/Regs/PART%206%20-%20Requirements%20for%20a%20direct%20remote%20identification%20add-on.htm">Règlement 2019/945, partie 6 (copie CAA)</a> : exigences du module d'identification directe.</li>
+      <li><a href="https://eur-lex.europa.eu/eli/2024/2103/oj">Décision d'exécution (UE) 2024/2103</a> : référence la norme harmonisée EN 4709-002:2023.</li>
+      <li><a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F35675/0_1?idFicheParent=F34630">Service-public.fr, classes de drones</a> : C1 à C3 équipés de l'identification directe, masses.</li>
+      <li><a href="https://www.ecologie.gouv.fr/politiques-publiques/exploitation-drones-categorie-specifique">Ministère, catégorie spécifique</a> : dispositif européen différent du signalement français (plus de 800 g).</li>
+      <li><a href="https://questions.assemblee-nationale.fr/dyn/15/questions/QANR5L15QE26599.pdf">Question parlementaire</a> : signalement électronique en vigueur le 29 juin 2020.</li>
+      <li><a href="https://www.ecologie.gouv.fr/sites/default/files/documents/DSAC_signalement_electronique_trigramme_constructeur.pdf">DSAC, trigramme constructeur</a> : l'arrêté du 27 décembre 2019 fixe le format de l'identifiant diffusé.</li>
+      <li><a href="https://store.astm.org/f3411-22a.html">ASTM F3411-22a</a> : norme Remote ID par diffusion et par réseau.</li>
+      <li><a href="https://www.faa.gov/newsroom/faa-ends-discretionary-enforcement-policy-drone-remote-identification">FAA, fin de la tolérance au 16 mars 2024</a>.</li>
+      <li><a href="https://raw.githubusercontent.com/opendroneid/opendroneid-core-c/master/README.md">opendroneid-core-c</a> : quatre transports (BT4 legacy, BT5 Long Range, Wi-Fi beacon, NAN), Long Range sur ESP32-S3/C3. Nos vecteurs de test viennent de cet encodeur.</li>
+      <li><a href="https://mavlink.io/en/services/opendroneid.html">MAVLink, Open Drone ID</a> : beacon Wi-Fi par élément d'information vendeur.</li>
+      <li><a href="https://docs.rs/remote-id/0.1.2/src/remote_id/lib.rs.html">Crate Rust remote-id</a> : UUID de service 0xFFFA et code d'application 0x0D, en citant receiver-android.</li>
+      <li><a href="https://gitee.com/hellozous/receiver-android">receiver-android (miroir)</a> : scan beacon bridé depuis Android 8, Long Range parfois annoncé mais non reçu, iOS sans NAN ni beacon.</li>
+      <li><a href="https://developer.android.com/develop/connectivity/wifi/wifi-scan">Android, Wi-Fi scanning overview</a> : 4 scans par 2 minutes au premier plan, option développeur.</li>
+      <li><a href="https://developer.android.com/reference/android/net/wifi/ScanResult.InformationElement">Android, ScanResult.InformationElement</a> : éléments d'information des balises (API 30).</li>
+      <li><a href="https://developer.android.com/reference/android/bluetooth/BluetoothAdapter">Android, BluetoothAdapter</a> : <code>isLeCodedPhySupported()</code>.</li>
+      <li><a href="https://apps.apple.com/us/app/drone-scanner/id1644548782">Dronetag Drone Scanner, App Store</a> : iOS limité au Bluetooth.</li>
+      <li><a href="https://webbluetoothcg.github.io/web-bluetooth/scanning.html">Web Bluetooth Scanning</a> : <code>requestLEScan()</code>, hors voie de normalisation.</li>
+      <li><a href="https://lists.w3.org/Archives/Public/public-web-bluetooth-log/2020Jun/0018.html">Liste W3C, juin 2020</a> : prototype derrière drapeau, développement en pause.</li>
+      <li><a href="https://reelyactive.github.io/pareto-anywhere/enable-web-bluetooth-scanning">reelyActive, Enable Web Bluetooth Scanning</a> : procédure du drapeau sur Chrome.</li>
+      <li><a href="https://forum.dji.com/thread-306934-1-1.html">Forum DJI</a> : réception à environ 600 m en terrain ouvert, 200 m en zone chargée.</li>
+      <li><a href="https://www.assure.msstate.edu/wp-content/uploads/2021/06/A40_Final_Report.pdf">ASSURE A40, rapport final</a> : essais de portée BT4 et Wi-Fi beacon (non lus en détail).</li>
+      <li><a href="https://enterprise-insights.dji.com/blog/navigating-remote-id-compliance-for-drone-operations-in-the-eu">DJI Enterprise, Remote ID dans l'UE</a> : Mini 4 Pro C1, réseau « RID- » + numéro de série.</li>
+      <li><a href="https://www.parrot.com/en/newsroom/parrot-freeflight-6.7.4-update">Parrot, FreeFlight 6.7.4</a> : format européen d'identification directe ajouté.</li>
+      <li><a href="https://github.com/ArduPilot/ArduRemoteID">ArduRemoteID</a> : émetteur Remote ID sur ESP32-S3/C3.</li>
+      <li><a href="https://github.com/colonelpanichacks/drone-mesh-mapper">drone-mesh-mapper</a> : récepteur ESP32-C3/S3 Wi-Fi et BLE.</li>
+      <li><a href="https://github.com/alphafox02/DragonSync">DragonSync</a> : détection Remote ID Wi-Fi et BLE (WarDragon).</li>
+      <li><a href="https://github.com/PeterJBurke/RID">RID</a> : récepteur Remote ID sur ESP32.</li>
+      <li><a href="https://github.com/jjshoots/RemoteIDSpoofer">RemoteIDSpoofer</a> : faux drones Remote ID sur ESP.</li>
+      <li><a href="https://github.com/Drone-Lab/opendroneid-vulnerability">CVE-2024-22519</a> et <a href="https://github.com/Drone-Lab/Dronetag-vulnerability">CVE-2024-22520</a> : paquets non authentifiés, usurpation.</li>
+      <li><a href="https://www.imavs.org/papers/2024/27.pdf">IMAV 2024</a> : absence de signature, localisation d'un émetteur de faux messages.</li>
+    </ol>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 06</span></div>
+  </main>
+</div>
+</body>
+</html>

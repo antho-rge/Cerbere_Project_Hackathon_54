@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signatures radio des drones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>05</b>
+    <span>Feuille 05 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>À 868 MHz on entend d'abord la radiocommande du pilote ; à 2,4 GHz on entend d'abord la vidéo du drone</h1>
+    <p class="chapo">À quoi ressemble chaque liaison de drone à la radio, ce qu'en voit un RTL-SDR de 2,4 MHz, et comment la reconnaître vite sur un nœud qui calcule peu. Conséquence majeure pour le projet : la heatmap à 868 MHz pointera le pilote, pas le drone, sauf si on isole les paquets de télémétrie.</p>
+
+    <div class="verdict"><p>Cible de démo : radiocommande ExpressLRS 868 MHz en mode 50 ou 100 Hz. Signature : rafales de 500 kHz posées sur la grille 863,275 + k × 0,525 MHz, qui changent de canal toutes les 2 à 4 rafales. Le pilote émet environ 97 % des paquets ; le drone n'en renvoie qu'environ 3 par seconde. Un RTL-SDR voit à peu près 4 canaux sur 13, soit 30 % des paquets : largement assez pour détecter et mesurer une amplitude, à condition de dire clairement qu'on localise le pilote.</p></div>
+
+    <h2>Qui émet quoi</h2>
+    <div class="table"><table>
+      <thead><tr><th>Liaison</th><th>Bande (UE)</th><th>Largeur</th><th>Forme</th><th>Émetteur principal</th><th>RTL-SDR</th><th>HackRF / RSA306B</th></tr></thead>
+      <tbody>
+        <tr><td>ExpressLRS 868</td><td>863,275 à 869,575 MHz, 13 canaux espacés de 525 kHz</td><td class="num">500 kHz</td><td>LoRa (chirps) SF5 à SF9, saut de fréquence</td><td>Pilote (montante) ; drone 1 paquet sur 8 à 1 sur 64</td><td>Oui, environ 4 canaux sur 13</td><td>Toute la bande d'un coup</td></tr>
+        <tr><td>ExpressLRS 2,4</td><td>2400,4 à 2479,4 MHz, 80 canaux de 1 MHz</td><td class="num">0,6 à 0,8 MHz</td><td>LoRa, FLRC ou FSK, saut rapide</td><td>Pilote</td><td>Non</td><td>HackRF : 20 canaux sur 80 ; RSA : 40 sur 80</td></tr>
+        <tr><td>TBS Crossfire</td><td>868 MHz (version UE)</td><td class="num">non vérifiée</td><td>Saut de fréquence, 150 Hz</td><td>Pilote, jusqu'à 2 W en vente</td><td>Oui</td><td>Oui</td></tr>
+        <tr><td>DJI OcuSync (O2, O3) descendante</td><td>2,4 et 5,8 GHz</td><td class="num">20 MHz</td><td>OFDM proche du LTE, quasi continu</td><td><strong>Drone</strong> (vidéo)</td><td>Non</td><td>Oui, signal fort</td></tr>
+        <tr><td>DJI OcuSync montante</td><td>2,4 et 5,8 GHz</td><td class="num">plus étroite</td><td>Saut de fréquence</td><td>Pilote</td><td>Non</td><td>Oui</td></tr>
+        <tr><td>DJI DroneID</td><td>2,3995 à 2,4595 GHz et 5,7565 à 5,7965 GHz (liste partielle)</td><td class="num">10 MHz utiles (15,36 avec gardes)</td><td>9 symboles OFDM, 640 µs, toutes les 640 ms, non chiffré</td><td><strong>Drone</strong></td><td>Non</td><td>Capture et décodage possibles (USRP à 30,72 ou 50 Méch/s dans les travaux publiés)</td></tr>
+        <tr><td>DJI O4</td><td>5,170 à 5,250 et 5,725 à 5,850 GHz</td><td class="num">10, 20, 40 ou 60 MHz</td><td>OFDM</td><td>Drone, &lt; 14 dBm PIRE en CE à 5,8 GHz</td><td>Non</td><td>RSA : jusqu'à 40 MHz</td></tr>
+        <tr><td>Parrot (Anafi)</td><td>2,412 à 2,462 GHz et 5,745 à 5,825 GHz</td><td class="num">20 MHz</td><td>Wi-Fi ; Anafi Ai ajoute la 4G</td><td>Drone (point d'accès) et radiocommande</td><td>Non</td><td>Oui ; aussi visible par un scan Wi-Fi</td></tr>
+        <tr><td>Vidéo analogique FPV</td><td>5,658 à 5,917 GHz (Raceband)</td><td class="num">environ 6 MHz occupés, canaux de 30 MHz</td><td>FM continue</td><td>Drone, 25 mW PIRE légal (5725 à 5875 MHz)</td><td>Non</td><td>Oui, le plus facile</td></tr>
+        <tr><td>Télémétrie SiK</td><td>433 ou 868/915 MHz</td><td class="num">étroite (64 kbit/s par défaut)</td><td>GFSK, saut de fréquence, TDM synchrone</td><td>Les deux, à part à peu près égale</td><td>Oui</td><td>Oui</td></tr>
+        <tr><td>Remote ID</td><td>2,4 GHz Wi-Fi et Bluetooth</td><td colspan="5">Traité en détail sur la <a href="../06-noeud-sans-sdr/index.html">feuille 06</a>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>ExpressLRS 868 MHz en détail</h2>
+    <p>Les chiffres viennent du code source (<code>FHSS.cpp</code> et <code>common.cpp</code>, branche master). Domaine EU868 : 13 canaux de 863,275 à 869,575 MHz, pas de 525 kHz, LoRa sur 500 kHz. La séquence de saut est tirée d'une graine liée à la phrase d'appairage ; le canal central (866,425 MHz) ouvre chaque bloc de 13 sauts.</p>
+    <div class="table"><table>
+      <thead><tr><th>Mode</th><th class="num">SF</th><th class="num">Période paquet</th><th class="num">Durée d'un paquet (calcul)</th><th class="num">Paquets par saut</th><th class="num">Sauts/s</th><th class="num">Télémétrie</th><th class="num">Paquets drone/s</th><th class="num">Sauts/s dans la fenêtre RTL</th></tr></thead>
+      <tbody>
+        <tr><td>25 Hz</td><td class="num">9</td><td class="num">40 ms</td><td class="num">≈ 30 ms</td><td class="num">2</td><td class="num">12,5</td><td class="num">1:8</td><td class="num">3,1</td><td class="num">≈ 4</td></tr>
+        <tr><td>50 Hz</td><td class="num">8</td><td class="num">20 ms</td><td class="num">≈ 18,6 ms</td><td class="num">4</td><td class="num">12,5</td><td class="num">1:16</td><td class="num">3,1</td><td class="num">≈ 4</td></tr>
+        <tr><td>100 Hz</td><td class="num">7</td><td class="num">10 ms</td><td class="num">≈ 8,8 ms</td><td class="num">4</td><td class="num">25</td><td class="num">1:32</td><td class="num">3,1</td><td class="num">≈ 8</td></tr>
+        <tr><td>200 Hz</td><td class="num">6</td><td class="num">5 ms</td><td class="num">≈ 4,4 ms</td><td class="num">4</td><td class="num">50</td><td class="num">1:64</td><td class="num">3,1</td><td class="num">≈ 15</td></tr>
+        <tr><td>250 Hz</td><td class="num">5</td><td class="num">4 ms</td><td class="num">non calculée</td><td class="num">4</td><td class="num">62,5</td><td class="num">1:64</td><td class="num">3,9</td><td class="num">≈ 19</td></tr>
+        <tr><td>D50 (DVDA)</td><td class="num">6</td><td class="num">5 ms, chaque paquet envoyé 4 fois</td><td class="num">≈ 4,4 ms</td><td class="num">2</td><td class="num">100</td><td class="num">1:64</td><td class="num">≈ 3</td><td class="num">≈ 30</td></tr>
+        <tr><td>K1000 (FSK)</td><td class="num">FSK</td><td class="num">1 ms</td><td class="num">courte</td><td class="num">2</td><td class="num">500</td><td class="num">1:128</td><td class="num">7,8</td><td class="num">≈ 150</td></tr>
+      </tbody>
+    </table></div>
+    <p>Durée des paquets calculée avec la formule de temps d'antenne LoRa (charge de 8 octets, en-tête implicite, sans CRC, préambule du code) : ordre de grandeur, à confirmer au spectrogramme. Conclusion : <strong>la radiocommande émet 75 à 90 % du temps</strong>. Fenêtre RTL-SDR : 2,4 MHz centrée sur 866,425 MHz contient 3 canaux entiers et 2 à moitié, soit 4 canaux sur 13 environ (30 %).</p>
+
+    <figure>
+      <svg viewBox="0 0 800 290" role="img" aria-label="Spectrogramme schématique d'ExpressLRS 868 MHz à 200 Hz avec la fenêtre du RTL-SDR">
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">
+<rect x="300" y="30" width="240" height="200" fill="var(--hydro)" opacity=".15"/>
+<line x1="107.5" y1="30" x2="107.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="160.0" y1="30" x2="160.0" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="212.5" y1="30" x2="212.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="265.0" y1="30" x2="265.0" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="317.5" y1="30" x2="317.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="370.0" y1="30" x2="370.0" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="422.5" y1="30" x2="422.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="475.0" y1="30" x2="475.0" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="527.5" y1="30" x2="527.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="580.0" y1="30" x2="580.0" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="632.5" y1="30" x2="632.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="685.0" y1="30" x2="685.0" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<line x1="737.5" y1="30" x2="737.5" y2="230" stroke="var(--trait)" stroke-width="1"/>
+<rect x="397.5" y="30" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="397.5" y="35" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="397.5" y="40" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="397.5" y="45" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="187.5" y="50" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="187.5" y="55" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="187.5" y="60" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="187.5" y="65" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="555.0" y="70" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="555.0" y="75" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="555.0" y="80" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="555.0" y="85" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="660.0" y="90" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="660.0" y="95" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="660.0" y="100" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="660.0" y="105" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="292.5" y="110" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="292.5" y="115" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="292.5" y="120" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="292.5" y="125" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="82.5" y="130" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="82.5" y="135" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="82.5" y="140" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="82.5" y="145" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="450.0" y="150" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="450.0" y="155" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="450.0" y="160" width="50" height="4.4" fill="var(--magenta)"/>
+<rect x="450.0" y="165" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="712.5" y="170" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="712.5" y="175" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="712.5" y="180" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="712.5" y="185" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="240.0" y="190" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="240.0" y="195" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="240.0" y="200" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="240.0" y="205" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="502.5" y="210" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="502.5" y="215" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="502.5" y="220" width="50" height="4.4" fill="var(--courbe)"/>
+<rect x="502.5" y="225" width="50" height="4.4" fill="var(--courbe)"/>
+
+          <line x1="80" y1="232" x2="780" y2="232" stroke="var(--encre)" stroke-width="1.2"/>
+          <text x="70" y="250">863</text><text x="270" y="250">865</text><text x="470" y="250">867</text><text x="670" y="250">869</text><text x="740" y="268" fill="var(--encre-2)">MHz</text>
+          <text x="0" y="36" fill="var(--encre-2)">0 ms</text><text x="0" y="230" fill="var(--encre-2)">200 ms</text>
+          <text x="308" y="22" fill="var(--hydro)">fenêtre RTL-SDR 2,4 MHz</text>
+          <path d="M502 162 L600 150" stroke="var(--magenta)" stroke-width="1.5"/>
+          <text x="604" y="150" fill="var(--magenta)">paquet du drone</text>
+          <text x="604" y="166" fill="var(--magenta)">(1 sur 64)</text>
+          <text x="604" y="200" fill="var(--courbe)">paquets du pilote</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 1. ExpressLRS EU868 en 200 Hz, schéma à l'échelle : 4 paquets de 4,4 ms par canal, puis saut. Un seul créneau sur 64 porte la télémétrie du drone, sur la même fréquence que le pilote (partage dans le temps).</figcaption>
+    </figure>
+
+    <h3>Pilote ou drone : quantifier</h3>
+    <ul>
+      <li><strong>En nombre de paquets</strong> : quel que soit le mode, le drone renvoie environ 3 paquets par seconde, le pilote 22 à plus de 900. En 200 Hz : 197 contre 3, soit 98,5 % des rafales viennent du pilote. Dans la fenêtre RTL : environ 60 contre 1 par seconde.</li>
+      <li><strong>En puissance</strong> : la radiocommande tourne souvent à 100 mW ou 1 W (illégal au-delà de 25 mW en UE), le récepteur du drone émet sa télémétrie avec une petite antenne et une puissance souvent plus faible. À mesurer.</li>
+      <li><strong>Cas extrême</strong> : si le pilote règle le ratio de télémétrie sur « Off » (option à vérifier sur la radio), le drone n'émet rien du tout à 868 MHz.</li>
+    </ul>
+    <div class="objection"><p><strong>Objection à l'idée de départ.</strong> « Le nœud qui capte le plus fort » sera celui qui est le plus près du pilote, et la heatmap convergera sur le pilote. Ce n'est pas un échec : pour un opérateur au sol, trouver le pilote est souvent l'objectif. Mais il faut l'afficher comme tel et ne pas l'étiqueter « drone ».</p></div>
+    <p><strong>Comment séparer les deux.</strong> 1) Créneaux : ELRS partage la fréquence dans le temps, le paquet du drone prend la place d'un paquet du pilote à intervalle fixe (1 sur N). Sur la courbe d'amplitude d'un nœud, ces rafales ont un niveau différent et reviennent à période fixe (320 ms en 200 Hz). 2) Histogramme d'amplitude bimodal par nœud : deux pics, deux émetteurs. 3) Vecteur d'amplitudes entre nœuds : celui du drone n'a pas la même forme que celui du pilote, et il bouge. 4) Le RSA306B (ou le HackRF à 8 Méch/s) couvre les 6,8 MHz de la bande et voit les 3 paquets du drone par seconde, contre 1 pour un RTL-SDR. Le serveur peut donc faire deux pistes : « pilote » et « drone ».</p>
+
+    <h2>DJI, Parrot et vidéo : à 2,4 et 5,8 GHz, c'est le drone qui crie</h2>
+    <p>DJI : selon les dossiers FCC cités par l'équipe RUB et CISPA (NDSS 2023), la liaison descendante d'OcuSync est un OFDM de 20 MHz, la montante saute de fréquence avec des signaux plus étroits. Le DroneID est une trame OFDM de 9 symboles (601 sous-porteuses espacées de 15 kHz, 15,36 MHz avec les gardes), répétée toutes les 640 ms, émise par le drone et non chiffrée : elle donne les positions du drone, du point de départ et du pilote. Leur récepteur (USRP B200mini, balayage des bandes 1,3 s à 50 MHz) ne portait qu'à environ 10 m, faute d'optimisation. Le dépôt proto17 décode avec un B205-mini à 30,72 Méch/s ; aucun des deux ne cite le HackRF.</p>
+    <figure>
+      <svg viewBox="0 0 800 300" role="img" aria-label="Spectrogramme schématique de la bande 2,4 GHz avec Wi-Fi, DJI et fenêtres HackRF et RSA306B">
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">
+          <rect x="216" y="30" width="200" height="200" fill="var(--ok)" opacity=".10"/>
+          <rect x="266" y="30" width="100" height="200" fill="var(--hydro)" opacity=".14"/>
+          <text x="216" y="22" fill="var(--ok)">RSA306B 40 MHz</text>
+          <text x="420" y="22" fill="var(--hydro)">HackRF 20 MHz</text>
+          <rect x="105" y="40" width="110" height="10" fill="var(--trait)"/><rect x="105" y="120" width="110" height="6" fill="var(--trait)"/><rect x="105" y="190" width="110" height="14" fill="var(--trait)"/>
+          <rect x="530" y="60" width="110" height="8" fill="var(--trait)"/><rect x="530" y="150" width="110" height="12" fill="var(--trait)"/>
+          <text x="120" y="250" fill="var(--encre-2)">Wi-Fi 1</text><text x="545" y="250" fill="var(--encre-2)">Wi-Fi 11</text>
+          <rect x="266" y="30" width="100" height="200" fill="var(--courbe)" opacity=".55"/>
+          <text x="275" y="140" fill="var(--feuille)" font-weight="700">vidéo DJI</text>
+          <rect x="257" y="70" width="77" height="3" fill="var(--magenta)"/><rect x="257" y="198" width="77" height="3" fill="var(--magenta)"/>
+          <text x="20" y="74" fill="var(--magenta)">DroneID</text><text x="20" y="90" fill="var(--magenta)">640 ms</text>
+          <g fill="var(--encre)"><rect x="452" y="44" width="6" height="3"/><rect x="152" y="66" width="6" height="3"/><rect x="690" y="88" width="6" height="3"/><rect x="430" y="112" width="6" height="3"/><rect x="75" y="134" width="6" height="3"/><rect x="720" y="160" width="6" height="3"/><rect x="480" y="182" width="6" height="3"/><rect x="180" y="210" width="6" height="3"/></g>
+          <text x="660" y="80">montante</text><text x="660" y="96">pilote</text>
+          <line x1="60" y1="232" x2="780" y2="232" stroke="var(--encre)" stroke-width="1.2"/>
+          <text x="50" y="270">2400</text><text x="390" y="270">2440</text><text x="730" y="270">2480</text>
+          <text x="0" y="40" fill="var(--encre-2)">0 s</text><text x="0" y="228" fill="var(--encre-2)">1,3 s</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 2. Schéma de la bande 2,4 GHz : la vidéo DJI occupe 20 MHz presque en continu, le DroneID passe toutes les 640 ms, la montante du pilote saute en petites rafales. Le RSA306B voit deux canaux DJI à la fois, le HackRF un seul.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Parrot</strong> : le lien est du Wi-Fi (2,412 à 2,462 GHz, 5,745 à 5,825 GHz pour l'Anafi Ai). Le drone apparaît comme un point d'accès : un simple scan Wi-Fi le voit. L'Anafi Ai peut aussi passer en 4G, et devient alors invisible pour nous.</li>
+      <li><strong>Vidéo analogique 5,8 GHz</strong> : FM d'environ 6 MHz, porteuse continue, canaux Raceband de 5658 à 5917 MHz. La cible la plus facile pour le HackRF ou le RSA306B. Limite légale UE : 25 mW PIRE dans 5725 à 5875 MHz.</li>
+      <li><strong>DJI O4</strong> : 5,8 GHz, 10 à 60 MHz de large, moins de 14 dBm PIRE en CE : plus discret qu'OcuSync à 2,4 GHz.</li>
+    </ul>
+
+    <h2>Détection légère sur le nœud, lourde sur le serveur</h2>
+    <figure>
+      <svg viewBox="0 0 800 220" role="img" aria-label="Chaîne de détection du nœud au serveur">
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">
+          <rect x="10" y="30" width="110" height="60" fill="none" stroke="var(--encre)" stroke-width="2"/><text x="20" y="55">I/Q 2,4 Méch/s</text><text x="20" y="75" fill="var(--encre-2)">cu8</text>
+          <rect x="150" y="30" width="130" height="60" fill="none" stroke="var(--encre)" stroke-width="2"/><text x="160" y="55">FFT 512 points</text><text x="160" y="75" fill="var(--encre-2)">4,7 kHz, 0,2 ms</text>
+          <rect x="310" y="30" width="140" height="60" fill="none" stroke="var(--encre)" stroke-width="2"/><text x="320" y="55">Plancher : médiane</text><text x="320" y="75" fill="var(--encre-2)">par case sur 2 s</text>
+          <rect x="480" y="30" width="140" height="60" fill="none" stroke="var(--encre)" stroke-width="2"/><text x="490" y="55">Seuil +8 dB</text><text x="490" y="75" fill="var(--encre-2)">rafales</text>
+          <rect x="650" y="30" width="140" height="60" fill="none" stroke="var(--courbe)" stroke-width="2"/><text x="660" y="55">Règles :</text><text x="660" y="75" fill="var(--encre-2)">largeur, grille</text>
+          <path d="M120 60H150M280 60H310M450 60H480M620 60H650" stroke="var(--encre)" stroke-width="1.5"/>
+          <path d="M720 90V130" stroke="var(--magenta)" stroke-width="1.5"/>
+          <text x="560" y="118" fill="var(--magenta)">detection</text>
+          <rect x="310" y="140" width="480" height="60" fill="none" stroke="var(--ok)" stroke-width="2"/>
+          <text x="320" y="165">Serveur : dé-chirp LoRa, autocorrélation OFDM,</text><text x="320" y="185" fill="var(--encre-2)">réseau sur spectrogramme, I/Q du nœud le plus fort</text>
+          <text x="10" y="165">Nœud : quelques % d'un Pi</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 3. Le nœud ne fait que des comptes simples ; l'I/Q ne part qu'une fois la piste confirmée.</figcaption>
+    </figure>
+    <div class="table"><table>
+      <thead><tr><th>Étape</th><th>Où</th><th>Coût</th><th>Ce qu'elle sépare</th></tr></thead>
+      <tbody>
+        <tr><td>Énergie par case, plancher adaptatif (médiane glissante), seuil à +8 dB</td><td>Nœud</td><td>une FFT</td><td>Signal ou bruit</td></tr>
+        <tr><td>Largeur de la rafale</td><td>Nœud</td><td>nul</td><td>ELRS 500 kHz ; LoRaWAN 125 kHz ; Sigfox très étroit</td></tr>
+        <tr><td>Fréquence sur la grille 863,275 + k × 0,525 MHz (±50 kHz)</td><td>Nœud</td><td>nul</td><td>ELRS ou pas</td></tr>
+        <tr><td>Statistique des rafales : durée (4 à 30 ms), période (4 à 40 ms), 2 à 4 rafales puis silence sur ce canal</td><td>Nœud</td><td>faible</td><td>Radiocommande (cadence fixe) contre capteur (une rafale isolée)</td></tr>
+        <tr><td>Occupation : plus de 10 rafales/s sur plusieurs canaux de la grille</td><td>Nœud</td><td>faible</td><td>Seuil de <code>detection</code></td></tr>
+        <tr><td>Dé-chirp LoRa : multiplier par un chirp descendant, FFT, pic net</td><td>Nœud fort ou serveur</td><td>moyen</td><td>LoRa ou FSK ; SF et largeur</td></tr>
+        <tr><td>Cyclostationnarité, corrélation du préfixe cyclique (OFDM 15 kHz)</td><td>Serveur (RSA)</td><td>moyen</td><td>DJI contre Wi-Fi</td></tr>
+        <tr><td>Réseau de neurones sur spectrogramme</td><td>Serveur</td><td>élevé</td><td>Modèle de drone</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Jeux de données et code utilisables</strong> : DroneRF (Qatar University, 3 drones, 227 segments) ; DroneDetect (Essex, 7 modèles DJI et Parrot, BladeRF, 28 MHz autour de 2,4375 GHz, 66 Go) ; CardRF (Louisville, drones, radiocommandes, Bluetooth et Wi-Fi, 66 Go) ; RFUAV (37 drones, 1,3 To, code Apache 2.0 avec détection YOLOv5 puis ResNet ou ViT). Tous sont à 2,4 GHz ou au-dessus : <strong>aucun ne couvre ELRS 868</strong>, il faudra enregistrer nos propres exemples. Pour le LoRa : <code>rpp0/gr-lora</code> (testé avec un RTL-SDR) et <code>tapparelj/gr-lora_sdr</code> (EPFL, émission et réception). Pour DJI : <code>RUB-SysSec/DroneSecurity</code> (fichiers d'exemple décodables sans SDR) et <code>proto17/dji_droneid</code>.</p>
+
+    <h2>Faux positifs</h2>
+    <div class="table"><table>
+      <thead><tr><th>Source</th><th>Fréquence</th><th>Signature</th><th>Comment l'écarter</th></tr></thead>
+      <tbody>
+        <tr><td>LoRaWAN</td><td>868,1 / 868,3 / 868,5 MHz, réception 869,525</td><td>125 kHz, rafales isolées, 1 % du temps</td><td>Largeur 125 kHz, hors grille ELRS, pas de cadence</td></tr>
+        <tr><td>Sigfox</td><td>868,130 MHz montante, 869,525 descendante</td><td>Bande ultra étroite, 100 ou 600 bit/s</td><td>Largeur de quelques cases FFT</td></tr>
+        <tr><td>Alarmes</td><td>868,6 à 868,7 et 869,2 à 869,4 MHz</td><td>Rafales courtes, 25 kHz</td><td>Largeur ; attention, le canal ELRS 868,525 MHz chevauche 868,6 à 868,7</td></tr>
+        <tr><td>Réseaux de données à 500 mW, RFID</td><td>865,7 / 866,3 / 866,9 / 867,5 MHz (canaux de 200 kHz)</td><td>Fortes, fixes</td><td>Fréquence fixe, pas de saut ; largeur 200 kHz</td></tr>
+        <tr><td>LTE bande 20 (nos téléphones)</td><td>832 à 862 MHz</td><td>Large, fort, juste sous la bande</td><td>Filtrer sous 863 MHz, éloigner le téléphone</td></tr>
+        <tr><td>Wi-Fi</td><td>2,4 GHz, 20 MHz</td><td>OFDM 312,5 kHz, balises toutes les 102 ms</td><td>Espacement des sous-porteuses différent de DJI (15 kHz) ; scan Wi-Fi pour lister les points d'accès connus</td></tr>
+        <tr><td>Bluetooth</td><td>2,4 GHz, 1 ou 2 MHz</td><td>Saut rapide, petites rafales</td><td>Durée et largeur ; se confond avec ELRS 2,4 : vérifier la grille de 1 MHz et la cadence</td></tr>
+      </tbody>
+    </table></div>
+    <div class="mesure"><p><strong>À faire en arrivant sur le terrain.</strong> 10 minutes d'enregistrement de la bande 863 à 870 MHz sans drone (RSA306B ou HackRF) pour lister les émetteurs fixes et régler le seuil.</p></div>
+
+    <h2>Recommandation</h2>
+    <ul>
+      <li><strong>Cible de démo</strong> : radiocommande ELRS 868 MHz en 50 Hz ou 100 Hz (paquets longs, faciles à voir), télémétrie activée, puissance 25 mW. Récepteur ELRS dans le drone.</li>
+      <li><strong>Signature et seuil</strong> : au moins 3 rafales par seconde de 400 à 600 kHz de large, à ±50 kHz de la grille ELRS, à plus de 8 dB du plancher ; confirmation si au moins 2 canaux différents de la grille sont vus en 1 s.</li>
+      <li><strong>Deuxième cible</strong> : DJI à 2,4 GHz, vu par le RSA306B et le HackRF ; là, c'est le drone qu'on localise.</li>
+      <li><strong>Remote ID</strong> : à ajouter quand il existe, voir la feuille 06.</li>
+    </ul>
+    <h3>Faux drone émis par le HackRF, et ce que dit la loi</h3>
+    <p>ERC/REC 70-03 (édition octobre 2026), annexe 1 : 863 à 865 MHz, 25 mW PAR et 0,1 % du temps ; 865 à 868 MHz et 868 à 868,6 MHz, 25 mW PAR et 1 % ; 868,7 à 869,2 MHz, 0,1 % ; 869,4 à 869,65 MHz, 500 mW PAR et 10 % ; sinon écoute avant émission avec agilité de fréquence (LBT + AFA). À 2,4 GHz : 10 mW PIRE sans contrainte de temps (annexe 1), 100 mW PIRE avec mécanisme de partage (annexe 3). Une radiocommande ELRS réglée au-dessus de 25 mW n'est pas légale en France. Le droit de mesurer sur le terrain ne donne pas le droit d'émettre plus.</p>
+    <div class="table"><table>
+      <thead><tr><th>Mode</th><th>Fréquence</th><th>Signal</th><th>Puissance HackRF</th><th class="num">Temps d'émission</th><th>Réalisme</th></tr></thead>
+      <tbody>
+        <tr><td>A, balise fixe</td><td>869,525 MHz</td><td>Chirps LoRa SF7 sur 125 ou 250 kHz, rafale de 5 ms toutes les 50 ms</td><td>≤ 10 dBm conduits</td><td class="num">10 %</td><td>Cadence réaliste, pas de saut. Idéal pour tester la localisation.</td></tr>
+        <tr><td>B, ELRS simplifié</td><td>Grille ELRS entre 865 et 868 MHz : 865,375 / 865,9 / 866,425 / 866,95 / 867,475</td><td>Chirps SF7 sur 500 kHz, rafale de 2 ms, 5 par seconde, saut à chaque rafale</td><td>≤ 10 dBm</td><td class="num">1 %</td><td>Teste le détecteur de grille et le saut ; trop rare pour une vraie radiocommande.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Le HackRF sort au maximum 5 à 15 dBm à 868 MHz : avec une antenne de 2 dBi et 10 dBm conduits, on reste sous 25 mW PAR. Ne jamais émettre en continu de type ELRS réel (75 à 90 % du temps) : ce serait hors cadre.</p>
+
+    <h2>À mesurer demain</h2>
+    <div class="mesure"><p><strong>S1, spectrogramme ELRS (30 min).</strong> RSA306B ou HackRF à 8 Méch/s sur 863 à 870 MHz, radiocommande en 50, 100 et 200 Hz. Attendu : 13 canaux à 525 kHz, durées du tableau ci-dessus à ±20 %. Décision : paramètres du détecteur.</p></div>
+    <div class="mesure"><p><strong>S2, pilote contre drone (45 min).</strong> Radiocommande et drone posés à 100 m l'un de l'autre, 3 nœuds. Attendu : histogramme d'amplitude bimodal, rafales du drone toutes les 320 ms en 200 Hz. Décision : piste « drone » séparée possible ou non.</p></div>
+    <div class="mesure"><p><strong>S3, fenêtre RTL-SDR (15 min).</strong> RTL-SDR centré sur 866,425 MHz, compter les rafales par seconde. Attendu : environ 30 % des paquets. Décision : centre de fenêtre et nécessité d'un balayage.</p></div>
+    <div class="mesure"><p><strong>S4, faux positifs (10 min, sans drone).</strong> Attendu : LoRaWAN et Sigfox visibles, zéro détection « elrs » en 10 min. Décision : seuil final.</p></div>
+    <div class="mesure"><p><strong>S5, DJI au RSA306B (30 min).</strong> Drone DJI en vol à 200 m, RSA306B sur 40 MHz à 2,4 GHz. Attendu : bloc OFDM de 20 MHz et rafale DroneID toutes les 640 ms. Décision : DJI en deuxième cible ou non.</p></div>
+
+    <h2>Faisable en 48 h ?</h2>
+    <ul>
+      <li><strong>Oui</strong> : détecteur d'énergie + grille ELRS sur le nœud ; deux pistes pilote et drone par l'amplitude des créneaux, à condition que S2 réussisse ; faux drone mode A.</li>
+      <li><strong>Peut-être</strong> : dé-chirp LoRa côté serveur ; reconnaissance OFDM DJI par le RSA306B.</li>
+      <li><strong>Non</strong> : décodage DroneID à portée utile (les travaux publiés plafonnent à 10 m avec leur chaîne) ; classifieur entraîné pour ELRS 868 (aucun jeu de données public).</li>
+    </ul>
+
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://raw.githubusercontent.com/ExpressLRS/ExpressLRS/master/src/lib/FHSS/FHSS.cpp">ExpressLRS, FHSS.cpp</a> : domaines EU868, ISM2G4, nombre de canaux, construction de la séquence.</li>
+      <li><a href="https://raw.githubusercontent.com/ExpressLRS/ExpressLRS/master/src/src/common.cpp">ExpressLRS, common.cpp</a> : modes, SF, périodes, intervalle de saut, ratio de télémétrie.</li>
+      <li><a href="https://www.expresslrs.org/info/signal-health/">ExpressLRS, Signal Health</a> : liste des modes 900 MHz et 2,4 GHz et sensibilités.</li>
+      <li><a href="https://www.team-blacksheep.com/products/prod:crossfire_tx">Team BlackSheep, Crossfire TX</a> : 868/915 MHz, 150 Hz, 10 mW à 2 W.</li>
+      <li><a href="https://oscarliang.com/tbs-crossfire/">O. Liang, TBS Crossfire</a> : évolution de la puissance selon le firmware.</li>
+      <li><a href="https://www.ndss-symposium.org/wp-content/uploads/2023/02/ndss2023_f217_paper.pdf">Schiller et al., Drone Security and the Mysterious Case of DJI's DroneID, NDSS 2023</a> : OcuSync, structure du DroneID, 640 ms, portée de 10 m.</li>
+      <li><a href="https://github.com/RUB-SysSec/DroneSecurity">RUB-SysSec, DroneSecurity</a> : récepteur DroneID, B205-mini, Mini 2 et Mavic Air 2.</li>
+      <li><a href="https://github.com/proto17/dji_droneid">proto17, dji_droneid</a> : fréquences relevées, 30,72 Méch/s.</li>
+      <li><a href="https://hackaday.com/2023/03/26/loudmouth-dji-drones-tell-everyone-where-you-are">Hackaday, Loudmouth DJI drones, 2023</a> : contexte, chiffrement démenti.</li>
+      <li><a href="https://www.dji.com/o4-air-unit/specs">DJI, O4 Air Unit</a> : bandes, 60 MHz max, puissance CE.</li>
+      <li><a href="https://www.parrot.com/en/drones/anafi-ai/technical-documentation/connectivity">Parrot, ANAFI Ai connectivité</a> : canaux Wi-Fi, 4G.</li>
+      <li><a href="https://developer.parrot.com/docs/sphinx/remote_controllers.html">Parrot, documentation développeur</a> : lien Wi-Fi.</li>
+      <li><a href="https://pysdr.org/content/fpv_video.html">PySDR, Analog FPV Video Signals</a> : FM, environ 6 MHz.</li>
+      <li><a href="https://oscarliang.com/fpv-channels/">O. Liang, FPV channels</a> : Raceband, largeurs de canal.</li>
+      <li><a href="https://ardupilot.org/copter/docs/common-3dr-radio-advanced-configuration-and-technical-information.html">ArduPilot, SiK avancé</a> : FHSS, TDM, 64 kbit/s par défaut.</li>
+      <li><a href="https://docdb.cept.org/download/5013">CEPT, ERC/REC 70-03, octobre 2026</a> : sous-bandes 863 à 870 MHz, 2,4 GHz, 5,8 GHz.</li>
+      <li><a href="https://www.thethingsnetwork.org/docs/lorawan/regional-parameters/eu868/">The Things Network, EU868</a> : canaux LoRaWAN et rapports cycliques.</li>
+      <li><a href="https://build.sigfox.com/sigfox-radio-configurations-rc">Sigfox, configurations radio</a> : RC1, 868,130 MHz.</li>
+      <li><a href="https://data.mendeley.com/datasets/f4c2b4n755/1">Al-Sa'd et al., DroneRF, 2019</a>.</li>
+      <li><a href="https://ieee-dataport.org/node/4361">Swinney et Woods, DroneDetect</a>.</li>
+      <li><a href="https://ieee-dataport.org/documents/cardinal-rf-cardrf-outdoor-uavuas-rf-signals-bluetooth-and-wifi-signals-dataset">Medaiyese et al., CardRF</a>.</li>
+      <li><a href="https://arxiv.org/abs/2503.09033v2">Shi et al., RFUAV, 2025</a> et <a href="https://github.com/kitoweeknd/RFUAV">son code</a>.</li>
+      <li><a href="https://github.com/rpp0/gr-lora">rpp0, gr-lora</a> et <a href="https://github.com/tapparelj/gr-lora_sdr">EPFL, gr-lora_sdr</a> : réception LoRa par SDR.</li>
+    </ol>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 05</span></div>
+  </main>
+</div>
+</body>
+</html>

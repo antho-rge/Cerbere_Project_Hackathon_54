@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matériel SDR : quel récepteur, branché sur quoi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papier:#eef0e4; --feuille:#f8f9f1; --encre:#1d2a1f; --encre-2:#55604f;
+  --courbe:#b06a3a; --foret:#cfdcb4; --hydro:#2f6f96; --magenta:#c2127a; --trait:#c5cab4;
+  --ok:#3c6e3a; --alerte:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+    --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+    --ok:#8fc48a; --alerte:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --papier:#0f140f; --feuille:#151c15; --encre:#dfe6d3; --encre-2:#97a38c;
+  --courbe:#d19163; --foret:#24321f; --hydro:#7fb6d6; --magenta:#ff6fbd; --trait:#2c382a;
+  --ok:#8fc48a; --alerte:#ff8a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:400 17px/1.6 "B612",system-ui,sans-serif;
+  background-image:
+    linear-gradient(var(--trait) 1px,transparent 1px),
+    linear-gradient(90deg,var(--trait) 1px,transparent 1px);
+  background-size:200px 200px;background-position:-1px -1px}
+.carte{max-width:1080px;margin:0 auto;padding:0 16px 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:900px){.carte{grid-template-columns:150px minmax(0,1fr);column-gap:48px;padding:0 32px 120px}}
+.marge{font:400 12px/1.5 "B612 Mono",monospace;color:var(--encre-2);padding-top:40px}
+.marge b{display:block;color:var(--magenta);font-size:34px;line-height:1;font-weight:700;margin-bottom:8px}
+.marge span{display:block}
+@media(max-width:899px){.marge{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding-top:24px}.marge b{margin:0}}
+main{background:var(--feuille);border:1px solid var(--encre);padding:32px 20px 48px;margin-top:24px}
+@media(min-width:900px){main{padding:56px 56px 72px;margin-top:40px}}
+h1{font:700 clamp(30px,5vw,50px)/1.08 "B612",sans-serif;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+.chapo{font-size:20px;line-height:1.5;margin:0 0 36px;max-width:58ch}
+h2{font:700 25px/1.2 "B612",sans-serif;margin:60px 0 14px;padding-top:14px;border-top:3px solid var(--courbe)}
+h3{font:700 18px/1.3 "B612",sans-serif;margin:32px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--hydro);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+code,kbd,.mono{font-family:"B612 Mono",monospace;font-size:.88em}
+pre{background:var(--papier);border-left:3px solid var(--encre);padding:14px 16px;overflow-x:auto;font:400 14px/1.5 "B612 Mono",monospace}
+.verdict{border:2px solid var(--magenta);padding:18px 20px;margin:0 0 8px;position:relative}
+.verdict::before{content:"Verdict";position:absolute;top:-11px;left:14px;background:var(--feuille);padding:0 8px;
+  font:700 13px/1.5 "B612 Mono",monospace;color:var(--magenta)}
+.verdict p{margin:0;font-size:18px}
+.objection{border-left:4px solid var(--alerte);padding:4px 0 4px 16px;margin:20px 0}
+.objection strong{color:var(--alerte)}
+.mesure{border-left:4px solid var(--hydro);padding:4px 0 4px 16px;margin:20px 0}
+.table{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th{text-align:left;font:700 13px/1.4 "B612 Mono",monospace;border-bottom:2px solid var(--encre);padding:8px 12px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--trait);padding:9px 12px 9px 0;vertical-align:top}
+td.num,th.num{text-align:right;font-family:"B612 Mono",monospace;font-variant-numeric:tabular-nums}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font:400 13px/1.5 "B612 Mono",monospace;color:var(--encre-2);margin-top:8px}
+.sources li{font-size:15px;margin-bottom:6px}
+.echelle{display:flex;align-items:flex-end;gap:0;margin:48px 0 0;font:400 12px/1 "B612 Mono",monospace;color:var(--encre-2)}
+.echelle i{display:block;width:56px;height:7px;border:1px solid var(--encre)}
+.echelle i:nth-child(odd){background:var(--encre)}
+.echelle span{margin-left:12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="carte">
+  <aside class="marge">
+    <b>04</b>
+    <span>Feuille 04 sur 08</span>
+    <span>Hackathon drone 54</span>
+    <span>12 déc. 2026</span>
+    <span><a href="../index.html">Retour au sommaire</a></span>
+  </aside>
+  <main>
+    <h1>Le RTL-SDR fait le 868 MHz, le RSA306B et le HackRF font le 2,4 GHz, le téléphone ne fait que la pose</h1>
+    <p class="chapo">Quel récepteur pour quel rôle, branché sur quoi, et avec quel risque en 48 h. La réponse courte : un petit ordinateur Linux dans le sac de chaque opérateur, pas un SDR sur le téléphone. Le RSA306B devient la référence calibrée, à condition de le piloter depuis un PC Linux ou Windows, jamais depuis un Mac.</p>
+
+    <div class="verdict"><p>Pour la démo : RTL-SDR branché sur un Raspberry Pi ou un vieux portable Linux (script maison ou <code>rtl_tcp</code>), téléphone en IHM et capteur de pose, partage de connexion 4G. Le RTL-SDR voit le 868 MHz à 1 km avec 30 à 40 dB de marge mais ne voit pas le 2,4 GHz (arrêt à 1,766 GHz). Le RSA306B, piloté en Python par l'API Linux de Tektronix, est le seul capteur calibré en dBm et le seul qui voit 40 MHz d'un coup. L'iPhone ne peut porter aucun SDR.</p></div>
+
+    <h2>Ce que chaque récepteur voit</h2>
+    <figure>
+      <svg viewBox="0 0 800 270" role="img" aria-label="Couverture en fréquence de chaque récepteur face aux bandes des drones">
+        <g font-family="B612 Mono, monospace" font-size="12" fill="var(--encre)">
+          <line x1="60" y1="220" x2="780" y2="220" stroke="var(--encre)" stroke-width="1.5"/>
+          <g fill="var(--encre-2)">
+            <text x="60" y="240">0</text><text x="150" y="240">0,8</text><text x="240" y="240">1,6</text><text x="330" y="240">2,4</text><text x="420" y="240">3,2</text><text x="510" y="240">4,0</text><text x="600" y="240">4,8</text><text x="690" y="240">5,6</text><text x="738" y="258">GHz</text>
+          </g>
+          <rect x="155" y="20" width="10" height="200" fill="var(--magenta)" opacity=".18"/>
+          <rect x="327" y="20" width="10" height="200" fill="var(--magenta)" opacity=".18"/>
+          <rect x="702" y="20" width="16" height="200" fill="var(--magenta)" opacity=".18"/>
+          <text x="140" y="16" fill="var(--magenta)">868</text>
+          <text x="312" y="16" fill="var(--magenta)">2,4</text>
+          <text x="690" y="16" fill="var(--magenta)">5,8</text>
+          <text x="0" y="62">RTL</text>
+          <rect x="63" y="50" width="196" height="16" fill="var(--courbe)"/>
+          <text x="266" y="63" fill="var(--encre-2)">arrêt à 1,766 GHz, fenêtre 2,4 MHz</text>
+          <text x="0" y="112">HackRF</text>
+          <rect x="60" y="100" width="675" height="16" fill="var(--hydro)"/>
+          <text x="400" y="138" fill="var(--encre-2)">1 MHz à 6 GHz, fenêtre 20 MHz, 8 bits</text>
+          <text x="0" y="172">RSA</text>
+          <rect x="60" y="160" width="698" height="16" fill="var(--ok)"/>
+          <text x="400" y="198" fill="var(--encre-2)">9 kHz à 6,2 GHz, fenêtre 40 MHz, 14 bits</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 1. Couverture en fréquence. Seuls le HackRF et le RSA306B atteignent le 2,4 GHz (DJI, Parrot, ELRS 2,4) et le 5,8 GHz (vidéo FPV, DJI O4).</figcaption>
+    </figure>
+
+    <div class="table"><table>
+      <thead><tr><th>Récepteur</th><th>Plage</th><th class="num">Fenêtre instantanée</th><th class="num">ADC</th><th>Conso</th><th>Rôle proposé</th></tr></thead>
+      <tbody>
+        <tr><td>RTL-SDR Blog V4 (R828D)</td><td>500 kHz à 1,766 GHz</td><td class="num">2,56 MHz stable</td><td class="num">8 bits</td><td>250 à 270 mA sous 5 V</td><td>Nœud piéton 868 MHz</td></tr>
+        <tr><td>RTL-SDR V3 (R820T2)</td><td>24 MHz à 1,766 GHz (HF en échantillonnage direct)</td><td class="num">2,4 MHz</td><td class="num">8 bits</td><td>du même ordre</td><td>Nœud piéton 868 MHz</td></tr>
+        <tr><td>HackRF One</td><td>1 MHz à 6 GHz</td><td class="num">20 MHz</td><td class="num">8 bits</td><td>USB 2, à mesurer</td><td>Capteur 2,4 GHz mobile ou faux drone (pas les deux à la fois)</td></tr>
+        <tr><td>Tektronix RSA306B</td><td>9 kHz à 6,2 GHz</td><td class="num">40 MHz</td><td class="num">14 bits à 112 Méch/s</td><td>5 V, 900 mA max (USB 3)</td><td>Capteur central calibré, 868 et 2,4 GHz</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>RTL-SDR : bon à 868 MHz, aveugle au-delà</h2>
+    <p>La fiche technique du V4 donne 500 kHz à 1,766 GHz, un ADC RTL2832U de 8 bits, 2,56 MHz de bande stable (3,2 MHz avec pertes d'échantillons), un TCXO à 1 ppm et une alimentation d'antenne de 4,5 V et 180 mA. Le R828D n'est plus fabriqué : le V4 est une série limitée et RTL-SDR Blog vend désormais un V4L (37,95 à 47,95 USD sur leur boutique). Les deux conviennent.</p>
+    <ul>
+      <li><strong>Dynamique.</strong> 8 bits donnent au mieux 48 dB théoriques (6 dB par bit). En pratique, comptez 45 à 50 dB. Un émetteur fort tout près écrase les signaux faibles.</li>
+      <li><strong>Gain manuel obligatoire.</strong> Le gain automatique fausse les amplitudes d'un instant à l'autre, et c'est l'amplitude qu'on fusionne. On fixe le gain au démarrage et on le publie dans <code>hello</code>.</li>
+      <li><strong>Sensibilité.</strong> Bilan à 868 MHz, 1 km en vue directe : affaiblissement en espace libre de 91 dB. Une radiocommande à 25 mW (14 dBm) arrive à −77 dBm, à 100 mW à −71 dBm. Le bruit dans 500 kHz avec un facteur de bruit de 5 dB (hypothèse, à mesurer) vaut −112 dBm. Marge : 35 à 40 dB. La portée n'est pas le problème.</li>
+      <li><strong>Le vrai problème est la saturation.</strong> À 5 m d'une radiocommande à 1 W, le signal reçu vaut environ −15 dBm : l'ADC sature. Prévoir un atténuateur SMA de 20 à 30 dB pour le nœud qui passe près du pilote.</li>
+    </ul>
+    <div class="objection"><p><strong>Objection : notre propre 4G pollue le 868 MHz.</strong> La bande LTE 20 (montante 832 à 862 MHz) touche la bande 863 à 870 MHz. Le téléphone de l'opérateur, collé au RTL-SDR dans la même poche, émet juste à côté. Avec 8 bits de dynamique, cela peut relever le plancher de bruit ou créer des raies parasites. Éloigner l'antenne du téléphone (câble de 1 m), et forcer si possible le téléphone en 4G sur une autre bande. Fait connu, non mesuré cette nuit.</p></div>
+
+    <h3>Convertisseur pour voir le 2,4 GHz avec un RTL-SDR ?</h3>
+    <p>Ils existent, mais pas en 24 h en France. Ce qu'on a trouvé : un montage à faire soi-même (Ian Wraith, moins de 30 £ de modules eBay, 2,4 GHz ramené vers 1 GHz), le mélangeur moRFeus (149 USD, Crowd Supply), des convertisseurs MMDS à 2,2 GHz (moins de 20 USD sur AliExpress, mais centrés trop bas). Délais d'envoi de plusieurs jours. Et même converti, le RTL-SDR ne voit que 2,4 MHz d'un canal DJI de 20 MHz. Verdict : non. Le 2,4 GHz, c'est le HackRF et le RSA306B.</p>
+
+    <h2>HackRF One : le seul œil mobile à 2,4 GHz</h2>
+    <p>1 MHz à 6 GHz, 2 à 20 Méch/s, 8 bits, semi-duplex. Entrée maximale −5 dBm : au-dessus, risque de casse. Puissance d'émission typique : 5 à 15 dBm entre 10 MHz et 2170 MHz, 13 à 15 dBm entre 2170 et 2740 MHz.</p>
+    <p><code>hackrf_sweep</code> déplace la logique d'accord dans le firmware : 8 GHz par seconde, soit 0,75 s pour 0 à 6 GHz, par pas de 20 MHz (papier Ossmann et Spill, Black Hat 2017). Options utiles : <code>-f 2400:2490</code>, <code>-w</code> largeur de case de 2445 Hz à 5 MHz, <code>-l</code> et <code>-g</code> pour les gains, <code>-B</code> sortie binaire. La sortie texte donne par ligne la date, les bornes et les niveaux en dB : on la parse en une ligne de Python et on l'envoie en message <code>spectrum</code>.</p>
+    <div class="objection"><p><strong>Objection : un seul HackRF, deux rôles.</strong> Il est semi-duplex. S'il joue le faux drone, personne ne voit le 2,4 GHz sur le terrain sauf le RSA306B au poste central. Décision proposée : faux drone pour les essais à 868 MHz de J1, puis capteur 2,4 GHz pendant la démo si la cible est un DJI.</p></div>
+
+    <h2>RSA306B : comment en tirer un flux en 48 h</h2>
+    <div class="table"><table>
+      <thead><tr><th>Caractéristique (fiche Tektronix)</th><th class="num">Valeur</th></tr></thead>
+      <tbody>
+        <tr><td>Plage</td><td class="num">9 kHz à 6,2 GHz</td></tr>
+        <tr><td>Bande d'acquisition temps réel</td><td class="num">40 MHz</td></tr>
+        <tr><td>ADC</td><td class="num">112 Méch/s, 14 bits</td></tr>
+        <tr><td>I/Q en flux</td><td class="num">56/2<sup>N</sup> Méch/s, complexes float32</td></tr>
+        <tr><td>Bruit affiché (DANL) 5 MHz à 1 GHz</td><td class="num">≤ −161 dBm/Hz</td></tr>
+        <tr><td>DANL 1,5 à 2,5 GHz</td><td class="num">≤ −157 dBm/Hz</td></tr>
+        <tr><td>DANL 4,5 à 6,2 GHz</td><td class="num">≤ −149 dBm/Hz</td></tr>
+        <tr><td>Signal le plus court capté à 100 % (DPX)</td><td class="num">15 µs</td></tr>
+        <tr><td>Entrée maximale sans dommage</td><td class="num">+23 dBm (réf. ≥ −10 dBm)</td></tr>
+        <tr><td>Alimentation, masse</td><td class="num">USB 3, 5 V ≤ 900 mA ; 750 g</td></tr>
+      </tbody>
+    </table></div>
+    <div class="objection"><p><strong>Objection : « référence calibrée » ne veut pas dire « le plus sensible ».</strong> −157 dBm/Hz correspond à un facteur de bruit d'environ 17 dB à 2,4 GHz (−174 + 17). Un lien DJI à 100 mW PIRE arrive à environ −80 dBm à 1 km dans 20 MHz ; le bruit du RSA dans 20 MHz vaut −84 dBm. Il reste 4 dB : juste. Un préamplificateur faible bruit externe (facteur de bruit 1 à 2 dB, gain 20 dB) avant le RSA306B gagne plus de 10 dB. À 868 MHz, −161 dBm/Hz suffit largement.</p></div>
+
+    <h3>Quel OS</h3>
+    <div class="table"><table>
+      <thead><tr><th>OS</th><th>Ce qui existe</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Windows 64 bits</td><td>SignalVu-PC (DPX, affichage), API RSA v3.11 (DLL), exemples Python, C++, MATLAB dans le dépôt <code>tektronix/RSA_API</code></td><td>Le plus sûr pour voir le spectre. Python par ctypes sur la DLL.</td></tr>
+        <tr><td>Linux x86_64</td><td>API Linux v1.0.0014 (<code>libRSA_API.so</code>, <code>libcyusb_shared.so</code>), enveloppe Python NTIA <code>tekrsa-api-wrap</code> (Python ≥ 3.9, numpy)</td><td><strong>Recommandé</strong> : même langage et même machine que le serveur. Pas de DPX : on fait la FFT nous-mêmes.</td></tr>
+        <tr><td>macOS</td><td>Aucune API, pas de SignalVu-PC. Machine virtuelle Linux avec passage USB 3 : non testé, risqué.</td><td>Non. Prévoir un PC.</td></tr>
+        <tr><td>GNU Radio <code>gr-tekrsa</code></td><td>Archivé depuis janvier 2023, jamais stable</td><td>Non.</td></tr>
+        <tr><td>SoapySDR</td><td>Aucun module Tektronix trouvé cette nuit</td><td>Non vérifié, ne pas compter dessus.</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Recette Linux.</strong> 1) Portable Ubuntu x86_64 avec un vrai port USB 3. 2) Installer l'API Linux de Tektronix, copier les deux <code>.so</code> dans le projet. 3) <code>uv venv --python 3.12</code> puis <code>uv pip install tekrsa-api-wrap numpy</code>. 4) Fonctions <code>SPECTRUM_*</code> pour une trace calibrée en dBm toutes les 50 à 100 ms (868 MHz : portée 10 MHz ; 2,4 GHz : trois pas de 40 MHz, ou un seul pas centré sur le canal DJI repéré). 5) <code>IQSTREAM_Acquire</code> pour des blocs I/Q courts à 14 ou 28 Méch/s, FFT locale, classification. 6) Envoi au serveur en <code>kind: "central"</code> avec <code>calDbm</code> renseigné. L'enveloppe NTIA signale des défauts connus de l'API Linux (états de flux I/Q mal remontés, débordements non testés) : tester dès la première heure.</p>
+    <p><strong>Plan B Windows.</strong> SignalVu-PC pour l'affichage pendant que l'équipe code, puis un script Python ctypes sur la DLL. Hypothèse : SignalVu-PC et le script ne peuvent pas ouvrir l'appareil en même temps.</p>
+    <p><strong>Débit.</strong> 40 MHz d'I/Q en float32, c'est environ 450 Mo/s : impossible à envoyer en 4G et inutile. Le RSA306B est branché sur le serveur lui-même ; il envoie des spectres et des détections, et garde l'I/Q en local.</p>
+
+    <h2>Sur téléphone : Android oui avec réserves, iPhone non</h2>
+    <div class="table"><table>
+      <thead><tr><th>Chemin</th><th>État vérifié</th><th>Limites</th></tr></thead>
+      <tbody>
+        <tr><td>WebUSB dans Chrome Android + <code>@jtarrio/webrtlsdr</code></td><td>WebUSB pris en charge par Chrome Android (caniuse : depuis la version 158) ; la bibliothèque cible explicitement les navigateurs Chromium sur ordinateur et Android ; HTTPS obligatoire</td><td>Prise en charge du R828D (V4) non confirmée. Onglet en arrière-plan ou écran éteint : flux probablement coupé, à tester. Le téléphone alimente la clé (250 à 270 mA).</td></tr>
+        <tr><td>Appli « SDR driver » (<code>rtl_tcp_andro</code>, Martin Marinov)</td><td>F-Droid v3.2 de novembre 2026, Android 7+, lancée par l'intent <code>iqsrc://</code>, prend en charge le V4 (rtl-sdr.com) et le HackRF</td><td>Expose <code>rtl_tcp</code> en local : une page web ne peut pas ouvrir de socket TCP brut. Il faut une appli native ou Termux + Python pour relayer vers le serveur.</td></tr>
+        <tr><td>RF Analyzer (Android)</td><td>HackRF, RTL-SDR, Airspy en USB OTG</td><td>Affichage seulement, pas d'export vers notre serveur. Essai limité à 60 min.</td></tr>
+        <tr><td>SDR++</td><td>Pas de version Android publiée dans le README</td><td>Non.</td></tr>
+        <tr><td>HackRF en WebUSB (<code>cho45/hackrf-sweep-webusb</code>)</td><td>Analyseur de spectre WebUSB + WebAssembly pour HackRF</td><td>Fonctionnement sur Android non vérifié.</td></tr>
+        <tr><td>iPhone</td><td>Safari iOS ne prend pas en charge WebUSB (caniuse) ; pas d'accès USB générique</td><td>L'iPhone sert de GPS et boussole, ou d'écran relié à un boîtier réseau.</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure>
+      <svg viewBox="0 0 800 300" role="img" aria-label="Architecture recommandée d'un nœud piéton et du poste central">
+        <g font-family="B612 Mono, monospace" font-size="13" fill="var(--encre)">
+          <text x="20" y="24" font-weight="700">Nœud piéton (recommandé)</text>
+          <rect x="20" y="40" width="130" height="56" fill="none" stroke="var(--courbe)" stroke-width="2"/>
+          <text x="32" y="64">Antenne 868</text><text x="32" y="84" fill="var(--encre-2)">+ atténuateur</text>
+          <rect x="190" y="40" width="110" height="56" fill="none" stroke="var(--courbe)" stroke-width="2"/>
+          <text x="204" y="64">RTL-SDR</text><text x="204" y="84" fill="var(--encre-2)">gain fixe</text>
+          <rect x="340" y="40" width="150" height="56" fill="none" stroke="var(--encre)" stroke-width="2"/>
+          <text x="352" y="64">Pi ou PC Linux</text><text x="352" y="84" fill="var(--encre-2)">FFT, détection</text>
+          <rect x="530" y="40" width="150" height="56" fill="none" stroke="var(--hydro)" stroke-width="2"/>
+          <text x="542" y="64">Téléphone</text><text x="542" y="84" fill="var(--encre-2)">pose, IHM, 4G</text>
+          <path d="M150 68H190M300 68H340" stroke="var(--encre)" stroke-width="1.5"/>
+          <path d="M490 68H530" stroke="var(--hydro)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="494" y="118" fill="var(--encre-2)">Wi-Fi</text>
+          <path d="M605 96V150" stroke="var(--hydro)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="615" y="132" fill="var(--encre-2)">4G</text>
+          <text x="20" y="182" font-weight="700">Poste central</text>
+          <rect x="20" y="198" width="130" height="56" fill="none" stroke="var(--ok)" stroke-width="2"/>
+          <text x="32" y="222">Antenne</text><text x="32" y="242" fill="var(--encre-2)">+ LNA 2,4</text>
+          <rect x="190" y="198" width="110" height="56" fill="none" stroke="var(--ok)" stroke-width="2"/>
+          <text x="204" y="222">RSA306B</text><text x="204" y="242" fill="var(--encre-2)">USB 3</text>
+          <rect x="340" y="198" width="340" height="56" fill="none" stroke="var(--encre)" stroke-width="2"/>
+          <text x="352" y="222">PC Linux : API Tek + serveur WebSocket</text><text x="352" y="242" fill="var(--encre-2)">fusion, heatmap, classification I/Q</text>
+          <path d="M150 226H190M300 226H340" stroke="var(--encre)" stroke-width="1.5"/>
+          <path d="M605 150V198" stroke="var(--hydro)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        </g>
+      </svg>
+      <figcaption>Fig. 2. Le calcul radio reste près du SDR ; seuls des spectres, des détections et des courbes d'amplitude passent en 4G.</figcaption>
+    </figure>
+
+    <h2>Tableau de décision</h2>
+    <div class="table"><table>
+      <thead><tr><th>Combinaison</th><th>Coût en plus</th><th>Mise en œuvre</th><th>Risque</th><th>Autonomie</th><th>Ce que ça voit</th></tr></thead>
+      <tbody>
+        <tr><td>Android + RTL-SDR en WebUSB</td><td>câble OTG</td><td>1 jour (page web)</td><td>Élevé : V4, arrière-plan, débit JS, chauffe</td><td>Batterie du téléphone vidée par la clé</td><td>868 MHz, 2,4 MHz de fenêtre</td></tr>
+        <tr><td>Android + « SDR driver » + Termux</td><td>câble OTG</td><td>0,5 jour</td><td>Moyen : relais TCP vers WebSocket à écrire, Android peut tuer Termux</td><td>Idem</td><td>868 MHz</td></tr>
+        <tr><td><strong>Pi ou PC Linux + RTL-SDR + téléphone</strong></td><td>Pi et batterie USB, ou vieux portable</td><td>0,5 jour (script Python, testable sans matériel)</td><td><strong>Faible</strong></td><td>Plusieurs heures avec une batterie USB de 20 000 mAh (à mesurer)</td><td>868 MHz</td></tr>
+        <tr><td>HackRF + PC</td><td>aucun</td><td>0,5 jour (<code>hackrf_sweep</code>)</td><td>Faible</td><td>Portable sur batterie</td><td>Tout jusqu'à 6 GHz, 20 MHz d'un coup</td></tr>
+        <tr><td>RSA306B + PC Linux</td><td>préampli 2,4 GHz si dispo</td><td>1 jour</td><td>Moyen : API Linux « candidate », défauts connus</td><td>USB 3, 4,5 W</td><td>9 kHz à 6,2 GHz, 40 MHz, calibré</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Pour la démo</strong> : Pi ou PC + RTL-SDR + téléphone pour chaque opérateur ; RSA306B sur le PC central ; HackRF selon la cible. <strong>Version transportable</strong> (après le hackathon) : boîtier Pi + RTL-SDR + batterie à la ceinture, relié au téléphone par Wi-Fi ou USB ; le tout-dans-le-téléphone en WebUSB reste une piste Android seulement, à valider sur deux ou trois modèles.</p>
+
+    <h2>Antennes</h2>
+    <div class="table"><table>
+      <thead><tr><th>Bande</th><th>Antenne</th><th class="num">Gain approx.</th><th>Usage</th></tr></thead>
+      <tbody>
+        <tr><td>868 MHz</td><td>Fouet quart d'onde (8,6 cm) ou dipôle télescopique du kit RTL-SDR réglé à 2 × 8,2 cm</td><td class="num">2 dBi</td><td>Mesure d'amplitude omnidirectionnelle, base de la heatmap</td></tr>
+        <tr><td>868 MHz</td><td>Yagi 3 à 5 éléments en mètre ruban ou imprimée</td><td class="num">7 à 9 dBi</td><td>Goniométrie : l'opérateur tourne, le maximum donne l'azimut. Lier à la boussole du téléphone.</td></tr>
+        <tr><td>2,4 GHz</td><td>Patch Wi-Fi</td><td class="num">8 à 10 dBi</td><td>Poste central, secteur de 60 à 70°</td></tr>
+        <tr><td>2,4 GHz</td><td>Yagi Wi-Fi ou cantenna (boîte de conserve)</td><td class="num">10 à 15 dBi</td><td>Goniométrie au HackRF</td></tr>
+      </tbody>
+    </table></div>
+    <p>Gains donnés en ordre de grandeur, non mesurés. La longueur du quart d'onde se calcule (c / f / 4 ≈ 8,6 cm à 868 MHz) ; raccourcir de 3 à 5 % pour l'effet de bout.</p>
+
+    <h2>Achats en France sous 24 h</h2>
+    <p>Seulement si le gain est réel. Prix non vérifiés en boutique française cette nuit : à confirmer au moment de commander.</p>
+    <ul>
+      <li><strong>Atténuateurs SMA 10 et 20 dB</strong> : indispensables pour le nœud proche du pilote et pour protéger le HackRF (−5 dBm max). Quelques euros pièce.</li>
+      <li><strong>Câbles OTG et rallonges USB de 1 m</strong> : éloigner la clé du téléphone et du Pi.</li>
+      <li><strong>Préampli 2,4 GHz faible bruit</strong> pour le RSA306B, si un modèle est livrable : plus de 10 dB gagnés.</li>
+      <li><strong>Inutile</strong> : un convertisseur 2,4 GHz pour RTL-SDR (délai, fenêtre trop étroite), un deuxième RSA.</li>
+    </ul>
+
+    <h2>À mesurer demain</h2>
+    <div class="mesure"><p><strong>T1, RSA306B sous Linux (1 h).</strong> PC Ubuntu, API Linux, <code>tekrsa-api-wrap</code>. Attendu : une trace <code>SPECTRUM</code> en dBm à 868 MHz et 10 blocs I/Q sans erreur. Décision : si échec après 1 h, bascule Windows + DLL.</p></div>
+    <div class="mesure"><p><strong>T2, saturation RTL-SDR (20 min).</strong> Radiocommande ELRS à 25 mW puis à la puissance max, nœud à 2, 10, 50 m, gain fixe 30 dB puis 10 dB. Attendu : écrêtage visible à 2 m. Décision : distance minimale sans atténuateur.</p></div>
+    <div class="mesure"><p><strong>T3, pollution 4G (15 min).</strong> RTL-SDR à 868 MHz, téléphone en 4G collé puis à 1 m, pendant un envoi de données. Attendu : plancher qui monte de quelques dB à 0 m. Décision : longueur de câble d'antenne.</p></div>
+    <div class="mesure"><p><strong>T4, WebUSB sur Android (30 min).</strong> Page de démonstration de <code>webrtlsdr</code> sur deux téléphones, clé V3 puis V4, écran allumé puis verrouillé. Attendu : V3 fonctionne, flux coupé écran verrouillé. Décision : garder ou abandonner la voie WebUSB.</p></div>
+    <div class="mesure"><p><strong>T5, autonomie (en tâche de fond toute la journée).</strong> Pi + RTL-SDR + script sur batterie USB pleine. Attendu : plus de 4 h. Décision : nombre de batteries pour la démo.</p></div>
+    <div class="mesure"><p><strong>T6, sensibilité 2,4 GHz (30 min).</strong> Même drone DJI à 200 m vu par le RSA306B avec et sans préampli, et par le HackRF. Décision : qui est l'œil 2,4 GHz de la démo.</p></div>
+
+    <h2>Faisable en 48 h ?</h2>
+    <ul>
+      <li><strong>Oui</strong> : RTL-SDR sur Pi ou PC avec notre script, spectres et amplitudes vers le serveur ; <code>hackrf_sweep</code> parsé vers <code>spectrum</code> ; RSA306B en trace de spectre sous Linux ou Windows.</li>
+      <li><strong>Peut-être</strong> : I/Q du RSA306B en flux continu avec classification ; RTL-SDR en WebUSB sur un modèle Android choisi.</li>
+      <li><strong>Non</strong> : 2,4 GHz sur RTL-SDR ; RSA306B piloté depuis un Mac ; SDR sur iPhone ; DPX du RSA306B depuis Python sous Linux.</li>
+    </ul>
+
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://www.rtl-sdr.com/wp-content/uploads/2024/12/RTLSDR_V4_Datasheet_V_1_0.pdf">RTL-SDR Blog, fiche technique V4, 2024</a> : plage, 8 bits, 2,56 MHz, 250 à 270 mA, alimentation d'antenne.</li>
+      <li><a href="https://www.rtl-sdr.com/v4">RTL-SDR Blog, guide V4</a> : pilotes à jour, prise en charge par l'appli Android « SDR driver ».</li>
+      <li><a href="https://www.rtl-sdr.com/buy-rtl-sdr-dvb-t-dongles/">RTL-SDR Blog, page d'achat</a> : V4L et V3, prix en USD, revendeur français.</li>
+      <li><a href="https://www.rtl-sdr.com/tag/downconverter/">RTL-SDR Blog, articles sur les convertisseurs</a> : Ham It Down, MMDS 2,2 GHz, montage Ian Wraith, moRFeus.</li>
+      <li><a href="https://hackrf.readthedocs.io/en/latest/hackrf_one.html">Great Scott Gadgets, HackRF One</a> : plage, 20 Méch/s, 8 bits, puissance d'émission par bande, −5 dBm max en entrée.</li>
+      <li><a href="https://hackrf.readthedocs.io/en/latest/hackrf_tools.html#hackrf-sweep">Great Scott Gadgets, outils HackRF, hackrf_sweep</a> : options et format de sortie.</li>
+      <li><a href="https://www.blackhat.com/docs/us-17/wednesday/us-17-Ossmann-Whats-On-The-Wireless-Automating-RF-Signal-Identification-wp.pdf">Ossmann et Spill, What's on the Wireless?, Black Hat 2017</a> : balayage à 8 GHz/s.</li>
+      <li><a href="https://assets.testequity.com/te1/Documents/pdf/tektronix/RSA306B-Datasheet.pdf">Tektronix, fiche technique RSA306B</a> : 40 MHz, 14 bits, DANL par bande, 15 µs, 900 mA, API Windows et Linux.</li>
+      <li><a href="https://github.com/tektronix/RSA_API">Tektronix, dépôt RSA_API</a> : exemples Python et C++, API Windows v3.11.</li>
+      <li><a href="https://github.com/NTIA/tekrsa-api-wrap">NTIA, tekrsa-api-wrap</a> : enveloppe Python Linux, fonctions absentes (DPX), défauts connus.</li>
+      <li><a href="https://github.com/tektronix/gr-tekrsa">Tektronix, gr-tekrsa</a> : archivé en janvier 2023.</li>
+      <li><a href="https://github.com/jtarrio/webrtlsdr">J. Tarrío, webrtlsdr</a> : RTL-SDR en WebUSB, Chromium ordinateur et Android.</li>
+      <li><a href="https://github.com/jtarrio/radioreceiver">J. Tarrío, radioreceiver</a> : HTTPS obligatoire pour WebUSB.</li>
+      <li><a href="https://f-droid.org/en/packages/marto.rtl_tcp_andro/">F-Droid, Rtl-sdr driver</a> : version 3.2, Android 7+, intent <code>iqsrc://</code>.</li>
+      <li><a href="https://github.com/martinmarinov/rtl_tcp_andro-">M. Marinov, rtl_tcp_andro-</a> : rtl_tcp et libusb pour Android, RTL-SDR et HackRF.</li>
+      <li><a href="https://caniuse.com/webusb">Can I use, WebUSB</a> : Chrome Android oui, Safari iOS et Firefox non.</li>
+      <li><a href="https://github.com/cho45/hackrf-sweep-webusb">cho45, hackrf-sweep-webusb</a> : analyseur de spectre HackRF en WebUSB.</li>
+      <li><a href="https://github.com/AlexandreRouma/SDRPlusPlus">SDR++</a> : plateformes publiées, sources RTL-SDR et HackRF.</li>
+      <li><a href="https://github.com/demantz/RFAnalyzer">D. Mantz, RF Analyzer</a> : appli Android HackRF, RTL-SDR, Airspy.</li>
+    </ol>
+
+    <div class="echelle"><i></i><i></i><i></i><i></i><span>Fin de la feuille 04</span></div>
+  </main>
+</div>
+</body>
+</html>
