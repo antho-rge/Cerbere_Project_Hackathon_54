@@ -14,3 +14,27 @@ __pycache__/
 .venv/
 venv/
 .vscode/
+.pytest_cache/
+.ruff_cache/
+
+# Système
+.DS_Store
+
+# JavaScript
+node_modules/
+dist/
+
+# Secrets
+.env
+.env.*
+.certs/
+jeton.txt
+relais.env
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Données d'écoute de la plateforme
+app-tactique/sessions/*
+!app-tactique/sessions/exemple.jsonl
