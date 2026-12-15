@@ -1,21 +1,21 @@
 import itertools
 import json
 from collections import defaultdict
-import numpy as np
-from scipy.signal import savgol_filter
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+import numpy as np
+from scipy.signal import savgol_filter
 from config import CAMERAS, OUTPUT_DIR
 
-TIME_STEP_S      = 0.05   # 20 Hz
-MAX_INTERP_GAP_S = 0.30
-MAX_RAY_ERROR_M  = 4.0
-MAX_LINK_GAP_S   = 0.8    # Coupe le segment si trou > 0.8s (pas de traits parasites)
-MAX_SPEED_MPS    = 20.0   # Rejette les sauts irréalistes
-MIN_SEG_PTS      = 10     # Ignore les micro-segments (< 0.5s)
-MIN_ALT_M        = 0.0
-MAX_ALT_M        = 40.0
-MAX_RANGE_M      = 150.0
+TIME_STEP_S = 0.05
+MAX_INTERP_GAP_S = 0.35
+MAX_RAY_ERROR_M = 4.0
+MAX_LINK_GAP_S = 2.0
+MAX_SPEED_MPS = 40.0
+MIN_SEG_PTS = 5
+MIN_ALT_M = -10.0
+MAX_ALT_M = 60.0
+MAX_RANGE_M = 200.0
 
 
 def get_ray(cal: dict, u: float, v: float) -> np.ndarray:
@@ -26,7 +26,7 @@ def get_ray(cal: dict, u: float, v: float) -> np.ndarray:
     d = np.array([
         np.cos(phi) * np.sin(theta),
         np.cos(phi) * np.cos(theta),
-        np.sin(phi)
+        np.sin(phi),
     ])
     return d / np.linalg.norm(d)
 
@@ -36,18 +36,14 @@ def triangulate_rays(origins: list[np.ndarray], dirs: list[np.ndarray]):
     b = np.zeros(3)
     I = np.eye(3)
     for o, d in zip(origins, dirs):
-        M = I - np.outer(d, d)
+        dn = d / max(1e-9, np.linalg.norm(d))
+        M = I - np.outer(dn, dn)
         A += M
         b += M @ o
-    if np.linalg.cond(A) > 1e6:
+    if np.linalg.cond(A) > 1e8:
         return None, float("inf")
     p3d = np.linalg.solve(A, b)
-
-    for o, d in zip(origins, dirs):
-        if np.dot(p3d - o, d) <= 0:
-            return None, float("inf")
-
-    errs = [np.linalg.norm(np.cross(p3d - o, d)) for o, d in zip(origins, dirs)]
+    errs = [np.linalg.norm(np.cross(p3d - o, d / max(1e-9, np.linalg.norm(d)))) for o, d in zip(origins, dirs)]
     return p3d, float(np.mean(errs))
 
 
@@ -102,7 +98,6 @@ def sample_cam_at_time(parsed_tracks: list[dict], t: float):
 
 
 def split_and_smooth(traj: list[dict]) -> list[list[dict]]:
-    """Découpe en segments continus, rejette les sauts et lisse avec Savitzky-Golay."""
     if not traj:
         return []
 
@@ -127,8 +122,7 @@ def split_and_smooth(traj: list[dict]) -> list[list[dict]]:
     smoothed_segments = []
     for seg in segments:
         n = len(seg)
-        # Fenêtre impaire adaptée à la taille du segment (jusqu'à ~1s de lissage)
-        win = min(21, n if n % 2 == 1 else n - 1)
+        win = min(31, n if n % 2 == 1 else n - 1)
         if win >= 5:
             e = savgol_filter([p["east"] for p in seg], win, 2)
             no = savgol_filter([p["north"] for p in seg], win, 2)
@@ -149,16 +143,18 @@ def split_and_smooth(traj: list[dict]) -> list[list[dict]]:
 
 
 def run_triangulation():
-    with open(OUTPUT_DIR / "offsets.json") as f:
+    with open(OUTPUT_DIR / "offsets.json", encoding="utf-8") as f:
         offsets = json.load(f)
-    with open(OUTPUT_DIR / "calibration.json") as f:
+    with open(OUTPUT_DIR / "calibration.json", encoding="utf-8") as f:
         calib = json.load(f)
 
     cam_tracks = {}
     t_min, t_max = float("inf"), float("-inf")
 
     for name in CAMERAS:
-        with open(OUTPUT_DIR / f"{name}_tracks.json") as f:
+        if name not in offsets:
+            raise KeyError(f"Clé '{name}' absente de {OUTPUT_DIR / 'offsets.json'}. Relance step1_sync_audio.py.")
+        with open(OUTPUT_DIR / f"{name}_tracks.json", encoding="utf-8") as f:
             raw_tracks = json.load(f)["tracks"]
         parsed = build_interpolated_tracks(raw_tracks, offsets[name])
         cam_tracks[name] = parsed
@@ -171,7 +167,7 @@ def run_triangulation():
         return
 
     cam_names = list(CAMERAS.keys())
-    anchors, single_rays = [], []
+    anchors = []
 
     for t in np.arange(t_min, t_max, TIME_STEP_S):
         rays_by_cam = {}
@@ -179,29 +175,28 @@ def run_triangulation():
             cands = sample_cam_at_time(cam_tracks[name], t)
             if cands:
                 rays_by_cam[name] = [
-                    (CAMERAS[name]["pos"], get_ray(calib[name], c["u"], c["v"]), c["has_yolo"], c["score"])
+                    (np.array(CAMERAS[name]["pos"], dtype=float), get_ray(calib[name], c["u"], c["v"]), c["has_yolo"], c["score"])
                     for c in cands
                 ]
-        if not rays_by_cam:
+
+        active_cams = list(rays_by_cam.keys())
+        if len(active_cams) < 2:
             continue
 
         best_p3d, best_err, best_n = None, MAX_RAY_ERROR_M, 0
-        active_cams = list(rays_by_cam.keys())
-
-        if len(active_cams) >= 2:
-            for k in (3, 2):
-                if len(active_cams) < k:
-                    continue
-                for cam_combo in itertools.combinations(active_cams, k):
-                    for ray_combo in itertools.product(*(rays_by_cam[c] for c in cam_combo)):
-                        p3d, err = triangulate_rays([r[0] for r in ray_combo], [r[1] for r in ray_combo])
-                        if p3d is None or err > MAX_RAY_ERROR_M:
-                            continue
-                        if np.linalg.norm(p3d) < MAX_RANGE_M and MIN_ALT_M <= p3d[2] <= MAX_ALT_M:
-                            if k > best_n or (k == best_n and err < best_err):
-                                best_p3d, best_err, best_n = p3d, err, k
-                if best_p3d is not None:
-                    break
+        for k in (3, 2):
+            if len(active_cams) < k:
+                continue
+            for cam_combo in itertools.combinations(active_cams, k):
+                for ray_combo in itertools.product(*(rays_by_cam[c] for c in cam_combo)):
+                    p3d, err = triangulate_rays([r[0] for r in ray_combo], [r[1] for r in ray_combo])
+                    if p3d is None or err > MAX_RAY_ERROR_M:
+                        continue
+                    if np.linalg.norm(p3d) < MAX_RANGE_M and MIN_ALT_M <= p3d[2] <= MAX_ALT_M:
+                        if k > best_n or (k == best_n and err < best_err):
+                            best_p3d, best_err, best_n = p3d, err, k
+            if best_p3d is not None:
+                break
 
         if best_p3d is not None:
             anchors.append({
@@ -209,93 +204,46 @@ def run_triangulation():
                 "east": float(best_p3d[0]), "north": float(best_p3d[1]), "up": float(best_p3d[2]),
                 "err_m": round(best_err, 2), "n_cams": best_n,
             })
-        else:
-            # En mode 1 caméra, on ne garde que les pistes confirmées par YOLO
-            all_cands = [
-                (score, name, o, d)
-                for name, rlist in rays_by_cam.items()
-                for o, d, has_yolo, score in rlist if has_yolo
-            ]
-            if all_cands:
-                all_cands.sort(key=lambda x: x[0], reverse=True)
-                _, cam_name, o, d = all_cands[0]
-                single_rays.append((round(float(t), 3), cam_name, o, d))
 
-    mono_pts = []
-    if anchors:
-        anchor_ts = np.array([a["t"] for a in anchors])
-        anchor_pos = np.array([[a["east"], a["north"], a["up"]] for a in anchors])
-
-        for t, cam_name, o, d in single_rays:
-            idx = int(np.searchsorted(anchor_ts, t))
-            if idx == 0:
-                ref_p = anchor_pos[0]
-            elif idx >= len(anchor_ts):
-                ref_p = anchor_pos[-1]
-            else:
-                t0, t1 = anchor_ts[idx - 1], anchor_ts[idx]
-                w = (t - t0) / max(1e-6, t1 - t0)
-                ref_p = anchor_pos[idx - 1] * (1.0 - w) + anchor_pos[idx] * w
-
-            depth = float(np.dot(ref_p - o, d))
-            if depth < 8.0 or depth > MAX_RANGE_M:
-                depth = float(np.linalg.norm(ref_p - o))
-
-            p3d = o + depth * d
-            if np.linalg.norm(p3d) < MAX_RANGE_M and MIN_ALT_M <= p3d[2] <= MAX_ALT_M:
-                mono_pts.append({
-                    "t": t,
-                    "east": float(p3d[0]), "north": float(p3d[1]), "up": float(p3d[2]),
-                    "err_m": None, "n_cams": 1,
-                })
-
-    raw_traj = sorted(anchors + mono_pts, key=lambda x: x["t"])
-    segments = split_and_smooth(raw_traj)
+    segments = split_and_smooth(anchors)
     flat_traj = [p for seg in segments for p in seg]
 
     out_path = OUTPUT_DIR / "trajectory_3d.json"
-    with open(out_path, "w") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(flat_traj, f, indent=2)
 
-    n1 = sum(1 for p in flat_traj if p["n_cams"] == 1)
     n2 = sum(1 for p in flat_traj if p["n_cams"] == 2)
     n3 = sum(1 for p in flat_traj if p["n_cams"] == 3)
-    print(f"[Triangulate] {len(segments)} segments lissés | {len(flat_traj)} pts (3c:{n3}, 2c:{n2}, 1c:{n1})")
+    print(f"[Triangulate] {len(segments)} segments lissés | {len(flat_traj)} pts (3c:{n3}, 2c:{n2})")
 
     if not flat_traj:
         return
 
-    # --- AFFICHAGE MINIMALISTE ---
     plt.rcParams["axes.edgecolor"] = "#cccccc"
     plt.rcParams["axes.linewidth"] = 0.8
 
-    colors = {1: "#e67e22", 2: "#1f77b4", 3: "#27ae60"}
     fig = plt.figure(figsize=(15, 5), facecolor="white")
     ax1 = fig.add_subplot(1, 3, 1)
     ax2 = fig.add_subplot(1, 3, 2)
     ax3 = fig.add_subplot(1, 3, 3, projection="3d")
 
+    line_color = "#1f77b4"
     for seg in segments:
-        # Trace par sous-tronçons de même niveau de confiance
-        for i in range(len(seg) - 1):
-            p0, p1 = seg[i], seg[i + 1]
-            k = min(p0["n_cams"], p1["n_cams"])
-            lw = 2.6 if k >= 2 else 1.4
-            alpha = 0.95 if k >= 2 else 0.55
-            c = colors[k]
-            ax1.plot([p0["east"], p1["east"]], [p0["north"], p1["north"]], color=c, lw=lw, alpha=alpha)
-            ax2.plot([p0["t"], p1["t"]], [p0["up"], p1["up"]], color=c, lw=lw, alpha=alpha)
-            ax3.plot([p0["east"], p1["east"]], [p0["north"], p1["north"]], [p0["up"], p1["up"]], color=c, lw=lw, alpha=alpha)
+        es = [p["east"] for p in seg]
+        ns = [p["north"] for p in seg]
+        us = [p["up"] for p in seg]
+        ts = [p["t"] for p in seg]
+        ax1.plot(es, ns, color=line_color, lw=2.5, alpha=0.95)
+        ax2.plot(ts, us, color=line_color, lw=2.5, alpha=0.95)
+        ax3.plot(es, ns, us, color=line_color, lw=2.5, alpha=0.95)
 
-    # Caméras
-    cam_colors = {"iphone15": "#34495e", "s20fe": "#7f8c8d", "redmi": "#2c3e50"}
+    cam_colors = {"iphone15_2": "#34495e", "s20fe2": "#7f8c8d"}
     for name, info in CAMERAS.items():
         pos = info["pos"]
         ax1.scatter(pos[0], pos[1], s=55, marker="^", color=cam_colors.get(name, "#333"), zorder=5)
         ax1.text(pos[0], pos[1] - 3.5, name, fontsize=8, ha="center", color="#444")
         ax3.scatter(pos[0], pos[1], pos[2], s=35, marker="^", color=cam_colors.get(name, "#333"))
 
-    # Recadrage propre sur la zone de vol + caméras
     all_e = [p["east"] for p in flat_traj] + [info["pos"][0] for info in CAMERAS.values()]
     all_n = [p["north"] for p in flat_traj] + [info["pos"][1] for info in CAMERAS.values()]
     pad = 8.0
@@ -323,13 +271,9 @@ def run_triangulation():
     ax3.xaxis.pane.fill = ax3.yaxis.pane.fill = ax3.zaxis.pane.fill = False
 
     legend_handles = [
-        Line2D([0], [0], color=colors[2], lw=2.6, label=f"2 caméras ({n2} pts)"),
-        Line2D([0], [0], color=colors[1], lw=1.4, alpha=0.65, label=f"1 caméra lissé ({n1} pts)"),
+        Line2D([0], [0], color=line_color, lw=2.5, label=f"2 caméras lissé ({len(flat_traj)} pts)"),
     ]
-    if n3 > 0:
-        legend_handles.insert(0, Line2D([0], [0], color=colors[3], lw=2.6, label=f"3 caméras ({n3} pts)"))
-
-    fig.legend(handles=legend_handles, loc="upper center", ncol=3, frameon=False, fontsize=9, bbox_to_anchor=(0.5, 0.99))
+    fig.legend(handles=legend_handles, loc="upper center", ncol=1, frameon=False, fontsize=9, bbox_to_anchor=(0.5, 0.99))
     plt.tight_layout(rect=[0, 0, 1, 0.93])
     plt.show()
 

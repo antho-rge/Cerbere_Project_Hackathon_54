@@ -2,9 +2,9 @@ import json
 import time
 import cv2
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 from ultralytics import YOLO
 from config import CAMERAS, DETECT_CFG, OUTPUT_DIR, apply_rotation
-from scipy.optimize import linear_sum_assignment
 
 
 class SimpleTracker:
@@ -21,7 +21,6 @@ class SimpleTracker:
         assigned_t, assigned_d = set(), set()
 
         if tids and detections:
-            # Matrice de coût : distance entre position prédite (u+vu, v+vv) et détection
             cost = np.full((len(tids), len(detections)), 1e6, dtype=float)
             for r, tid in enumerate(tids):
                 tr = self.tracks[tid]
@@ -38,13 +37,12 @@ class SimpleTracker:
                     tid = tids[r]
                     tr = self.tracks[tid]
                     det = detections[c]
-                    # Lissage simple de la vitesse
                     tr["vu"] = 0.5 * tr["vu"] + 0.5 * (det["u"] - tr["u"])
                     tr["vv"] = 0.5 * tr["vv"] + 0.5 * (det["v"] - tr["v"])
                     tr.update({
                         "u": det["u"], "v": det["v"], "w": det["w"], "h": det["h"],
                         "conf": det["conf"], "source": det["source"],
-                        "hits": tr["hits"] + 1, "missed": 0
+                        "hits": tr["hits"] + 1, "missed": 0,
                     })
                     assigned_t.add(tid)
                     assigned_d.add(c)
@@ -53,7 +51,6 @@ class SimpleTracker:
             if tid not in assigned_t:
                 tr = self.tracks[tid]
                 tr["missed"] += 1
-                # Fait avancer la position prédite pendant les frames ratées
                 tr["u"] += tr["vu"]
                 tr["v"] += tr["vv"]
                 if tr["missed"] > self.max_missed:
@@ -65,7 +62,7 @@ class SimpleTracker:
                     "track_id": self.next_id, "hits": 1, "missed": 0,
                     "start_u": det["u"], "start_v": det["v"],
                     "vu": 0.0, "vv": 0.0,
-                    **det
+                    **det,
                 }
                 self.next_id += 1
 
@@ -76,6 +73,7 @@ class SimpleTracker:
                 if "yolo" in t["source"] or disp >= self.min_disp:
                     valid.append(t.copy())
         return valid
+
 
 def has_local_contrast(gray: np.ndarray, box: tuple[int, int, int, int], min_contrast: float) -> bool:
     H, W = gray.shape
@@ -148,6 +146,7 @@ def process_video(cam_name: str, info: dict, model: YOLO, cfg: dict):
 
     video_path = info["video"]
     rotate_code = info.get("rotate")
+    roll_deg = info.get("roll_deg", 0.0)
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise FileNotFoundError(f"Impossible d'ouvrir {video_path}")
@@ -191,7 +190,7 @@ def process_video(cam_name: str, info: dict, model: YOLO, cfg: dict):
     )
 
     ignored_coco = {"person", "car", "truck", "bus", "motorcycle", "bicycle"}
-    aerial_coco  = {"airplane", "bird", "kite", "sports ball", "frisbee"}
+    aerial_coco = {"airplane", "bird", "kite", "sports ball", "frisbee"}
 
     records = []
     warmup = max(12, cfg["warmup_frames"] // stride)
@@ -200,7 +199,7 @@ def process_video(cam_name: str, info: dict, model: YOLO, cfg: dict):
     t0_wall = time.time()
     last_log = t0_wall
 
-    print(f"[Detect] {cam_name} : {W}x{H} @ {fps:.0f}fps (stride={stride}, MOG2={small_W}x{small_H}) | {start_s}s -> {end_s or f'{duration_s:.0f}s'}")
+    print(f"[Detect] {cam_name} : {W}x{H} @ {fps:.0f}fps (stride={stride}, roll={roll_deg:+.2f}°) | {start_s}s -> {end_s or f'{duration_s:.0f}s'}")
 
     while True:
         if not cap.grab():
@@ -218,7 +217,7 @@ def process_video(cam_name: str, info: dict, model: YOLO, cfg: dict):
         if end_s is not None and time_s > end_s:
             break
 
-        frame = apply_rotation(frame, rotate_code)
+        frame = apply_rotation(frame, rotate_code, roll_deg)
         small = cv2.resize(frame, (small_W, small_H)) if scale < 1.0 else frame
 
         gray_small = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
@@ -266,7 +265,7 @@ def process_video(cam_name: str, info: dict, model: YOLO, cfg: dict):
                 "u": round(tr["u"], 2),
                 "v": round(tr["v"], 2),
                 "conf": round(tr["conf"], 3),
-                "source": tr["source"]
+                "source": tr["source"],
             })
 
         if writer and (not cfg["save_only_detections"] or len(tracks) > 0):
@@ -294,14 +293,14 @@ def process_video(cam_name: str, info: dict, model: YOLO, cfg: dict):
     if writer:
         writer.release()
 
-    with open(out_json, "w") as f:
+    with open(out_json, "w", encoding="utf-8") as f:
         json.dump({"camera": cam_name, "width": W, "height": H, "tracks": records}, f, indent=2)
 
     print(f"[Detect] {cam_name} terminé en {time.time() - t0_wall:.1f}s : {len(records)} points -> {out_json}")
 
 
 def run_all_detections():
-    model = YOLO(DETECT_CFG["model_path"])
+    model = YOLO(DETECT_CFG.get("model_path") or YOLO_MODEL)
     for name, info in CAMERAS.items():
         process_video(name, info, model, DETECT_CFG)
 
